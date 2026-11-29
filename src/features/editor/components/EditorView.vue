@@ -186,6 +186,6 @@ const routing = createClickRouting({
 .kp-editor__error { margin: 0; padding: 6px 8px; color: #b00020; font-size: 12px; }
 .kp-editor__empty { margin: 0; padding: 12px; color: #666; }
 .kp-editor__body { flex: 1; display: flex; min-height: 0; }
-.kp-editor__host { flex: 1; min-width: 0; overflow: auto; }
+.kp-editor__host { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
 .kp-editor__preview { flex: 1; min-width: 0; overflow: auto; padding: 8px 12px; border-left: 1px solid var(--kp-border, #ddd); }
 </style>

@@ -171,6 +171,11 @@ describe('主题令牌落地（DEBT-18：高亮配色由变量驱动，不硬编
     expect(tokensCss).toMatch(/#app \.cm-editor[\s\S]{0,200}var\(--kp-editor-font-size/);
   });
 
+  it('tokens.css 覆盖 md-editor-v3 的固定 500px 高度，让编辑区填满（真机 2026-11-29 下半留白）', () => {
+    // md-editor-v3 的 style.css 里 `.md-editor { height: 500px }`；不覆盖时大窗口只占上半屏。
+    expect(tokensCss).toMatch(/#app \.md-editor\s*\{[^}]*height:\s*100%/);
+  });
+
   it('tokens.css 复位浏览器默认 body margin（避免 100% 工作区出现页面级滚动条，真机 2026-11-29）', () => {
     expect(tokensCss).toMatch(/html,\s*body\s*\{[\s\S]*?margin:\s*0/);
     expect(tokensCss).toMatch(/html,\s*body\s*\{[\s\S]*?height:\s*100%/);
