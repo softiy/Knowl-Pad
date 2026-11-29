@@ -78,6 +78,15 @@ body {
 }
 
 /*
+ * md-editor-v3 自带 `.md-editor { height: 500px }` 固定高度；在大窗口里编辑区只占上半屏、
+ * 下半留白（2026-11-29 真机反馈）。用 `#app` 提权重置为 100%，让它填满 `.kp-editor__host`
+ * （该宿主是 flex 撑满的编辑区，高度是确定值）。注意与全屏样式（!important height:auto）不冲突。
+ */
+#app .md-editor {
+  height: 100%;
+}
+
+/*
  * 编辑区字号（FR-SET-22，真机 8.6 的表现之一）：md-editor-v3 把 CodeMirror 字号写死成 14px
  * （`.md-editor .cm-editor { font-size: 14px }`），不覆盖时设置面板调字号只影响阅读态，编辑态纹丝不动。
  * 用 `#app` 提权覆盖内核样式；字号值仍由 core/theme 写入的 --kp-editor-font-size 驱动（不是第二个真相源）。
