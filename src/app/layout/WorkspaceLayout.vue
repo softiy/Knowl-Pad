@@ -270,6 +270,11 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
 
 <style scoped>
 .kp-workspace { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+/* 顶部栏：此前三个 class 都没有样式，span 与 button 只靠模板空白相连 ⇒ 真机上「KP-冒烟Vault」和
+   「切换知识库」贴在一起（2026-11-29 反馈）。用 flex + gap 给出固定间距，并让长库名省略不换行。 */
+.kp-workspace__bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--kp-border, #ddd); font-size: 13px; }
+.kp-workspace__vault { min-width: 0; max-width: 48ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.kp-workspace__switch { flex: 0 0 auto; }
 .kp-workspace__body { flex: 1; display: flex; min-height: 0; min-width: 0; overflow: hidden; }
 .kp-workspace__resizer { width: 4px; flex: 0 0 4px; cursor: col-resize; background: var(--kp-border); }
 .kp-workspace__resizer:hover { background: var(--kp-accent); }

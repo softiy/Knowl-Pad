@@ -500,3 +500,19 @@ describe('WorkspaceLayout：7.2 命令面板新建笔记只打开命名对话框
     wrapper.unmount();
   });
 });
+
+/**
+ * 2026-11-29 真机反馈：顶部栏「库名」与「切换知识库」按钮贴在一起（两者此前都没有样式，
+ * 只靠模板空白分隔）。这里用静态断言钉住「顶部栏 flex + 固定 gap + 按钮不收缩」，
+ * 避免以后重构模板时把间距再弄丢。
+ */
+describe('WorkspaceLayout：顶部栏间距（真机 2026-11-29 反馈）', () => {
+  it('vault 名称与「切换知识库」按钮之间有明确间距', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const source = readFileSync(join(process.cwd(), 'src/app/layout/WorkspaceLayout.vue'), 'utf8');
+    expect(source).toMatch(/\.kp-workspace__bar\s*\{[^}]*display:\s*flex/);
+    expect(source).toMatch(/\.kp-workspace__bar\s*\{[^}]*gap:\s*10px/);
+    expect(source).toMatch(/\.kp-workspace__switch\s*\{[^}]*flex:\s*0 0 auto/);
+  });
+});
