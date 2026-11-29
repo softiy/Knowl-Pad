@@ -177,14 +177,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   async function saveNote(): Promise<void> {
     const relPath = editor.activeRelPath;
     if (relPath === null) return;
-    await editor.save(relPath);
+    // force：未修改过也要写盘 —— 否则「外部删除后保存」会被幂等短路，错误永远不会出现（真机 7.5）
+    await editor.save(relPath, { force: true });
     // editor.save 把错误收进 buffer.error 后**正常 resolve**：不检查就会让命令面板误以为成功并关闭。
     const buffer = editor.buffers.find((b) => b.relPath === relPath);
     if (buffer?.error) throw new Error(buffer.error);
   }
 
   async function saveAll(): Promise<void> {
-    await editor.saveAll();
+    await editor.saveAll({ force: true });
     const failed = editor.buffers.filter((b) => b.error !== null);
     if (failed.length > 0) throw new Error(`有 ${failed.length} 个标签保存失败：${failed[0].error}`);
   }

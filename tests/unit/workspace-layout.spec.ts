@@ -418,4 +418,85 @@ describe('WorkspaceLayout：7.5 保存失败时命令面板保持打开并显示
     expect(editor.buffers.find((buffer) => buffer.relPath === 'a.md')?.error).toBeTruthy();
     wrapper.unmount();
   });
+
+  it('未修改过的笔记被外部删除：force 保存仍写盘并暴露错误（7.5 真机回归）', async () => {
+    // 真机走的正是这条：打开笔记后**没有编辑** → 外部删除 → 命令面板保存。
+    const commands = await import('@core/ipc/commands');
+    vi.mocked(commands.noteRead).mockResolvedValue({ relPath: 'a.md', content: '旧内容', mtimeMs: 1, sizeBytes: 6 } as never);
+    vi.mocked(commands.noteWrite).mockRejectedValue({ code: 'E_NOTE_NOT_FOUND', message: '文件不存在：a.md' });
+
+    const wrapper = mountLayout();
+    await flushPromises();
+    const { useEditorStore } = await import('@features/editor');
+    const editor = useEditorStore();
+    await editor.openNote('a.md');
+    await flushPromises();
+    expect(editor.isDirty('a.md')).toBe(false);
+
+    const { usePaletteStore } = await import('@features/palette');
+    const palette = usePaletteStore();
+    palette.open({ hasActiveNote: true, hasVault: true, mode: 'edit', includeHidden: false });
+    palette.setQuery('保存当前笔记');
+    const index = palette.results.findIndex((command) => command.id === 'palette.save-note');
+    expect(index).toBeGreaterThanOrEqual(0);
+
+    const ok = await palette.execute(index);
+    await flushPromises();
+
+    expect(ok).toBe(false);
+    expect(palette.isOpen).toBe(true);
+    expect(palette.error).toContain('文件不存在');
+    expect(editor.buffers.find((buffer) => buffer.relPath === 'a.md')?.error).toBeTruthy();
+    wrapper.unmount();
+  });
+});
+
+/**
+ * 7.2：命令面板「新建笔记」应当**只打开命名对话框**（等用户命名后再建），
+ * 不得用默认名直接创建。真机根因见 FileOpsDialog 的 keydown/keyup 用例。
+ */
+describe('WorkspaceLayout：7.2 命令面板新建笔记只打开命名对话框', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const commands = await import('@core/ipc/commands');
+    vi.mocked(commands.vaultCurrent).mockResolvedValue({
+      root: 'C:/v', displayName: '库', vaultId: 1, caseInsensitiveFs: true,
+    } as never);
+    vi.mocked(commands.vaultStateGet).mockResolvedValue({ values: {} } as never);
+    vi.mocked(commands.systemInfo).mockResolvedValue({
+      platform: 'windows', arch: 'x86_64', version: '0.1.0', globalDbRebuilt: false,
+    } as never);
+    const { useSearchStore } = await import('@features/search');
+    useSearchStore().panelOpen = false;
+    const { useTagsStore } = await import('@features/tags');
+    useTagsStore().panelOpen = false;
+  });
+
+  it('执行「新建笔记」：面板关闭、命名对话框打开且预填 未命名.md，不调用 note_create', async () => {
+    const commands = await import('@core/ipc/commands');
+
+    const wrapper = mountLayout();
+    await flushPromises();
+    // 注意：必须在 mountLayout 之后取 store —— 挂载前调用会绑到上一个用例的 pinia 实例。
+    const { useFileOpsStore } = await import('@features/file-tree');
+    const ops = useFileOpsStore();
+    ops.close();
+
+    const { usePaletteStore } = await import('@features/palette');
+    const palette = usePaletteStore();
+    palette.open({ hasActiveNote: false, hasVault: true, mode: 'edit', includeHidden: false });
+    palette.setQuery('xj');
+    const index = palette.results.findIndex((command) => command.id === 'palette.new-note');
+    expect(index).toBeGreaterThanOrEqual(0);
+
+    const ok = await palette.execute(index);
+    await flushPromises();
+
+    expect(ok).toBe(true);
+    expect(palette.isOpen).toBe(false); // 命令面板关闭
+    expect(ops.dialog?.mode).toBe('newNote'); // 但打开的是命名对话框
+    expect(ops.dialog?.value).toBe('未命名.md');
+    expect(commands.noteCreate).not.toHaveBeenCalled(); // 没有直接建文件
+    wrapper.unmount();
+  });
 });

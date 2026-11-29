@@ -64,6 +64,21 @@ describe('FileOpsDialog', () => {
     expect(wrapper.text()).toContain('新建笔记');
   });
 
+  it('7.2：Enter 只在 keydown 提交，同一次按键的 keyup 不得误提交', async () => {
+    // 真机根因：命令面板里按 Enter 执行「新建笔记」→ 对话框打开并自动聚焦输入框；
+    // 同一次 Enter 的 **keyup** 会落到刚聚焦的输入框上。若监听 keyup，会立刻用默认名提交，
+    // 用户看到的是「直接新建笔记、没等命名」。
+    const { wrapper, ops } = mountDialog();
+    ops.openNewNote('dir');
+    await wrapper.vm.$nextTick();
+    const submit = vi.spyOn(ops, 'submit').mockResolvedValue(undefined);
+    const input = wrapper.get('[data-testid="fileops-name"]');
+    await input.trigger('keyup', { key: 'Enter' });
+    expect(submit).not.toHaveBeenCalled();
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
   it('AC-FILE-03：非法名称显示具体原因', async () => {
     const { wrapper, ops } = mountDialog();
     ops.openNewFolder('');

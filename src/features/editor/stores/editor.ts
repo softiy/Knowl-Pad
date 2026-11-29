@@ -176,12 +176,18 @@ const pendingReveal = ref<RevealRequest | null>(null);
     );
   }
 
-  /** 立即保存（Ctrl/Cmd+S，FR-EDITOR-31）：清掉防抖队列后写盘。 */
-  async function save(relPath: string): Promise<void> {
+  /**
+   * 立即保存（Ctrl/Cmd+S，FR-EDITOR-31）：清掉防抖队列后写盘。
+   *
+   * `force` 供**显式保存命令**使用（M5 冒烟 7.5）：内容没改过不代表磁盘文件还在 ——
+   * 打开笔记后在外部删除它，再执行「保存当前笔记」，幂等短路会让 note_write 根本不被调用，
+   * 于是「文件不存在」永远浮不出来、命令面板误以为成功而关闭。自动保存/普通保存仍保持幂等。
+   */
+  async function save(relPath: string, options: { force?: boolean } = {}): Promise<void> {
     const buffer = find(relPath);
     if (!buffer) return;
     cancelAutosave(relPath);
-    if (buffer.content === buffer.savedContent && !buffer.conflict) return; // 幂等
+    if (!options.force && buffer.content === buffer.savedContent && !buffer.conflict) return; // 幂等
     buffer.saving = true;
     buffer.error = null;
     try {
@@ -201,9 +207,9 @@ const pendingReveal = ref<RevealRequest | null>(null);
     }
   }
 
-  /** 保存全部（切换 Vault / 关闭窗口前调用）。 */
-  async function saveAll(): Promise<void> {
-    await Promise.all(buffers.value.map((b) => save(b.relPath)));
+  /** 保存全部（切换 Vault / 关闭窗口前调用；`force` 语义同 {@link save}）。 */
+  async function saveAll(options: { force?: boolean } = {}): Promise<void> {
+    await Promise.all(buffers.value.map((b) => save(b.relPath, options)));
   }
 
   /** 冲突处理三选项（FR-EDITOR-34）：加载外部 / 保留我的并覆盖 / 查看差异。 */
