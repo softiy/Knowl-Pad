@@ -84,7 +84,7 @@ watch(
           v-model="ops.dialog.value"
           :data-testid="ops.dialog.mode === 'move' ? 'fileops-move-target' : 'fileops-name'"
           @input="ops.dialog.validation = null"
-          @keyup.enter="ops.submit()"
+          @keydown.enter.prevent="ops.submit()"
         >
       </label>
 

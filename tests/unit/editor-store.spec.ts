@@ -78,6 +78,21 @@ describe('useEditorStore', () => {
     expect(mWrite).not.toHaveBeenCalled();
   });
 
+  it('7.5：force 保存即使内容未变也写盘，写失败的错误进入 buffer.error', async () => {
+    // 真机根因：打开笔记后外部删除它，再执行「保存当前笔记」；未改过的缓冲区被幂等短路，
+    // note_write 根本没被调用 ⇒ 「文件不存在」浮不出来，命令面板误以为成功而关闭。
+    const store = useEditorStore();
+    await store.openNote('a.md');
+    expect(store.isDirty('a.md')).toBe(false);
+    mWrite.mockRejectedValueOnce({ code: 'E_NOTE_NOT_FOUND', message: '文件不存在：a.md' });
+    await store.save('a.md', { force: true });
+    expect(mWrite).toHaveBeenCalledTimes(1);
+    expect(mWrite).toHaveBeenCalledWith('a.md', '原始内容', 100);
+    const buffer = store.buffers[0];
+    expect(buffer.error).toBe('文件不存在：a.md');
+    expect(buffer.saving).toBe(false);
+  });
+
   it('FR-EDITOR-34：写冲突进入冲突态，三选项均可处理', async () => {
     const store = useEditorStore();
     await store.openNote('a.md');

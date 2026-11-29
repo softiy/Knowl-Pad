@@ -269,7 +269,7 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
 </template>
 
 <style scoped>
-.kp-workspace { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.kp-workspace { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 .kp-workspace__body { flex: 1; display: flex; min-height: 0; min-width: 0; overflow: hidden; }
 .kp-workspace__resizer { width: 4px; flex: 0 0 4px; cursor: col-resize; background: var(--kp-border); }
 .kp-workspace__resizer:hover { background: var(--kp-accent); }

@@ -58,14 +58,22 @@
   --kp-hl-url: #8b949e;
 }
 
+/*
+ * 全局复位：浏览器/WebView 默认给 body 8px margin，而工作区用 100% 高度铺满视口 ——
+ * 不复位时 100vh 内容 + 上下 margin 必然超出视口，右侧出现一条**页面级**滚动条
+ * （2026-11-29 真机布局观察：应用内部正常，但窗口最右侧多出一条本不该有的滚动条）。
+ */
 html,
 body {
+  margin: 0;
+  height: 100%;
   background: var(--kp-bg);
   color: var(--kp-fg);
 }
 
 /* FR-SET-23：界面缩放走 CSS zoom（Chromium/WebView2 支持）；只作用于应用根，不缩放系统对话框。 */
 #app {
+  height: 100%;
   zoom: var(--kp-zoom);
 }
 

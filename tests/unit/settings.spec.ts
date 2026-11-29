@@ -171,6 +171,12 @@ describe('主题令牌落地（DEBT-18：高亮配色由变量驱动，不硬编
     expect(tokensCss).toMatch(/#app \.cm-editor[\s\S]{0,200}var\(--kp-editor-font-size/);
   });
 
+  it('tokens.css 复位浏览器默认 body margin（避免 100% 工作区出现页面级滚动条，真机 2026-11-29）', () => {
+    expect(tokensCss).toMatch(/html,\s*body\s*\{[\s\S]*?margin:\s*0/);
+    expect(tokensCss).toMatch(/html,\s*body\s*\{[\s\S]*?height:\s*100%/);
+    expect(tokensCss).toMatch(/#app\s*\{[\s\S]*?height:\s*100%/);
+  });
+
   it('tokens.css 为两套主题定义了全部高亮变量', () => {
     for (const theme of [':root', "[data-theme='dark']"]) {
       const block = tokensCss.slice(tokensCss.indexOf(theme), tokensCss.indexOf(theme) + 1800);
