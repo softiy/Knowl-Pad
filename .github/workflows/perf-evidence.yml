@@ -1,16 +1,19 @@
 name: Perf Evidence（同档环境）
 
-# 用途：PRD §6.1.1 基准机不可得时，在 GitHub 托管 Windows runner（当前 4 vCPU / 16GB）
-# 上采集 D-25 的校准标量与 NFR 实测，作为「同档环境」证据。
-# ⚠️ 它仍然不是 PRD 基准机（磁盘/CPU 型号不可控）——只能作同档参考，不得单独当作达标判定。
+# 用途：PRD §6.1.1 基准机不可得时，在 GitHub 托管 Windows runner（当前实测 2 物理核/4 逻辑核、
+# 16GB、NVMe 虚拟盘）上采集 D-25 的校准标量与 NFR 实测，作为「同档环境」参考证据。
+# 证据记录见 docs/history/M5同档环境性能证据-2026-12-15.md。
 #
-# 触发：
-#   - workflow_dispatch：正式采集（standard / large 两档）
-#   - push（本分支）：用于迭代工作流本身；合并前会移除该 trigger
+# ⚠️ 它仍然不是 PRD 基准机（CPU 核数只有基准一半、磁盘是虚拟 NVMe），结论只能作同档参考；
+# 不得单独当作「基准环境达标」的判定。
+#
+# 触发：仅 workflow_dispatch（手动）。档位固定为 standard + large；
+# 若需要 stress（10 万篇），请临时在分支上改矩阵并只保留 d25_nfr_perf_03_first_index。
+#
+# 每个档位产出 artifact：机器规格、calib 标量、夹具清单、D-25 采样表与 report、
+# PERF-03 分项（standard）、NFR-PERF-03 重复采样（standard）、AC-REL-02 隔离运行。
 on:
   workflow_dispatch:
-  push:
-    branches: ['chore/m5-perf-evidence']
 
 env:
   NODE_VERSION: '24.19.0'
@@ -27,8 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 第二轮（补分项/重复采样/AC-REL-02）临时只跑 standard；采集完恢复 [standard, large]
-        tier: [standard]
+        tier: [standard, large]
     steps:
       - uses: actions/checkout@v4
 
@@ -77,7 +79,8 @@ jobs:
           node scripts/gen-fixture-vault.mjs --tier $tier --out $vault 2>&1 | Tee-Object -FilePath "artifacts/fixture-$tier.txt"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: PERF-03 分项（定位首次索引/重建的耗时构成）
+      - name: PERF-03 分项（定位首次索引/重建的耗时构成，standard）
+        if: matrix.tier == 'standard'
         shell: pwsh
         run: |
           cargo test -p knowl-pad --locked d25_nfr_perf_03_breakdown -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/breakdown-standard.txt
