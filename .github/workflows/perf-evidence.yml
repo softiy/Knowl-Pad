@@ -99,7 +99,7 @@ jobs:
 
 
       - name: NFR-PERF-03 重复采样（3 次，fresh-db）
-        if: matrix.tier == 'standard'
+        if: always() && matrix.tier == 'standard'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
@@ -109,6 +109,7 @@ jobs:
           }
 
       - name: AC-REL-02 崩溃恢复（临时库；避免夹具模式下 base/kill 共用同目录）
+        if: always() && matrix.tier == 'standard'
         shell: pwsh
         run: |
           Remove-Item Env:KP_D25_VAULT -ErrorAction SilentlyContinue
