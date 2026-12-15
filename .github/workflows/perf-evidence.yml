@@ -9,17 +9,10 @@ name: Perf Evidence（同档环境）
 #   - push（本分支）：用于迭代工作流本身；合并前会移除该 trigger
 on:
   workflow_dispatch:
-    inputs:
-      tiers:
-        description: '要采集的档位 JSON 数组（standard / large）'
-        required: false
-        default: '["standard","large"]'
   push:
     branches: ['chore/m5-perf-evidence']
 
 env:
-  # 默认档位（workflow_dispatch 未传 tiers 时 / push 触发时使用）
-  PERF_TIERS: '["standard","large"]'
   NODE_VERSION: '24.19.0'
   RUST_TOOLCHAIN: '1.90.0'
   CARGO_TERM_COLOR: always
@@ -34,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON(github.event.inputs.tiers || env.PERF_TIERS) }}
+        tier: [standard, large]
     steps:
       - uses: actions/checkout@v4
 
