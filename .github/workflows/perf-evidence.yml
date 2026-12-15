@@ -1,0 +1,115 @@
+name: Perf Evidence（同档环境）
+
+# 用途：PRD §6.1.1 基准机不可得时，在 GitHub 托管 Windows runner（当前 4 vCPU / 16GB）
+# 上采集 D-25 的校准标量与 NFR 实测，作为「同档环境」证据。
+# ⚠️ 它仍然不是 PRD 基准机（磁盘/CPU 型号不可控）——只能作同档参考，不得单独当作达标判定。
+#
+# 触发：
+#   - workflow_dispatch：正式采集（可传 tiers 选择档位）
+#   - push（本分支）：用于迭代工作流本身；合并前会移除该 trigger
+on:
+  workflow_dispatch:
+    inputs:
+      tiers:
+        description: '要采集的档位 JSON 数组（standard / large）'
+        required: false
+        default: '["standard","large"]'
+  push:
+    branches: ['chore/m5-perf-evidence']
+
+env:
+  # 默认档位（workflow_dispatch 未传 tiers 时 / push 触发时使用）
+  PERF_TIERS: '["standard","large"]'
+  NODE_VERSION: '24.19.0'
+  RUST_TOOLCHAIN: '1.90.0'
+  CARGO_TERM_COLOR: always
+  # AC-SEARCH-01 保持 PRD 缺省规模 10000 篇（判据不随规模放宽）
+  KP_AC_SEARCH01_NOTES: '10000'
+
+jobs:
+  perf-evidence:
+    name: 同档性能证据（windows-latest / ${{ matrix.tier }}）
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: ${{ fromJSON(github.event.inputs.tiers || env.PERF_TIERS) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with: { version: 12.4.2 }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: pnpm }
+
+      - uses: dtolnay/rust-toolchain@stable
+        with: { toolchain: '${{ env.RUST_TOOLCHAIN }}' }
+
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+
+      - name: 机器规格与运行元数据
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $cs = Get-CimInstance Win32_ComputerSystem
+          $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+          $phys = 'n/a'
+          try { $phys = (Get-PhysicalDisk | ForEach-Object { "$($_.FriendlyName) media=$($_.MediaType) sizeGB=$([math]::Round($_.Size/1GB,1))" }) -join '; ' } catch { }
+          @(
+            "runner=$env:RUNNER_NAME os=$env:RUNNER_OS arch=$env:RUNNER_ARCH"
+            "cpu=$($cpu.Name) cores=$($cpu.NumberOfCores) logical=$($cpu.NumberOfLogicalProcessors) maxMHz=$($cpu.MaxClockSpeed)"
+            "ram_gb=$([math]::Round($cs.TotalPhysicalMemory/1GB,1))"
+            "disk_c size_gb=$([math]::Round($disk.Size/1GB,1)) free_gb=$([math]::Round($disk.FreeSpace/1GB,1))"
+            "physical_disks=$phys"
+            "github_run_id=$env:GITHUB_RUN_ID attempt=$env:GITHUB_RUN_ATTEMPT sha=$env:GITHUB_SHA ref=$env:GITHUB_REF_NAME"
+            "time=$(Get-Date -Format o)"
+          ) | Set-Content "artifacts/machine-${{ matrix.tier }}.txt" -Encoding utf8
+          Get-Content "artifacts/machine-${{ matrix.tier }}.txt"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 生成 ${{ matrix.tier }} 档夹具
+        shell: pwsh
+        run: |
+          $tier = '${{ matrix.tier }}'
+          $notes = switch ($tier) { 'large' { 20000 } 'stress' { 100000 } default { 3000 } }
+          $vault = Join-Path $env:RUNNER_TEMP "kp-vault-$tier"
+          "KP_D25_VAULT=$vault" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "KP_D25_NOTES=$notes" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          node scripts/gen-fixture-vault.mjs --tier $tier --out $vault 2>&1 | Tee-Object -FilePath "artifacts/fixture-$tier.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 校准微基准（calib_，标准档采集一次）
+        if: matrix.tier == 'standard'
+        shell: pwsh
+        run: |
+          cargo test -p knowl-pad --locked calib_ -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/calib.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: D-25 采样（full）
+        shell: pwsh
+        run: |
+          node scripts/perf-d25.mjs --tier ${{ matrix.tier }} 2>&1 | Tee-Object -FilePath "artifacts/perf-d25-${{ matrix.tier }}.txt"
+          $code = $LASTEXITCODE
+          Write-Output "perf-d25 exit=$code"
+          exit $code
+
+      - name: NFR-PERF-05 快速打开（后端段，标准档）
+        if: matrix.tier == 'standard'
+        shell: pwsh
+        run: |
+          cargo test -p knowl-pad --locked nfr_perf_05 -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/nfr05.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-evidence-${{ matrix.tier }}
+          path: |
+            artifacts/
+            perf/d25-report.json
+          if-no-files-found: warn
