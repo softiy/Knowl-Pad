@@ -5,7 +5,7 @@ name: Perf Evidence（同档环境）
 # ⚠️ 它仍然不是 PRD 基准机（磁盘/CPU 型号不可控）——只能作同档参考，不得单独当作达标判定。
 #
 # 触发：
-#   - workflow_dispatch：正式采集（可传 tiers 选择档位）
+#   - workflow_dispatch：正式采集（standard / large 两档）
 #   - push（本分支）：用于迭代工作流本身；合并前会移除该 trigger
 on:
   workflow_dispatch:
@@ -27,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: [standard, large]
+        # 第二轮（补分项/重复采样/AC-REL-02）临时只跑 standard；采集完恢复 [standard, large]
+        tier: [standard]
     steps:
       - uses: actions/checkout@v4
 
@@ -76,6 +77,11 @@ jobs:
           node scripts/gen-fixture-vault.mjs --tier $tier --out $vault 2>&1 | Tee-Object -FilePath "artifacts/fixture-$tier.txt"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: PERF-03 分项（定位首次索引/重建的耗时构成）
+        shell: pwsh
+        run: |
+          cargo test -p knowl-pad --locked d25_nfr_perf_03_breakdown -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/breakdown-standard.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: 校准微基准（calib_，标准档采集一次）
         if: matrix.tier == 'standard'
         shell: pwsh
@@ -91,13 +97,24 @@ jobs:
           Write-Output "perf-d25 exit=$code"
           exit $code
 
-      - name: NFR-PERF-05 快速打开（后端段，标准档）
+
+      - name: NFR-PERF-03 重复采样（3 次，fresh-db）
         if: matrix.tier == 'standard'
         shell: pwsh
         run: |
-          cargo test -p knowl-pad --locked nfr_perf_05 -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/nfr05.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          1..3 | ForEach-Object {
+            $i = $_
+            cargo test -p knowl-pad --locked d25_nfr_perf_03_first_index -- --nocapture --test-threads=1 2>&1 | Select-String -Pattern 'D25 NFR-PERF-03-first-index' | ForEach-Object { "run=$i " + $_.Line } | Tee-Object -FilePath "artifacts/perf03-repeat-$i.txt" -Append
+          }
 
+      - name: AC-REL-02 崩溃恢复（临时库；避免夹具模式下 base/kill 共用同目录）
+        shell: pwsh
+        run: |
+          Remove-Item Env:KP_D25_VAULT -ErrorAction SilentlyContinue
+          Remove-Item Env:KP_D25_NOTES -ErrorAction SilentlyContinue
+          cargo test -p knowl-pad --locked d25_ac_rel_02_kill_mid_index -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/ac-rel-02.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
