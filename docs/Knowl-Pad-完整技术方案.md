@@ -96,6 +96,8 @@ Tauri 2 应用由两类进程构成：
 | 文件监听线程 | `notify` 事件接收与去抖动归并 | 事件归并后经通道投递至索引队列 |
 
 > **关键设计**：解析（CPU 密集、可并行）与写库（IO 密集、需串行）分离。工作线程池并行解析文件产出 `ParsedNote`，通过 `mpsc` 通道投递给单一 DB 写线程批量入库。这既利用了多核，又规避了 SQLite 的写并发限制。
+>
+> **实现注记（2026-12-16）**：M3 落地时实际为单线程串行；2026-12-16 起在 **Force 全量索引**中按上述模型实现（并行准备 + 流水线 + 单写线程；见 §5.3.2 实现注记）。SkipUnchanged / 增量路径仍为串行（避免为未变文件做解析）。
 
 ### 1.3 端到端数据流
 
@@ -1251,7 +1253,7 @@ PRAGMA busy_timeout = 5000;         -- 写锁等待上限，超时报错而非�
 PRAGMA cache_size = -64000;         -- 64MB 页缓存（负数表示 KB）
 PRAGMA mmap_size = 268435456;       -- 256MB mmap，加速大库读取
 PRAGMA temp_store = MEMORY;         -- 临时表在内存
-PRAGMA wal_autocheckpoint = 1000;   -- 每 1000 页自动 checkpoint，防 WAL 文件无限增长
+PRAGMA wal_autocheckpoint = 1000;   -- 每 1000 页自动 checkpoint，防 WAL 文件无限增长（全量索引期间临时延后，见下）
 ```
 
 > ⚠️ **`busy_timeout` 的边界（2026-10-16 实测）**：它**不适用于 `journal_mode` 转换** —— 把库从 delete 切成 WAL 需要**排他锁**，
@@ -1265,6 +1267,8 @@ PRAGMA wal_autocheckpoint = 1000;   -- 每 1000 页自动 checkpoint，防 WAL �
 | `mmap_size` | 显著加速大库随机读（FTS5 查询）。Windows 上 mmap 行为需 M1 实测验证 |
 | `foreign_keys = ON` | **必须**。`ON DELETE CASCADE` 依赖它，否则删除 `file` 行会留下孤立的 `link`/`tag` 关联，破坏一致性 |
 
+> **批量全量索引的 checkpoint 策略（2026-12-16，M5 性能修复）**：`full_index` 期间在唯一写连接上临时置 `wal_autocheckpoint = 0`，收尾（裁决 → 计数 → 孤儿清理 → 恢复二级索引 → 清重建标记）后显式 `PRAGMA wal_checkpoint(TRUNCATE)` 一次，再恢复 `1000`；取消/错误路径同样恢复。原因：每 200 文件一批的 `COMMIT` 都可能触发 checkpoint；2026-12-15 同档 runner 实测标准档 `txn_commit` 3.7s、大库重建 247s。改为末尾一次后（叠加 §5.3.2 的并行/批量写入）标准档首次索引 3.6–7.3s（debug，随 runner CPU 波动）/ 2.1s（release），大库 46.5–67.8s（debug）/ 27.6s（release，慢 runner）。WAL 的进程崩溃一致性、AC-REL-02 标记与取消语义不变。
+
 ### 4.3 事务模式
 
 | 场景 | 事务类型 | 说明 |
@@ -1274,6 +1278,8 @@ PRAGMA wal_autocheckpoint = 1000;   -- 每 1000 页自动 checkpoint，防 WAL �
 | 偏好写入 | 前端防抖 500ms 后批量 `INSERT OR REPLACE` 单事务 | PERF-06 |
 | 回收站恢复 | 单一事务：更新 `deleted` 标记 + 移动文件 + 重算链接 | 文件移动在事务外先执行（IO 无法回滚），失败则不进事务 |
 | 全量重建 | **不用单一大事务**。分批提交（每 200 文件），配合 `meta` 中的重建进度标记 | 单一大事务在 10 万文件下会撑爆 WAL 且不可中断（违反 NFR-REL-07/10） |
+
+> **2026-12-16 批量写补充**：分批大小仍为 200；**空库 + Force** 时把 `link` 的 3 个二级索引与 `file_tag(file_id)` 临时延后到收尾 `CREATE INDEX IF NOT EXISTS`（`resolve` / `recount_tags` / 孤儿清理不需要它们；`idx_filetag_tag` 保留）。任何 Force 收尾都会恢复索引；崩溃后的非空库重建也走恢复路径（`IF NOT EXISTS`），不会留下缺索引的库。非空库不延后：`delete_old` 的级联依赖这些索引。
 
 ### 4.4 索引库迁移：丢弃重建
 
@@ -1647,6 +1653,13 @@ pub struct IndexQueue {
 ```
 
 **进度上报节流**（EVT-02）：工作线程发送的是无节流的原子计数递增；由独立的节流任务每 100ms 读取当前值并 emit 一次。避免 10 万文件产生 10 万条事件。
+
+> **实现注记（2026-12-16，M5 性能修复）**：实际实现位于 `src-tauri/src/index_bulk.rs` 与 `index_bulk_prepare.rs`（单文件路径仍在 `index_engine.rs`）：
+> - **Force 全量索引**按 200 文件 chunk，在 `available_parallelism() - 1`（上限 8）个工作线程上并行「读盘 + 指纹 + 解析 + 分词」，结果按 chunk 原顺序交给唯一写线程；并与写入做流水线（准备 chunk N+1 与写 chunk N 重叠）。**SkipUnchanged** 仍串行（先读后判跳过，避免未变文件解析）。
+> - 每 chunk 仍是 `BEGIN IMMEDIATE … 标签 flush … COMMIT`；`link` 用多行 INSERT（120 行/语句）、`file_tag` 用多行 INSERT（150 行/语句），单行仍走缓存语句。
+> - 裁决 `resolve_links` 改为 `CASE/IN` 批量 UPDATE（300 行/语句）+ 借用候选映射（不再逐条 clone 路径）。**不用 `UPDATE … FROM` 临时表**：SQLite 对该写法的计划是 SCAN link，会退化为 O(N²)（实测大库挂起 7 分钟）。
+> - 空库 + Force 时延后 link/file_tag 二级索引，收尾统一创建（见 §4.3）；WAL checkpoint 延后到收尾一次（见 §4.2）。
+> - 2026-12-16 同档 runner 实测（最终 d761852）：**release（产品口径）**标准档 2,072ms（预算 10,000）、大库 27,607ms（预算 60,000，慢 runner EPYC 7763）、大库搜索 62ms（预算 200）；**debug（既有判据）**标准档 3,627ms，大库在快 runner 46,454ms / 慢 runner 67,751ms（后者超 60s），大库搜索 196 / 358ms —— debug 绝对值对 runner CPU（calib 919 vs 1866µs）敏感；详见 `docs/history/M5同档环境性能证据-2026-12-15.md` §10。
 
 #### 5.3.3 链接裁决（全局阶段）
 
@@ -4137,6 +4150,28 @@ echo "✅ 路径封装检查通过"
 
 > 设计源与预览见 `assets/brand/`；本次未改 PRD（PRD 无应用图标需求条目），未改历史记录。
 
+## 12.4 M5 性能修复与 D-25 证据补强（2026-12-16）
+
+2026-12-15 同档环境证据显示 NFR-PERF-03/04 超标（debug 测试构建：标准档 10.1–11.7s、大库 204s、大库搜索 321ms）；
+本地分项定位后完成以下实现变更（不改变索引语义与数据模型）：
+
+| 主题 | 位置 | 变更 |
+| --- | --- | --- |
+| 并行解析 + 流水线 | `index_bulk.rs` / `index_bulk_prepare.rs` | Force 全量索引按 CPU-1（上限 8）并行准备 chunk，并与单写线程重叠；SkipUnchanged 串行 |
+| 延迟 WAL checkpoint | `pragma.rs` / `index_engine.rs` / `index_bulk.rs` | 批量期间 `wal_autocheckpoint=0`，收尾一次 `wal_checkpoint(TRUNCATE)` 并计入耗时；所有退出路径恢复 1000 |
+| 批量写入 | `index_write.rs` / `index_tag_batch.rs` / `index_resolve.rs` | link / file_tag 多行 INSERT；resolve 用 `CASE/IN` 批量 UPDATE + 无 clone 候选判定 |
+| 延后二级索引 | `index_sql.rs` / `index_bulk.rs` | 空库 + Force 延后 link×3 与 file_tag(file) 索引，收尾 `CREATE INDEX IF NOT EXISTS`；崩溃重建自愈 |
+| 搜索并发 | `storage/search_query.rs` | `fulltext_page` 的分页与 count 并发（延迟取 max） |
+| 证据口径 | `scripts/perf-d25.mjs` / `.github/workflows/perf-evidence.yml` | `--release` / `KP_D25_PROFILE=release` 可选；workflow_dispatch 增加 release/debug profile |
+
+**实测（2026-12-16，同档 runner：Windows 2C/4T、16GB、虚拟盘）**：
+- debug（既有 D-25 判据）：标准档 3,627ms（快 runner；重复 3,014–3,658ms；预算 10,000）；大库/搜索随 runner CPU 波动：快 runner 46,454ms / 196ms（通过），慢 runner 67,751ms / 358ms（超预算）；
+- release（产品口径，d761852）：标准档 2,072ms（重复 1,865–2,580ms）、大库 27,607ms（慢 runner）、大库搜索 62ms；其余自动判据全过；
+- 本地 release：标准档 1.65s、大库 21.9s、大库搜索 42ms（AMD Ryzen 7 8845HS / NVMe）。
+
+**说明**：NFR 的既有判据（D-25 脚本）未定义构建类型，历史记录全部是 `cargo test`（debug）。**产品构建（release）在慢同档 runner 上全部达标且余量 2×+**；debug 在慢 runner 的大库仍超预算（对 runner CPU 约 2× 差异敏感）。建议将 NFR 判定口径明确为 release（需所有者确认后落 PRD/计划）；预算阈值未改。
+
+**仍未覆盖**：`stress`（10 万篇）未跑；NFR-PERF-13/14 仍为手动项（真实 Windows 设备）；AC-REL-02 在 `KP_D25_VAULT` 夹具模式下采样器显示 pending（隔离运行与 main CI 覆盖）。
 ## 13. 实施路线与技术债
 
 ### 13.1 里程碑与本文档章节的对应
