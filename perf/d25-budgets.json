@@ -170,9 +170,9 @@
       "owning": "常驻内存（进程树合计，含 WebView2 子进程）：**已接入两个止点** —— ① 启动后停在 Vault 列表的空闲态（`perf-d25-lifecycle.mjs`）；② **编辑 5 篇**：在标准档 Vault（3000 篇 / 50 目录 / ~2KB / 15% 附件）打开 5 个标签页并逐篇编辑、校验落盘（`perf-d25-edit5.mjs`，Windows UI Automation，2026-12-16 接入；D-52）",
       "instrumented": true,
       "budget_windows": 500,
-      "plan": "🖐 **手动脚本（不经过 perf-d25 采样器）**：空闲态 `node scripts/perf-d25-lifecycle.mjs --seconds 30`；编辑 5 篇 `node scripts/perf-d25-edit5.mjs --seconds 30`（默认 `--notes 3000` 标准档夹具；`--tabs`/`--no-edit` 仅诊断）。**2026-10-21/22**：空闲态 416.7–422.9 MB（7 进程）。**2026-12-16 真机复测（本机 Ryzen 7 8845HS 8C/16T、59.7GB、NVMe、虚拟化桌面；隔离配置）**：空闲态 debug 壳 420.2–421.4 MB / release 测量构建 420.5–421.6 MB（CPU 0.007–0.026 %）；**编辑 5 篇**（标准档 3000 篇 / 50 目录 / 15% 附件；5 个标签页真实打开并编辑、落盘校验通过；20 样本×30s）**debug 壳 496.3–498.1 MB、release 测量构建 492.6–498.1 MB**（末次=峰值，7 进程；CPU 0.265–0.348 %）。**双判定（勘误 D-45/D-52）**：Windows 平台档 500MB ⇒ 空闲态与编辑 5 篇均**达标（薄余量：编辑 5 篇峰值余量 1.9–7.4 MB）**；PRD 原标准档 300MB ⇒ **均不达标**（D-45，原口径保留红）。**诊断（非标准夹具）**：3000 文件扁平放在根目录时编辑 5 篇峰值 504–513 MB（超平台档）——已记录，不作为标准档判据；说明余量对目录结构敏感。**口径说明（D-52）**：release 忽略 `KP_CONFIG_DIR`（D-25 安全约束），故隔离采样用 debug 壳 + 嵌入生产前端，并用**临时 release 测量构建**（仅临时允许读该环境变量，不入库）复核；产品 release 不改。**止点**：UI Automation 真实打开+编辑 5 篇并校验落盘；稳定态采样，不覆盖 UI 延迟；仅 Windows 交互桌面。`instrumented: true` = 有测量脚本，不是采样器自动覆盖。",
+      "plan": "🖐 **手动脚本（不经过 perf-d25 采样器）**：空闲态 `node scripts/perf-d25-lifecycle.mjs --seconds 30`；编辑 5 篇 `node scripts/perf-d25-edit5.mjs --notes 3000 --seconds 30`（标准档夹具：3000 篇 / 50 目录 / ≥2KB / 15% 附件；`--tabs`/`--no-edit` 仅诊断）。**2026-10-21/22**：空闲 416.7–422.9 MB。**2026-12-16 真机复测（Ryzen 7 8845HS 8C/16T、59.7GB、NVMe；隔离配置）**：空闲 debug 420.2–421.4 MB / release 420.5–421.6 MB（CPU 0.007–0.026 %）；**编辑 5 篇**（5 标签页真实打开+编辑+落盘校验；20 样本×30s）**debug 壳 512.0 MB、release 测量构建 504.4 MB**（末次=峰值，7 进程；CPU 0.269–0.292 %）。**判定（D-45/D-52）**：Windows 平台档 500MB ⇒ 空闲 ✅、**编辑 5 篇 ❌ 未达标（超 4.4/12 MB）**；PRD 原 300MB ⇒ 均 ❌（D-45）。**M5 暂不判完成**，继续内存优化（DEBT-51）。注：1.36KB/篇夹具曾测 492.6–498.1 MB，低于标准档已作废；扁平根诊断峰值 504–513 MB。release 数值来自临时测量构建（仅临时允许 KP_CONFIG_DIR，不入库；D-52）。**止点**：UI Automation 真实编辑+落盘校验；稳定态采样；仅 Windows 交互桌面。`instrumented: true` = 有测量脚本，不是采样器自动覆盖。",
       "scope": "进程树合计 RSS（含 WebView 子进程），末次与峰值；**须在隔离配置目录 + 临时 Vault 下测量**",
-      "manual": "node scripts/perf-d25-lifecycle.mjs --seconds 30"
+      "manual": "node scripts/perf-d25-lifecycle.mjs --seconds 30（空闲态）；node scripts/perf-d25-edit5.mjs --notes 3000 --seconds 30（编辑 5 篇）"
     },
     {
       "id": "NFR-PERF-14-idle-cpu",
@@ -185,7 +185,7 @@
       "unit": "percent",
       "owning": "空闲 30 秒后的 CPU（进程树合计）—— 已接入 App 生命周期采样",
       "instrumented": true,
-      "plan": "🖐 **手动脚本（同上，不经过 perf-d25 采样器）**：空闲态 `node scripts/perf-d25-lifecycle.mjs --seconds 30`；编辑 5 篇见 `perf-d25-edit5.mjs`。实测 2026-10-21/22：0.013–0.020 %；**2026-12-16 真机**：空闲态 **0.007–0.026 %**（release/debug，窗口 29 s），编辑 5 篇稳定态（标准档 3000 篇、5 篇编辑落盘）**0.265–0.348 %** —— 均 < 1 %。止点：进程树合计、无操作 30 s 后起测；空闲态未开 Vault，编辑 5 篇为 5 个标签页编辑后稳定态（settle 12s + 30s 窗口）。`instrumented: true` = 有测量脚本，不是自动覆盖。",
+      "plan": "🖐 **手动脚本（同上，不经过 perf-d25 采样器）**：空闲态 `node scripts/perf-d25-lifecycle.mjs --seconds 30`；编辑 5 篇见 `perf-d25-edit5.mjs`。实测 2026-10-21/22：0.013–0.020 %；**2026-12-16 真机**：空闲态 **0.007–0.026 %**（release/debug，窗口 29 s），编辑 5 篇稳定态（标准档 3000 篇、5 篇编辑落盘）**0.269–0.348 %** —— 均 < 1 %。止点：进程树合计、无操作 30 s 后起测；空闲态未开 Vault，编辑 5 篇为 5 个标签页编辑后稳定态（settle 12s + 30s 窗口）。`instrumented: true` = 有测量脚本，不是自动覆盖。",
       "scope": "进程树合计 CPU ÷ 墙钟 ÷ 核数，无操作 30 秒后起测（同一采样窗口）",
       "manual": "node scripts/perf-d25-lifecycle.mjs --seconds 30"
     },

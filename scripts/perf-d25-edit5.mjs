@@ -44,7 +44,7 @@ try {
   const config = path.join(root, 'config'); const vault = path.join(root, 'vault');
   mkdirSync(config, { recursive: true }); mkdirSync(vault, { recursive: true });
   appExe = path.join(root, 'kp-edit5-app.exe'); copyFileSync(exe, appExe);
-  // 与 gen-fixture-vault --tier standard 同构：notes 篇 × ~2KB、50 目录、15% 附件（非扁平根目录）。
+  // 与 gen-fixture-vault --tier standard 同构：notes 篇 × ≥2KB、50 目录、15% 附件（非扁平根目录）。
   const dirCount = Math.max(1, Math.min(50, Math.ceil(notes / 60)));
   const targets = Array.from({ length: Math.min(tabCount, notes) }, (_, i) => {
     const idx = i * dirCount; // 同一目录 d0 下的前 N 篇（i*dirCount < notes 时都在 d0）
@@ -53,9 +53,12 @@ try {
   for (let i = 0; i < notes; i += 1) {
     const d = path.join(vault, `d${i % dirCount}`);
     if (i < dirCount) mkdirSync(d, { recursive: true });
-    const body = `---\ntags: [a, b/c]\naliases: [x${i}]\n---\n\n# 笔记 ${i}\n\n` + `内容 ${i} 与 [[笔记 ${(i * 7 + 3) % notes}]] 以及 #标签/${i % 20}；用于「编辑 5 篇」内存采样的标准档正文。\n`.repeat(12);
+    const head = `---\ntags: [a, b/c]\naliases: [x${i}]\n---\n\n# 笔记 ${i}\n\n`;
+    const line = `内容 ${i} 与 [[笔记 ${(i * 7 + 3) % notes}]] 以及 #标签/${i % 20}；用于「编辑 5 篇」内存采样的标准档正文。\n`;
+    let body = head;
+    while (Buffer.byteLength(body, 'utf8') < 2048) body += line; // 与 gen-fixture-vault 同口径：≥2KB/篇
     writeFileSync(path.join(d, `note-${i}.md`), body);
-    if (i % 7 === 0) writeFileSync(path.join(d, `attach-${i}.png`), Buffer.alloc(1024 + (i % 5) * 512, i % 251));
+    if (i % 20 < 3) writeFileSync(path.join(d, `attach-${i}.png`), Buffer.alloc(1024 + (i % 5) * 512, i % 251)); // 15% 附件
   }
   // ② 预置 global.db（schema v1）：vault + last_vault ⇒ 首次启动直接进入工作区
   {
@@ -69,7 +72,7 @@ try {
     db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1');
     db.close();
   }
-  console.log('隔离根目录 = ' + root + '（标准档：notes=' + notes + '，dirs=' + dirCount + '，15% 附件；目标=' + targets.map((t) => t.name).join(',') + '）');
+  console.log('隔离根目录 = ' + root + '（标准档：notes=' + notes + ' / ≥2KB / dirs=' + dirCount + ' / 15% 附件；目标=' + targets.map((t) => t.name).join(',') + '）');
   child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config }, stdio: 'ignore' });
   const pid = child.pid;
   if (!pid) throw new Error('启动失败');
@@ -128,7 +131,7 @@ try {
   console.log('判定（Windows 平台档，勘误 D-45，预算 ' + platformMb + ' MB，末次与峰值均须低于预算）：末次 ' + mb.toFixed(1) + ' / 峰值 ' + peak.toFixed(1) + ' MB → ' + (platformOk ? '✅ 达标' : '❌ 超预算/边界（峰值或末次超预算）'));
   console.log('判定（PRD 原标准档，预算 ' + prdMb + ' MB）：' + mb.toFixed(1) + ' MB → ' + (mb < prdMb ? '✅ 达标' : '❌ 不达标（原口径仍未达标）'));
   console.log('判定（NFR-PERF-14，预算 ' + cpuBudget + ' %）：' + pct.toFixed(3) + ' % → ' + (pct < cpuBudget ? '✅ 达标' : '❌ 超预算'));
-  console.log('止点：' + (doEdit ? '已打开并编辑 ' + targets.length + ' 篇（落盘校验通过）' : '已打开 ' + targets.length + ' 篇（未编辑）') + '；' + notes + ' 篇 / ' + dirCount + ' 目录 / ~2KB / 15% 附件标准档 Vault；隔离配置（KP_CONFIG_DIR 生效已校验）；构建类型由 --exe 决定（release 测量构建/debug 壳须在报告中注明）；不覆盖 UI 延迟。');
+  console.log('止点：' + (doEdit ? '已打开并编辑 ' + targets.length + ' 篇（落盘校验通过）' : '已打开 ' + targets.length + ' 篇（未编辑）') + '；' + notes + ' 篇 / ' + dirCount + ' 目录 / ≥2KB / 15% 附件标准档 Vault；隔离配置（KP_CONFIG_DIR 生效已校验）；构建类型由 --exe 决定（release 测量构建/debug 壳须在报告中注明）；不覆盖 UI 延迟。');
 } catch (err) {
   console.error('❌ ' + (err && err.message ? err.message : err));
   process.exitCode = 1;
