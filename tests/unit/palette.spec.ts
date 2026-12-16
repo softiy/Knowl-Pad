@@ -81,14 +81,14 @@ describe('命令注册表（FR-PALETTE-02/03/05）', () => {
     expect(isEnabled(refresh, ctx({ hasVault: false }))).toBe(false);
   });
 
-  it('**证据**：图谱视图在本里程碑不存在 ⇒ 不注册「打开知识图谱」（AC-PALETTE-01 的示例命令无法命中）', () => {
+  it('**证据**：图谱视图在 M5 不存在（M6 才做，D-50）⇒ 不注册「打开知识图谱」（AC-PALETTE-01 的示例命令无法命中）', () => {
     expect(COMMANDS.some((c) => c.name.includes('图谱'))).toBe(false);
     expect(searchCommands('graph', COMMANDS)).toEqual([]);
   });
 });
 
 describe('性能（FR-PALETTE-10：本地模糊匹配 < 50ms）', () => {
-  it('11 条命令 × 200 次查询：单次最坏与平均都远小于 50ms（机器：本机 Windows / Node 24）', () => {
+  it('16 条命令 × 200 次查询：单次最坏与平均都远小于 50ms（机器：本机 Windows / Node 24）', () => {
     const queries = ['baocun', 'xj', 'search', 'qhv', 'hidden', '刷'];
     const durations: number[] = [];
     for (let i = 0; i < 200; i += 1) {

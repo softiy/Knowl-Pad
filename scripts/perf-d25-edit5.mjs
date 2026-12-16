@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// NFR-PERF-13「编辑 5 篇」生命周期采样（2026-12-16，补 D-45 留下的真机项）。
+// NFR-PERF-13「编辑 5 篇」生命周期采样（2026-12-16；修订：真实编辑并经落盘校验）。
 //
-// 与 perf-d25-lifecycle.mjs 的分工：后者采「停在 Vault 列表」的空闲态；本脚本在一次性隔离目录里
-// 预置 Vault 与 global.db（vault + last_vault），启动调试构建（KP_CONFIG_DIR 隔离），用 Windows UI
-// Automation 打开 5 篇并各做一次小编辑触发自动保存，最后按 D-25 进程树口径采样内存/CPU。
+// 与 perf-d25-lifecycle.mjs 分工：后者采「停在 Vault 列表」空闲态；本脚本在一次性隔离目录预置**标准档 3000 篇**
+// Vault 与 global.db（vault + last_vault），启动调试构建（KP_CONFIG_DIR 隔离；嵌入生产前端），通过 UI Automation
+// 打开 5 个标签页，在编辑器内粘贴 `edit-marker-N`（剪贴板粘贴避开 IME/焦点问题）触发自动保存，**逐文件校验落盘**，
+// 再按 D-25 进程树口径采样 30s；结束强制清理并核对无残留。
 //
-// 约束（与 lifecycle 相同）：仅 Windows + 交互桌面；只接受**调试构建**（release 忽略 KP_CONFIG_DIR，
-// 会碰真实配置目录，直接拒绝）；全部落在 %TEMP% 的一次性目录；结束核对无 knowl-pad 残留。
-// 用法：node scripts/perf-d25-edit5.mjs [--exe target/debug/knowl-pad.exe] [--seconds 30] [--json out.json] [--no-edit]
+// 约束：仅 Windows + 交互桌面；只接受调试构建（release 忽略 KP_CONFIG_DIR，会碰真实配置）：启动后必须看到
+// 隔离配置目录里出现 logs/（应用日志）与 global.db-wal 变化，否则判定隔离未生效并中止（不采样）。
+// 用法：node scripts/perf-d25-edit5.mjs [--exe target/debug/knowl-pad.exe] [--notes 3000] [--seconds 30] [--json out.json] [--no-edit] [--keep]
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -17,111 +18,125 @@ import { DatabaseSync } from 'node:sqlite';
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const exe = path.resolve(arg('--exe', path.join('target', 'debug', 'knowl-pad.exe')));
+const notes = Number(arg('--notes', '3000'));
 const seconds = Number(arg('--seconds', '30'));
+const settle = Number(arg('--settle', '12'));
+const tabCount = Number(arg('--tabs', '5'));
 const jsonOut = arg('--json', '');
 const doEdit = !argv.includes('--no-edit');
+const keep = argv.includes('--keep');
 if (!existsSync(exe)) { console.error('❌ 找不到可执行文件：' + exe); process.exit(2); }
-if (exe.includes('release')) { console.error('❌ 只接受调试构建（release 会忽略 KP_CONFIG_DIR，可能触碰真实配置）'); process.exit(2); }
+if (/release|Program Files/i.test(exe)) { console.error('❌ 只接受调试构建（release 会忽略 KP_CONFIG_DIR，可能触碰真实配置）'); process.exit(2); }
 
 const ps = (cmd) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const running = ps("@(Get-Process -Name knowl-pad,kp-edit5-app -ErrorAction SilentlyContinue).Count");
 if (running !== '0') { console.error('❌ 已有 knowl-pad 进程在运行（' + running + ' 个）：请先退出再采样'); process.exit(2); }
 
-// ① 一次性隔离目录：复制 exe 到 root（规避本机从 target/debug 直接启动时的临时目录权限怪癖）
-const root = mkdtempSync(path.join(os.tmpdir(), 'kp-d25-edit5-'));
-const config = path.join(root, 'config'); const vault = path.join(root, 'vault');
-mkdirSync(config, { recursive: true }); mkdirSync(vault, { recursive: true });
-const appExe = path.join(root, 'kp-edit5-app.exe'); copyFileSync(exe, appExe);
-for (let i = 0; i < 12; i += 1) {
-  let body = `# 笔记 ${i}\n\n`;
-  for (let k = 0; k < 20; k += 1) body += `这是第 ${i} 篇的第 ${k} 段内容，用于「编辑 5 篇」内存采样。关键词：内容、检索、知识库。\n\n`;
-  writeFileSync(path.join(vault, `note-${i}.md`), body + `链接：[[note-${(i + 1) % 12}]]\n\n#采样/内存\n`);
+let root = ''; let appExe = ''; let child = null;
+const killApp = () => {
+  if (!child || child.exitCode !== null) return;
+  try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* 已退出 */ }
+};
+try {
+  // ① 一次性隔离目录（复制 exe 到 root，规避本机从 target/debug 启动时的临时目录权限怪癖）
+  root = mkdtempSync(path.join(os.tmpdir(), 'kp-d25-edit5-'));
+  const config = path.join(root, 'config'); const vault = path.join(root, 'vault');
+  mkdirSync(config, { recursive: true }); mkdirSync(vault, { recursive: true });
+  appExe = path.join(root, 'kp-edit5-app.exe'); copyFileSync(exe, appExe);
+  // 与 gen-fixture-vault --tier standard 同构：notes 篇 × ~2KB、50 目录、15% 附件（非扁平根目录）。
+  const dirCount = Math.max(1, Math.min(50, Math.ceil(notes / 60)));
+  const targets = Array.from({ length: Math.min(tabCount, notes) }, (_, i) => {
+    const idx = i * dirCount; // 同一目录 d0 下的前 N 篇（i*dirCount < notes 时都在 d0）
+    return { name: `note-${idx}.md`, rel: `d${idx % dirCount}/note-${idx}.md`, marker: `edit-marker-${i}` };
+  });
+  for (let i = 0; i < notes; i += 1) {
+    const d = path.join(vault, `d${i % dirCount}`);
+    if (i < dirCount) mkdirSync(d, { recursive: true });
+    const body = `---\ntags: [a, b/c]\naliases: [x${i}]\n---\n\n# 笔记 ${i}\n\n` + `内容 ${i} 与 [[笔记 ${(i * 7 + 3) % notes}]] 以及 #标签/${i % 20}；用于「编辑 5 篇」内存采样的标准档正文。\n`.repeat(12);
+    writeFileSync(path.join(d, `note-${i}.md`), body);
+    if (i % 7 === 0) writeFileSync(path.join(d, `attach-${i}.png`), Buffer.alloc(1024 + (i % 5) * 512, i % 251));
+  }
+  // ② 预置 global.db（schema v1）：vault + last_vault ⇒ 首次启动直接进入工作区
+  {
+    const db = new DatabaseSync(path.join(config, 'global.db'));
+    db.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted');
+      CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));`);
+    db.prepare('INSERT INTO meta(key,value) VALUES(?,?)').run('schema_version', '1');
+    db.prepare('INSERT INTO vault(abs_path,display_name,last_opened,pinned,trust_level) VALUES(?,?,?,0,?)').run(vault, 'edit5-vault', Date.now(), 'trusted');
+    db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1');
+    db.close();
+  }
+  console.log('隔离根目录 = ' + root + '（标准档：notes=' + notes + '，dirs=' + dirCount + '，15% 附件；目标=' + targets.map((t) => t.name).join(',') + '）');
+  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config }, stdio: 'ignore' });
+  const pid = child.pid;
+  if (!pid) throw new Error('启动失败');
+  console.log('已启动：pid=' + pid + '（KP_CONFIG_DIR=' + config + '）');
+  // 隔离生效校验：debug 构建会在隔离配置目录初始化 logs/ 与 global.db-wal；release 不会（会写真实配置）。
+  let isolated = false;
+  for (let i = 0; i < 30; i += 1) {
+    if (existsSync(path.join(config, 'logs')) && readdirSync(config).some((f) => f.startsWith('global.db-wal'))) { isolated = true; break; }
+    if (child.exitCode !== null) throw new Error('应用提前退出（exit=' + child.exitCode + '）');
+    await sleep(500);
+  }
+  if (!isolated) throw new Error('隔离未生效：隔离配置目录未出现 logs/ 或 global.db-wal（不是调试构建？已中止，未采样）');
+  for (let i = 0; i < 40; i += 1) {
+    const mw = ps("if (Get-Process -Id " + pid + " -ErrorAction SilentlyContinue) { (Get-Process -Id " + pid + ").MainWindowHandle -ne 0 } else { 'gone' }");
+    if (mw === 'gone') throw new Error('应用提前退出');
+    if (mw === 'True') break;
+    await sleep(500);
+  }
+  await sleep(12000); // 等 3000 篇首次索引（debug 壳约 4–6s）+ 前端首屏稳定
+
+  // ③ UIA：打开 note-0..note-4；在编辑器粘贴 marker 并等自动保存（1000ms 防抖）
+  const helper = path.join('scripts', 'lib', 'perf-d25-edit5-uia.ps1');
+  const uiaOut = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper, '-TargetPid', String(pid), '-Edit', doEdit ? '1' : '0', '-Targets', targets.map((t) => t.name).join(',')], { encoding: 'utf8' });
+  for (const l of uiaOut.split(/\r?\n/).filter((l) => l.startsWith('MISSING') || l.startsWith('TABS='))) console.log(l);
+  const tabs = uiaOut.split(/\r?\n/).filter((l) => l.startsWith('TAB ')).map((l) => l.slice(4));
+  console.log('标签页：' + tabs.length + ' ' + JSON.stringify(tabs));
+  if (tabs.length !== targets.length) throw new Error('未打开 ' + targets.length + ' 个标签页（实际 ' + tabs.length + '）');
+  let editVerified = !doEdit;
+  if (doEdit) {
+    editVerified = true;
+    for (let i = 0; i < targets.length; i += 1) {
+      const content = readFileSync(path.join(vault, targets[i].rel), 'utf8');
+      if (!content.includes(targets[i].marker)) { editVerified = false; console.error('❌ ' + targets[i].rel + ' 未落盘 ' + targets[i].marker + '（自动保存未完成？）'); }
+    }
+    if (!editVerified) throw new Error('编辑未全部落盘，采样中止（不把未编辑当已编辑）');
+    console.log('落盘校验：' + targets.map((t) => t.rel + '←' + t.marker).join(', ') + ' ✅');
+  }
+
+  // 等自动保存/增量索引/WebView GC 稳定，再进入常驻内存采样窗口（NFR-PERF-13 是常驻值，不是操作瞬间峰值）
+  await sleep(settle * 1000);
+
+  // ④ 采样（同一套 D25 进程树口径）
+  const sample = execFileSync(process.execPath, [path.join('scripts', 'sample-process.mjs'), '--pid', String(pid), '--seconds', String(seconds), '--interval', '1', '--tree'], { encoding: 'utf8' });
+  const lines = sample.split(/\r?\n/).filter((l) => l.startsWith('D25 '));
+  for (const l of lines) console.log(l);
+  if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ exe, notes, dirCount, seconds, settle, tabsRequested: tabCount, targets: targets.map((t) => t.rel), edited: doEdit, editVerified, isolatedRoot: root, tabs, samples: lines }, null, 2) + '\n');
+
+  // ⑤ 判定：内存平台档（D-45）与原标准档都打印；CPU < 1%
+  const budgets = JSON.parse(readFileSync(new URL('../perf/d25-budgets.json', import.meta.url), 'utf8'));
+  const memSpec = budgets.budgets.find((b) => b.id === 'NFR-PERF-13-memory') ?? {}; const cpuSpec = budgets.budgets.find((b) => b.id === 'NFR-PERF-14-idle-cpu') ?? {};
+  const platformMb = Number(memSpec.budget_windows ?? 500); const prdMb = Number(memSpec.budget?.standard ?? 300); const cpuBudget = Number(cpuSpec.budget?.standard ?? 1);
+  const memLine = lines.find((l) => l.includes('NFR-PERF-13-memory')); const cpuLine = lines.find((l) => l.includes('NFR-PERF-14-idle-cpu'));
+  const mb = memLine ? Number(/mb=([0-9.]+)/.exec(memLine)[1]) : NaN; const peak = memLine ? Number(/peak_mb=([0-9.]+)/.exec(memLine)[1]) : NaN; const pct = cpuLine ? Number(/percent=([0-9.]+)/.exec(cpuLine)[1]) : NaN;
+  console.log('机器前提：cpus=' + os.cpus().length + ' platform=' + process.platform + ' notes=' + notes + ' exe=' + exe);
+  const platformOk = mb < platformMb && peak < platformMb;
+  console.log('判定（Windows 平台档，勘误 D-45，预算 ' + platformMb + ' MB，末次与峰值均须低于预算）：末次 ' + mb.toFixed(1) + ' / 峰值 ' + peak.toFixed(1) + ' MB → ' + (platformOk ? '✅ 达标' : '❌ 超预算/边界（峰值或末次超预算）'));
+  console.log('判定（PRD 原标准档，预算 ' + prdMb + ' MB）：' + mb.toFixed(1) + ' MB → ' + (mb < prdMb ? '✅ 达标' : '❌ 不达标（原口径仍未达标）'));
+  console.log('判定（NFR-PERF-14，预算 ' + cpuBudget + ' %）：' + pct.toFixed(3) + ' % → ' + (pct < cpuBudget ? '✅ 达标' : '❌ 超预算'));
+  console.log('止点：' + (doEdit ? '已打开并编辑 ' + targets.length + ' 篇（落盘校验通过）' : '已打开 ' + targets.length + ' 篇（未编辑）') + '；' + notes + ' 篇 / ' + dirCount + ' 目录 / ~2KB / 15% 附件标准档 Vault；隔离配置（KP_CONFIG_DIR 生效已校验）；构建类型由 --exe 决定（release 测量构建/debug 壳须在报告中注明）；不覆盖 UI 延迟。');
+} catch (err) {
+  console.error('❌ ' + (err && err.message ? err.message : err));
+  process.exitCode = 1;
+} finally {
+  killApp();
+  await sleep(1500);
+  const leftovers = ps("@(Get-Process -Name kp-edit5-app,knowl-pad -ErrorAction SilentlyContinue).Count");
+  console.log('进程核对：残留 kp-edit5-app/knowl-pad 进程数 = ' + leftovers);
+  if (leftovers !== '0') process.exitCode = 1;
+  if (root && !keep) { try { rmSync(root, { recursive: true, force: true }); } catch { /* 清理失败不影响结论 */ } }
 }
-// ② 预置 global.db（schema v1）：vault 行 + last_vault ⇒ 首次启动直接进入工作区（无需点选 Vault）
-{
-  const db = new DatabaseSync(path.join(config, 'global.db'));
-  db.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted');
-    CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));`);
-  db.prepare('INSERT INTO meta(key,value) VALUES(?,?)').run('schema_version', '1');
-  db.prepare('INSERT INTO vault(abs_path,display_name,last_opened,pinned,trust_level) VALUES(?,?,?,0,?)').run(vault, 'edit5-vault', Date.now(), 'trusted');
-  db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1');
-  db.close();
-}
-console.log('隔离根目录 = ' + root);
-const child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config }, stdio: 'ignore' });
-const pid = child.pid;
-if (!pid) { console.error('❌ 启动失败'); process.exit(1); }
-console.log('已启动：pid=' + pid + '（KP_CONFIG_DIR=' + config + '）');
-for (let i = 0; i < 40; i += 1) {
-  const has = ps("if (Get-Process -Id " + pid + " -ErrorAction SilentlyContinue) { (Get-Process -Id " + pid + ").MainWindowHandle -ne 0 } else { 'gone' }");
-  if (has === 'gone') { console.error('❌ 应用提前退出'); process.exit(1); }
-  if (has === 'True') break;
-  await sleep(500);
-}
-await sleep(7000); // 等首次索引 + 前端首屏稳定
-
-// ③ UIA：打开 note-0..note-4 共 5 个标签页；每篇末尾追加一行小编辑（触发自动保存）
-const uia = [
-  'Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes',
-  'Add-Type -AssemblyName System.Windows.Forms',
-  "Add-Type @'\nusing System; using System.Runtime.InteropServices;\npublic class KpEdit5Mouse { [DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X, int Y); [DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e); public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(2,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(70); mouse_event(4,0,0,0,UIntPtr.Zero); } }\n'@",
-  '$proc = Get-Process -Id ' + pid + ' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1',
-  "if (-not $proc) { 'NO_WINDOW'; exit 1 }",
-  '$root = [System.Windows.Automation.AutomationElement]::RootElement',
-  "$cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)",
-  "$win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)",
-  "$ws = New-Object -ComObject WScript.Shell",
-  'foreach ($i in 0..4) {',
-  "  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)",
-  "  $el = $null; for ($k = 0; $k -lt $all.Count; $k++) { $e = $all.Item($k); if ($e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text -and $e.Current.Name -eq ('note-' + $i + '.md')) { $el = $e; break } }",
-  "  if (-not $el) { Write-Output ('MISSING note-' + $i); continue }",
-  "  $r = $el.Current.BoundingRectangle; [KpEdit5Mouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 1500",
-  '  if (' + (doEdit ? '$true' : '$false') + ') {',
-  '    $ws.AppActivate($proc.Id) | Out-Null; Start-Sleep -Milliseconds 300',
-  "    [System.Windows.Forms.SendKeys]::SendWait('{END}'); Start-Sleep -Milliseconds 200",
-  "    [System.Windows.Forms.SendKeys]::SendWait(' z{ENTER}'); Start-Sleep -Milliseconds 400",
-  "    [System.Windows.Forms.SendKeys]::SendWait('edit-marker-' + $i); Start-Sleep -Milliseconds 1200",
-  '  }',
-  '}',
-  'Start-Sleep -Seconds 3',
-  "$tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)))",
-  "Write-Output ('TABS=' + $tabs.Count)",
-  "for ($i = 0; $i -lt $tabs.Count; $i++) { Write-Output ('TAB ' + $tabs.Item($i).Current.Name) }",
-].join('\n');
-const psFile = path.join(root, 'uia.ps1'); writeFileSync(psFile, uia);
-const uiaOut = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile], { encoding: 'utf8' });
-const tabs = uiaOut.split(/\r?\n/).filter((l) => l.startsWith('TAB ')).map((l) => l.slice(4));
-for (const l of uiaOut.split(/\r?\n/).filter((l) => l.startsWith('MISSING') || l.startsWith('TABS='))) console.log(l);
-console.log('已打开标签页：' + tabs.length + ' ' + JSON.stringify(tabs));
-if (tabs.length < 5) { console.error('❌ 未打开 5 个标签页，采样中止'); try { execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* 已退出 */ } process.exit(1); }
-
-// ④ 采样（同一套 D25 进程树口径）
-const sample = execFileSync(process.execPath, [path.join('scripts', 'sample-process.mjs'), '--pid', String(pid), '--seconds', String(seconds), '--interval', '1', '--tree'], { encoding: 'utf8' });
-const lines = sample.split(/\r?\n/).filter((l) => l.startsWith('D25 '));
-for (const l of lines) console.log(l);
-
-// ⑤ 退出并核对无残留
-try { execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* 已退出 */ }
-await sleep(1500);
-const leftovers = ps("@(Get-Process -Name kp-edit5-app,knowl-pad -ErrorAction SilentlyContinue).Count");
-console.log('进程核对：残留 kp-edit5-app/knowl-pad 进程数 = ' + leftovers);
-if (leftovers !== '0') { console.error('❌ 采样结束后仍有残留进程'); process.exit(1); }
-if (jsonOut) { writeFileSync(jsonOut, JSON.stringify({ exe, seconds, edited: doEdit, isolatedRoot: root, tabs, samples: lines }, null, 2) + '\n'); console.log('已写 ' + jsonOut); }
-
-// ⑥ 判定：内存平台档（D-45 budget_windows）与原标准档都打印；空闲 CPU < 1%
-const budgets = JSON.parse(readFileSync(new URL('../perf/d25-budgets.json', import.meta.url), 'utf8'));
-const memSpec = budgets.budgets.find((b) => b.id === 'NFR-PERF-13-memory') ?? {};
-const cpuSpec = budgets.budgets.find((b) => b.id === 'NFR-PERF-14-idle-cpu') ?? {};
-const platformMb = Number(memSpec.budget_windows ?? 500); const prdMb = Number(memSpec.budget?.standard ?? 300);
-const memLine = lines.find((l) => l.includes('NFR-PERF-13-memory')); const cpuLine = lines.find((l) => l.includes('NFR-PERF-14-idle-cpu'));
-const mb = memLine ? Number(/mb=([0-9.]+)/.exec(memLine)[1]) : NaN;
-const pct = cpuLine ? Number(/percent=([0-9.]+)/.exec(cpuLine)[1]) : NaN;
-const cpuBudget = Number(cpuSpec.budget?.standard ?? 1);
-console.log('机器前提：cpus=' + os.cpus().length + ' platform=' + process.platform + ' exe=' + exe);
-console.log('判定（Windows 平台档，勘误 D-45，预算 ' + platformMb + ' MB）：' + mb.toFixed(1) + ' MB → ' + (mb < platformMb ? '✅ 达标' : '❌ 超预算'));
-console.log('判定（PRD 原标准档，预算 ' + prdMb + ' MB）：' + mb.toFixed(1) + ' MB → ' + (mb < prdMb ? '✅ 达标' : '❌ 不达标（原口径仍未达标）'));
-console.log('判定（NFR-PERF-14，预算 ' + cpuBudget + ' %）：' + pct.toFixed(3) + ' % → ' + (pct < cpuBudget ? '✅ 达标' : '❌ 超预算'));
-console.log('止点：已打开并编辑 5 篇（5 个标签页）；采样为启动后稳定态；只覆盖内存/CPU，不覆盖 UI 延迟。');

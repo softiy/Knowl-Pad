@@ -163,8 +163,9 @@ const routing = createClickRouting({
     <div class="kp-editor__body">
       <div v-show="store.mode !== 'read'" ref="hostRef" class="kp-editor__host" data-testid="editor-host" />
       <div v-show="store.mode !== 'edit'" class="kp-editor__preview" data-testid="editor-preview">
+        <!-- 只在分屏/阅读态挂载预览：纯编辑态不需要 Markdown/高亮/DOM 常驻（2026-12-16 内存优化；NFR-PERF-13）。 -->
         <MarkdownView
-          v-if="active"
+          v-if="active && store.mode !== 'edit'"
           :source="active.content ?? ''"
           :rel-path="active.relPath"
           :cache-scope="active.relPath"

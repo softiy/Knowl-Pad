@@ -76,10 +76,13 @@ describe('EditorView', () => {
       (wrapper.find(`[data-testid="${testid}"]`).element as HTMLElement).style.display;
     expect(display('editor-host')).not.toBe('none');
     expect(display('editor-preview')).toBe('none');
+    // 2026-12-16 内存优化（NFR-PERF-13）：纯编辑态不挂载 MarkdownView，分屏/阅读态才挂载
+    expect(wrapper.findComponent(MarkdownView).exists()).toBe(false);
 
     await wrapper.find('[data-testid="mode-split"]').trigger('click');
     expect(display('editor-host')).not.toBe('none');
     expect(display('editor-preview')).not.toBe('none');
+    await vi.waitFor(() => expect(wrapper.findComponent(MarkdownView).exists()).toBe(true));
 
     await wrapper.find('[data-testid="mode-read"]').trigger('click');
     expect(display('editor-host')).toBe('none');
@@ -421,6 +424,10 @@ describe('EditorView：查找面板焦点的归还（10.3）与阅读态附件�
     mRead.mockResolvedValue(note('a.md', '![图](x.png)'));
     await useEditorStore().openNote('a.md');
     await flushPromises();
+    expect(wrapper.findComponent(MarkdownView).exists(), '纯编辑态不挂载预览').toBe(false);
+    await wrapper.find('[data-testid="mode-split"]').trigger('click');
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.findComponent(MarkdownView).exists()).toBe(true));
     const markdown = wrapper.findComponent(MarkdownView);
     expect(markdown.exists()).toBe(true);
     expect(markdown.props('resolveAsset')).toBe(resolveAsset);

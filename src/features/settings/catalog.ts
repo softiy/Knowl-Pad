@@ -1,8 +1,10 @@
 /**
  * 设置项清单（**逐条抄 PRD §4.11.3**，不自行发明；FR-SET-01/02）。
  *
- * `wired` 表示本里程碑是否真的接上行为：theme / autosaveDelayMs / editorFontSize / zoomPercent 已接入；
+ * `wired` 表示本里程碑是否真的接上行为：theme / autosaveDelayMs / editorFontSize / zoomPercent / showHidden 已接入；
  * 其余只展示默认值并标注「默认值（未接入）」—— 不假装可调。
+ * 分类：PRD FR-SET-01 列 8 类、§4.11.3 列 9 类（无「关于」）；实现为 10 类（含 FR-SET-01 要求的「关于」+ §4.11.3 的索引/隐私），
+ * 2026-12-16 收尾补「关于」并登记于 PRD D-52（不自行发明设置项语义，只补 FR-SET-01 明列的只读信息）。
  */
 export type SettingScope = 'global' | 'vault';
 /** 「关于」分类的只读信息项：值来自运行时 system_info / 固定声明，不是可调设置。 */
@@ -68,8 +70,8 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
 
   // FR-SET-01 的「关于」分类（2026-12-16 收尾补齐）：只读信息，不用「默认值（未接入）」伪装成设置项。
   { id: 'about.version', category: '关于', label: '版本', defaultText: '0.1.0', scope: 'global', info: 'version' },
-  { id: 'about.platform', category: '关于', label: '平台', defaultText: 'Windows / x64', scope: 'global', info: 'platform' },
-  { id: 'about.license', category: '关于', label: '许可', defaultText: 'MIT（第三方声明见仓库）', scope: 'global', info: 'license' },
+  { id: 'about.platform', category: '关于', label: '平台', defaultText: '—', scope: 'global', info: 'platform' },
+  { id: 'about.license', category: '关于', label: '许可', defaultText: 'MIT OR Apache-2.0（见仓库 LICENSE）', scope: 'global', info: 'license' },
   { id: 'about.update', category: '关于', label: '更新', defaultText: 'M9 更新与发布（当前版本不自动更新）', scope: 'global', info: 'update' },
 ];
 
