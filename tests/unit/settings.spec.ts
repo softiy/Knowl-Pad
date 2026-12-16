@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => {
-  it('十个分类齐全（含「关于」），且顺序与 PRD 一致', () => {
+  it('十个分类齐全（含「关于」；PRD FR-SET-01 + §4.11.3 并集，D-52 登记）', () => {
     expect(SETTING_CATEGORIES).toEqual(['编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私', '关于']);
   });
 
@@ -107,6 +107,7 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(wrapper.get('[data-testid="settings-group-关于"]').text()).toContain('关于');
     expect(wrapper.get('[data-testid="setting-info-about.version"]').text()).toBe('0.1.0');
     expect(wrapper.get('[data-testid="setting-info-about.platform"]').text()).toContain('win32');
+    expect(wrapper.get('[data-testid="setting-info-about.license"]').text()).toContain('MIT OR Apache-2.0');
     expect(wrapper.get('[data-testid="setting-about.version"]').text()).not.toContain('未接入');
     wrapper.unmount();
   });

@@ -1,4 +1,4 @@
-import { indexRebuild } from '@core/ipc/commands';
+import { indexRebuild, indexStatus } from '@core/ipc/commands';
 import type { PaletteActions } from '@features/palette';
 import type { useWorkspaceStore } from './stores/workspace';
 
@@ -32,7 +32,10 @@ export function createPaletteActions(workspace: WorkspaceStore, focus: PaletteFo
     refreshTree: () => workspace.refreshTree(),
     // FR-PALETTE-03 的收尾补齐（2026-12-16）：复用既有 index_rebuild(force=true) 通路，不新增写路径；
     // 重建完成事件会刷新状态栏，这里再刷新文件树以反映被外部改动/删除后的结构。
+    // 未就绪（启动对账/重建中）时拒绝：避免与后台全量索引交错（后端互斥缺口见 DEBT-50）。
     reindex: async () => {
+      const status = await indexStatus();
+      if (!status.ready) throw new Error('索引尚未就绪（正在建立或重建），请稍候再试');
       await indexRebuild(true);
       await workspace.refreshTree();
     },

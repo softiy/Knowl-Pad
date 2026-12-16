@@ -1,8 +1,8 @@
 /**
  * 设置页状态（FR-SET-01/03/07/20/21）。
  *
- * 作用域（FR-SET-04）：本轮只做「全局」（preference 表）；Vault 级设置只展示默认值与作用域，
- * 不假装能改（AC-SET-02 的隔离属 P1，本轮未做）。
+ * 作用域（FR-SET-04 / D-52）：全局设置写 preference；Vault 级目前只接入 `ui.showHiddenFiles`（写 vault_state，
+ * 切 Vault 不串，作为 AC-SET-02 的替代验证）；其余 Vault 级设置只展示默认值与作用域，不假装能改（→ M6）。
  *
  * 启动时序：外观必须在**首次渲染前**应用到 document —— 由 `app/bootstrap.ts` 在 mount 前 await
  * `init()`（真机 8.6 的根因正是 init 从没被调用，重启后主题/字号/缩放全回默认）。
