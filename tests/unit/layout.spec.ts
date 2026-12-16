@@ -170,15 +170,17 @@ describe('Ribbon（FR-LAYOUT-02：只放真实入口）', () => {
   });
 });
 
-describe('命令面板布局命令（共 15 条）', () => {
+describe('命令面板布局命令（共 16 条）', () => {
   it('「切换左侧栏」「切换右侧面板」可搜到，执行体调用注入的方法', async () => {
-    expect(COMMANDS).toHaveLength(15);
+    expect(COMMANDS).toHaveLength(16);
     expect(searchCommands('cebianlan', COMMANDS)[0]?.name).toBe('切换左侧栏（折叠/展开）');
     expect(searchCommands('ycmb', COMMANDS)[0]?.name).toBe('切换右侧面板');
     const calls: string[] = [];
     await COMMANDS.find((c) => c.id === 'palette.toggle-sidebar')!.run({ toggleSidebar: () => { calls.push('sidebar'); } } as never);
     await COMMANDS.find((c) => c.id === 'palette.toggle-right-panel')!.run({ toggleRightPanel: () => { calls.push('right'); } } as never);
-    expect(calls).toEqual(['sidebar', 'right']);
+    await COMMANDS.find((c) => c.id === 'palette.reindex')!.run({ reindex: () => { calls.push('reindex'); } } as never);
+    expect(calls).toEqual(['sidebar', 'right', 'reindex']);
+    expect(searchCommands('cxsy', COMMANDS)[0]?.name).toBe('重新索引');
   });
 });
 

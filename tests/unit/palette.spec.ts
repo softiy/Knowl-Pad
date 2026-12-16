@@ -34,6 +34,7 @@ function stubActions(over: Partial<PaletteActions> = {}): PaletteActions {
     toggleMode: vi.fn(),
     switchVault: vi.fn(),
     refreshTree: vi.fn(),
+    reindex: vi.fn(),
     toggleHidden: vi.fn(),
     openSettings: vi.fn(),
     toggleTheme: vi.fn(),

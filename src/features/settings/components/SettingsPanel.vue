@@ -6,15 +6,35 @@
  * 主题、编辑器字号、界面缩放、自动保存防抖 —— 其余显示默认值并明确标注「默认值（未接入）」，
  * 不把不可调的项做成看起来能调的控件（R-15 同族：不静默假装）。
  */
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { SETTING_CATEGORIES, itemsOf } from '../catalog';
+import { SETTING_CATEGORIES, itemsOf, type SettingItem } from '../catalog';
 import { useSettingsStore } from '../store';
+import { systemInfo, type SystemInfo } from '@core/ipc/commands';
+import { asKpError } from '@core/ipc/errors';
 
 const settings = useSettingsStore();
 const { isOpen, theme, fontSize, zoom, autosaveDelayMs, showHidden } = storeToRefs(settings);
 
+/** 「关于」只读信息：打开面板时取一次 system_info；失败回退 catalog 默认文本（不阻塞设置页）。 */
+const system = ref<SystemInfo | null>(null);
+watch(isOpen, async (open) => {
+  if (!open || system.value !== null) return;
+  try {
+    system.value = await systemInfo();
+  } catch (err) {
+    console.warn('系统信息读取失败（关于页使用默认值）', asKpError(err).message);
+  }
+}, { immediate: true });
+
 const categories = computed(() => SETTING_CATEGORIES.map((name) => ({ name, items: itemsOf(name) })));
+
+/** 「关于」只读信息：运行时值优先，未取到（或非运行时项）回退 catalog 的静态文本。 */
+function infoText(item: SettingItem): string {
+  if (item.info === 'version') return system.value?.version ?? item.defaultText;
+  if (item.info === 'platform') return system.value ? `${system.value.platform} / ${system.value.arch}` : item.defaultText;
+  return item.defaultText;
+}
 
 function onThemeChange(event: Event): void {
   const value = (event.target as HTMLSelectElement).value;
@@ -49,7 +69,10 @@ function onAutosave(event: Event): void {
             <span class="kp-settings__scope" :title="item.scope === 'global' ? '全局（跨 Vault）' : '仅当前 Vault'">
               {{ item.scope === 'global' ? '全局' : 'Vault' }}
             </span>
-            <template v-if="item.wired === 'theme'">
+            <template v-if="item.info">
+              <span class="kp-settings__default" :data-testid="`setting-info-${item.id}`">{{ infoText(item) }}</span>
+            </template>
+            <template v-else-if="item.wired === 'theme'">
               <select class="kp-settings__control" data-testid="settings-theme" :value="theme" @change="onThemeChange">
                 <option value="system">跟随系统</option>
                 <option value="light">浅色</option>
