@@ -19,9 +19,10 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const tier = arg("--tier", "standard");
 const WRITE = !argv.includes("--no-write");
-// 构建类型：debug（默认，历史对照）或 release（产品口径，推荐用于 NFR 判定）。
-// 可用 `--release` 或环境变量 `KP_D25_PROFILE=release` 指定；release 对 SQLite（C）与 Rust 都开优化。
-const PROFILE = process.env.KP_D25_PROFILE === "release" || argv.includes("--release") ? "release" : "debug";
+// 构建类型（勘误 D-49）：默认 release = 产品口径/NFR 判定；debug 仅作回归趋势。
+// debug 用 `--debug` 或 `KP_D25_PROFILE=debug` 指定；`--release` 仍接受（向后兼容）。
+// release 对 bundled SQLite（C）与 Rust 都开优化；debug 关闭优化，不能与 release 横比。
+const PROFILE = process.env.KP_D25_PROFILE === "debug" || argv.includes("--debug") ? "debug" : "release";
 const RELEASE = PROFILE === "release";
 
 if (!existsSync(BUDGETS)) {
