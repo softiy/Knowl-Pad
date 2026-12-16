@@ -7,6 +7,7 @@ public class KpEdit5Mouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(2,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(70); mouse_event(4,0,0,0,UIntPtr.Zero); }
+  public static void Wheel(int x, int y, int delta) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(0x0800, 0, 0, (uint)delta, UIntPtr.Zero); }
 }
 '@
 $proc = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
@@ -38,6 +39,24 @@ for ($i = 0; $i -lt $names.Length; $i++) {
   for ($try=0; $try -lt 4 -and -not $opened; $try++) {
     $el = $null
     for ($w=0; $w -lt 12; $w++) { $el = Find-Text $name; if ($el) { break }; Start-Sleep -Milliseconds 500 }
+    if (-not $el) { continue }
+    $wr = $win.Current.BoundingRectangle
+    for ($s = 0; $s -lt 24; $s++) {
+      $r = $el.Current.BoundingRectangle
+      if (($r.Y + $r.Height) -gt ($wr.Y + $wr.Height - 90)) {
+        [KpEdit5Mouse]::Wheel([int]($wr.X + $wr.Width * 0.1), [int]($wr.Y + $wr.Height * 0.5), -600)
+        Start-Sleep -Milliseconds 220
+        $el = Find-Text $name
+        if (-not $el) { break }
+      } elseif ($r.Y -lt ($wr.Y + 60)) {
+        [KpEdit5Mouse]::Wheel([int]($wr.X + $wr.Width * 0.1), [int]($wr.Y + $wr.Height * 0.5), 600)
+        Start-Sleep -Milliseconds 220
+        $el = Find-Text $name
+        if (-not $el) { break }
+      } else {
+        break
+      }
+    }
     if (-not $el) { continue }
     $r = $el.Current.BoundingRectangle; [KpEdit5Mouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 1700
     if ((Tab-Count) -gt $before) { $opened = $true }
