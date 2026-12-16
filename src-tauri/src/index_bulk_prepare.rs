@@ -130,6 +130,17 @@ pub(crate) fn prepare_chunk(
     Ok(out)
 }
 
+/// 在独立线程上准备下一个 chunk（与当前 chunk 的写库重叠，隐藏 CPU 侧等待；结果顺序不变）。
+pub(crate) fn spawn_prepare(
+    root: &Path,
+    chunk: &[ScanEntry],
+    parse_timeout: Duration,
+    workers: usize,
+) -> std::thread::JoinHandle<Result<Vec<PreparedItem>, AppError>> {
+    let root_owned = root.to_path_buf();
+    let chunk_owned = chunk.to_vec();
+    std::thread::spawn(move || prepare_chunk(&root_owned, &chunk_owned, parse_timeout, workers))
+}
 /// 写一个已准备好的文件；事务与标签 flush 由调用方负责（与串行路径同一边界）。
 fn write_one(
     conn: &Connection,

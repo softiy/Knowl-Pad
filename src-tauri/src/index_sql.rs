@@ -76,6 +76,21 @@ pub const ALL_CACHED_SQL: [&str; 11] = [
     ALIAS_INSERT_SQL,
 ];
 
+/// 空库批量索引期间临时移除的二级索引（减少 ~120 万 link / file_tag 行的逐行索引维护）。
+///
+/// 只用于「库为空 + Force 全量索引」；`resolve` / `recount_tags` / 孤儿清理不依赖这些索引
+/// （`idx_filetag_tag` **不**移除：重算计数与孤儿清理要用它）。任何 Force 收尾都会
+/// `CREATE INDEX IF NOT EXISTS` 恢复：即使崩溃后在下一次重建（非空库）里也能自愈。
+pub const BULK_DROP_INDEXES_SQL: &str = "DROP INDEX IF EXISTS idx_link_src; \
+     DROP INDEX IF EXISTS idx_link_dst; DROP INDEX IF EXISTS idx_link_status; \
+     DROP INDEX IF EXISTS idx_filetag_file;";
+
+/// 与 `BULK_DROP_INDEXES_SQL` 成对：重建被延后的二级索引（幂等，已存在则 no-op）。
+pub const BULK_CREATE_INDEXES_SQL: &str =
+    "CREATE INDEX IF NOT EXISTS idx_link_src ON link(src_file_id); \
+     CREATE INDEX IF NOT EXISTS idx_link_dst ON link(dst_file_id); \
+     CREATE INDEX IF NOT EXISTS idx_link_status ON link(status); \
+     CREATE INDEX IF NOT EXISTS idx_filetag_file ON file_tag(file_id);";
 /// 清理**孤儿标签行**：没有任何 `file_tag` 引用（`ref_count = 0`）的 `tag` 行。
 ///
 /// **依据**（2026-10-16 裁定，见 PRD 勘误 **D-41**）：

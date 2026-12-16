@@ -20,8 +20,8 @@ use kp_domain::tokenize;
 use crate::index_sql;
 use crate::index_tag_batch::TagBatch;
 use crate::index_write::insert_note_derived;
-
-pub use crate::index_bulk::{full_index, full_index_cancellable, full_index_with_timeout};
+use crate::storage::pool::DbPool;
+use crate::storage::pragma;
 
 // ── 扫描侧已拆到 index_scan.rs（CODE-11 硬上限）；这里重新导出，既有调用路径不变 ──
 pub use crate::index_scan::{
@@ -280,4 +280,56 @@ pub(crate) fn parse_with_timeout(
 ) -> Result<md_parse::ParsedNote, md_parse::ParseAborted> {
     let deadline = Instant::now() + timeout;
     md_parse::parse_with_guard(bytes, &|| Instant::now() >= deadline)
+}
+
+/// 全量索引（默认 Force；不检查取消）。生产走 `full_index_cancellable`，这里是测试用包装。
+#[allow(dead_code)]
+pub fn full_index<F: FnMut(usize, usize)>(
+    pool: &DbPool,
+    root: &Path,
+    progress: F,
+) -> Result<IndexOutcome, AppError> {
+    full_index_cancellable(pool, root, progress, IndexMode::Force, || false)
+}
+
+/// 全量索引：分批事务写库、按批回调进度、批间检查取消（AC-VAULT-05）。
+pub fn full_index_cancellable<F: FnMut(usize, usize), C: Fn() -> bool>(
+    pool: &DbPool,
+    root: &Path,
+    progress: F,
+    mode: IndexMode,
+    should_cancel: C,
+) -> Result<IndexOutcome, AppError> {
+    full_index_with_timeout(pool, root, progress, mode, should_cancel, PARSE_TIMEOUT)
+}
+
+/// 同上，但单文件解析超时**可注入**（SEC-03 的默认值是 [`PARSE_TIMEOUT`]）。
+///
+/// 批量 WAL 策略（实现见 `index_bulk`）：入口关闭自动 checkpoint，出口（无论成功/取消/错误）恢复；
+/// 成功时在收尾显式 `wal_checkpoint(TRUNCATE)` 一次并计入 `duration_ms`。
+pub fn full_index_with_timeout<F: FnMut(usize, usize), C: Fn() -> bool>(
+    pool: &DbPool,
+    root: &Path,
+    progress: F,
+    mode: IndexMode,
+    should_cancel: C,
+    parse_timeout: Duration,
+) -> Result<IndexOutcome, AppError> {
+    let started = Instant::now();
+    pool.with_writer(|conn| pragma::set_wal_autocheckpoint(conn, 0))
+        .map_err(|err| AppError::db_with("关闭索引自动 checkpoint", &err))?;
+    let mut result =
+        crate::index_bulk::run_full_index(pool, root, progress, mode, should_cancel, parse_timeout);
+    let restore = pool
+        .with_writer(|conn| pragma::set_wal_autocheckpoint(conn, pragma::WAL_AUTOCHECKPOINT_PAGES));
+    if let Err(err) = restore {
+        tracing::warn!(error = %err, "恢复索引自动 checkpoint 设置失败");
+        if result.is_ok() {
+            result = Err(err);
+        }
+    }
+    if let Ok(outcome) = result.as_mut() {
+        outcome.duration_ms = started.elapsed().as_millis() as u64;
+    }
+    result
 }

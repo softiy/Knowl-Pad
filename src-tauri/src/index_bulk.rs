@@ -9,23 +9,24 @@
 //! 大库首次索引的 `txn_commit` 达 92s（重建 247s），是整次索引最大的单项。
 
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rusqlite::Connection;
 
 use kp_domain::error::AppError;
 
-use crate::index_engine::{IndexMode, IndexOutcome, BATCH_SIZE, PARSE_TIMEOUT};
+use crate::index_engine::{scan_vault, IndexMode, IndexOutcome, BATCH_SIZE};
 use crate::index_profile::{start, stop, Phase};
 use crate::index_resolve;
-use crate::index_scan::{scan_vault, ScanEntry};
+use crate::index_scan::ScanEntry;
 use crate::index_sql;
 use crate::storage::index::{clear_meta, read_meta, set_meta, META_REBUILD_IN_PROGRESS};
 use crate::storage::pool::DbPool;
 use crate::storage::pragma;
 
 use crate::index_bulk_prepare::{
-    parse_workers, prepare_chunk, write_force_chunk, write_sequential_chunk,
+    parse_workers, prepare_chunk, spawn_prepare, write_force_chunk, write_sequential_chunk,
+    PreparedItem,
 };
 
 /// 在 writer 线程上执行一个 chunk 事务（BEGIN → 写入 → 标签 flush → COMMIT），并计时。
@@ -45,7 +46,7 @@ where
     Ok(out)
 }
 
-fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
+pub(crate) fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
     pool: &DbPool,
     root: &Path,
     mut progress: F,
@@ -72,15 +73,50 @@ fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
     } else {
         1
     };
-    for chunk in entries.chunks(BATCH_SIZE) {
+    // 空库 + Force：临时移除 link / file_tag 的二级索引（见 index_sql::BULK_DROP_INDEXES_SQL）。
+    // 仅当 file 表为空时移除：非空库的 delete_old 级联依赖这些索引；任何 Force 收尾都会重建。
+    if mode == IndexMode::Force {
+        pool.with_writer(|conn| {
+            let files: i64 = conn
+                .query_row("SELECT count(*) FROM file", [], |row| row.get(0))
+                .map_err(|e| AppError::db_with("检查索引库是否为空", &e))?;
+            if files == 0 {
+                conn.execute_batch(index_sql::BULK_DROP_INDEXES_SQL)
+                    .map_err(|e| AppError::db_with("延后批量索引二级索引", &e))?;
+            }
+            Ok(())
+        })?;
+    }
+    // Force + 并行时做流水线：准备 chunk N+1 与写 chunk N 重叠（CPU/IO 与单写线程互相隐藏等待）。
+    let chunks: Vec<&[ScanEntry]> = entries.chunks(BATCH_SIZE).collect();
+    let pipelined = mode == IndexMode::Force && workers > 1;
+    let mut pending: Option<std::thread::JoinHandle<Result<Vec<PreparedItem>, AppError>>> = None;
+    if pipelined {
+        if let Some(first) = chunks.first() {
+            pending = Some(spawn_prepare(root, first, parse_timeout, workers));
+        }
+    }
+    for (idx, chunk) in chunks.iter().enumerate() {
         if should_cancel() {
+            if let Some(handle) = pending.take() {
+                let _ = handle.join();
+            }
             outcome.cancelled = true;
             return Ok(outcome);
         }
         let chunk_len = chunk.len();
         let (indexed, timed_out) = if mode == IndexMode::Force {
-            let chunk_vec: Vec<ScanEntry> = chunk.to_vec();
-            let items = prepare_chunk(root, &chunk_vec, parse_timeout, workers)?;
+            let items = if pipelined {
+                let handle = pending.take().expect("流水线 prepare 句柄缺失");
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err(AppError::db("索引解析线程异常退出")))?
+            } else {
+                prepare_chunk(root, chunk, parse_timeout, workers)?
+            };
+            if pipelined && idx + 1 < chunks.len() {
+                pending = Some(spawn_prepare(root, chunks[idx + 1], parse_timeout, workers));
+            }
             pool.with_writer(move |conn| {
                 commit_chunk(conn, |conn| write_force_chunk(conn, &items))
             })?
@@ -98,6 +134,12 @@ fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
         done += chunk_len;
         progress(done, total);
     }
+    finalize_full_index(pool, mode)?;
+    Ok(outcome)
+}
+
+/// 全量索引收尾：裁决 → 孤儿标签清理 → 恢复二级索引 → 清重建标记 → 显式 checkpoint。
+fn finalize_full_index(pool: &DbPool, mode: IndexMode) -> Result<(), AppError> {
     // 收尾裁决（同事务；此时候选行已齐）。
     pool.with_writer(|conn| {
         let t_all = start();
@@ -124,6 +166,15 @@ fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
             .map(|_| ())
             .map_err(|e| AppError::db_with("清理孤儿标签", &e))
     })?;
+    // Force 收尾恢复被延后的二级索引（幂等）；放在清标记之前：建索引失败则下次打开仍判重建中。
+    if mode == IndexMode::Force {
+        let t = start();
+        pool.with_writer(|conn| {
+            conn.execute_batch(index_sql::BULK_CREATE_INDEXES_SQL)
+                .map_err(|e| AppError::db_with("重建批量索引二级索引", &e))
+        })?;
+        stop(t, Phase::Derived);
+    }
     // AC-REL-02：全部完成后才清标记；NFR-PERF-05：自增候选缓存代次。
     pool.with_writer(|conn| {
         let previous: u64 = read_meta(conn, "quick_open_generation")?
@@ -146,56 +197,5 @@ fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
         ),
         Err(err) => tracing::warn!(error = %err, "索引收尾 checkpoint 失败，WAL 留待后续检查点"),
     }
-    Ok(outcome)
-}
-
-/// 全量索引（默认 Force；不检查取消）。生产走 `full_index_cancellable`，这里是测试用包装。
-#[allow(dead_code)]
-pub fn full_index<F: FnMut(usize, usize)>(
-    pool: &DbPool,
-    root: &Path,
-    progress: F,
-) -> Result<IndexOutcome, AppError> {
-    full_index_cancellable(pool, root, progress, IndexMode::Force, || false)
-}
-
-/// 全量索引：分批事务写库、按批回调进度、批间检查取消（AC-VAULT-05）。
-pub fn full_index_cancellable<F: FnMut(usize, usize), C: Fn() -> bool>(
-    pool: &DbPool,
-    root: &Path,
-    progress: F,
-    mode: IndexMode,
-    should_cancel: C,
-) -> Result<IndexOutcome, AppError> {
-    full_index_with_timeout(pool, root, progress, mode, should_cancel, PARSE_TIMEOUT)
-}
-
-/// 同上，但单文件解析超时**可注入**（SEC-03 的默认值是 [`PARSE_TIMEOUT`]）。
-///
-/// 批量 WAL 策略：入口关闭自动 checkpoint，出口（无论成功/取消/错误）恢复；成功时在收尾显式
-/// `wal_checkpoint(TRUNCATE)` 一次并计入 `duration_ms`。
-pub fn full_index_with_timeout<F: FnMut(usize, usize), C: Fn() -> bool>(
-    pool: &DbPool,
-    root: &Path,
-    progress: F,
-    mode: IndexMode,
-    should_cancel: C,
-    parse_timeout: Duration,
-) -> Result<IndexOutcome, AppError> {
-    let started = Instant::now();
-    pool.with_writer(|conn| pragma::set_wal_autocheckpoint(conn, 0))
-        .map_err(|err| AppError::db_with("关闭索引自动 checkpoint", &err))?;
-    let mut result = run_full_index(pool, root, progress, mode, should_cancel, parse_timeout);
-    let restore = pool
-        .with_writer(|conn| pragma::set_wal_autocheckpoint(conn, pragma::WAL_AUTOCHECKPOINT_PAGES));
-    if let Err(err) = restore {
-        tracing::warn!(error = %err, "恢复索引自动 checkpoint 设置失败");
-        if result.is_ok() {
-            result = Err(err);
-        }
-    }
-    if let Ok(outcome) = result.as_mut() {
-        outcome.duration_ms = started.elapsed().as_millis() as u64;
-    }
-    result
+    Ok(())
 }
