@@ -7,13 +7,22 @@ name: Perf Evidence（同档环境）
 # ⚠️ 它仍然不是 PRD 基准机（CPU 核数只有基准一半、磁盘是虚拟 NVMe），结论只能作同档参考；
 # 不得单独当作「基准环境达标」的判定。
 #
-# 触发：仅 workflow_dispatch（手动）。档位固定为 standard + large；
+# 触发：仅 workflow_dispatch（手动）。档位固定为 standard + large；profile 可选 release（产品口径，默认）
+# 或 debug（历史对照）。release 对 SQLite(C) 与 Rust 都开优化，代表用户实际运行的安装包性能；
+# 两者数字不可混比 —— 报告里必须写明 profile。
 # 若需要 stress（10 万篇），请临时在分支上改矩阵并只保留 d25_nfr_perf_03_first_index。
 #
 # 每个档位产出 artifact：机器规格、calib 标量、夹具清单、D-25 采样表与 report、
 # PERF-03 分项（standard）、NFR-PERF-03 重复采样（standard）、AC-REL-02 隔离运行。
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: '构建类型：release（产品口径，推荐）或 debug（历史对照）'
+        required: false
+        default: release
+        type: choice
+        options: [release, debug]
 
 env:
   NODE_VERSION: '24.19.0'
@@ -24,9 +33,11 @@ env:
 
 jobs:
   perf-evidence:
-    name: 同档性能证据（windows-latest / ${{ matrix.tier }}）
+    name: 同档性能证据（windows-latest / ${{ matrix.tier }} / ${{ github.event.inputs.profile || 'release' }}）
     runs-on: windows-latest
     timeout-minutes: 120
+    env:
+      KP_D25_PROFILE: ${{ github.event.inputs.profile || 'release' }}
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +67,7 @@ jobs:
           $phys = 'n/a'
           try { $phys = (Get-PhysicalDisk | ForEach-Object { "$($_.FriendlyName) media=$($_.MediaType) sizeGB=$([math]::Round($_.Size/1GB,1))" }) -join '; ' } catch { }
           @(
-            "runner=$env:RUNNER_NAME os=$env:RUNNER_OS arch=$env:RUNNER_ARCH"
+            "runner=$env:RUNNER_NAME os=$env:RUNNER_OS arch=$env:RUNNER_ARCH profile=$env:KP_D25_PROFILE"
             "cpu=$($cpu.Name) cores=$($cpu.NumberOfCores) logical=$($cpu.NumberOfLogicalProcessors) maxMHz=$($cpu.MaxClockSpeed)"
             "ram_gb=$([math]::Round($cs.TotalPhysicalMemory/1GB,1))"
             "disk_c size_gb=$([math]::Round($disk.Size/1GB,1)) free_gb=$([math]::Round($disk.FreeSpace/1GB,1))"
@@ -83,13 +94,17 @@ jobs:
         if: matrix.tier == 'standard'
         shell: pwsh
         run: |
-          cargo test -p knowl-pad --locked d25_nfr_perf_03_breakdown -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/breakdown-standard.txt
+          $extra = @()
+          if ($env:KP_D25_PROFILE -eq 'release') { $extra = @('--release') }
+          cargo test @extra -p knowl-pad --locked d25_nfr_perf_03_breakdown -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/breakdown-standard.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: 校准微基准（calib_，标准档采集一次）
         if: matrix.tier == 'standard'
         shell: pwsh
         run: |
-          cargo test -p knowl-pad --locked calib_ -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/calib.txt
+          $extra = @()
+          if ($env:KP_D25_PROFILE -eq 'release') { $extra = @('--release') }
+          cargo test @extra -p knowl-pad --locked calib_ -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/calib.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: D-25 采样（full）
@@ -108,7 +123,9 @@ jobs:
           New-Item -ItemType Directory -Force artifacts | Out-Null
           1..3 | ForEach-Object {
             $i = $_
-            cargo test -p knowl-pad --locked d25_nfr_perf_03_first_index -- --nocapture --test-threads=1 2>&1 | Select-String -Pattern 'D25 NFR-PERF-03-first-index' | ForEach-Object { "run=$i " + $_.Line } | Tee-Object -FilePath "artifacts/perf03-repeat-$i.txt" -Append
+            $extra = @()
+            if ($env:KP_D25_PROFILE -eq 'release') { $extra = @('--release') }
+            cargo test @extra -p knowl-pad --locked d25_nfr_perf_03_first_index -- --nocapture --test-threads=1 2>&1 | Select-String -Pattern 'D25 NFR-PERF-03-first-index' | ForEach-Object { "run=$i " + $_.Line } | Tee-Object -FilePath "artifacts/perf03-repeat-$i.txt" -Append
           }
 
       - name: AC-REL-02 崩溃恢复（临时库；避免夹具模式下 base/kill 共用同目录）
@@ -117,12 +134,14 @@ jobs:
         run: |
           Remove-Item Env:KP_D25_VAULT -ErrorAction SilentlyContinue
           Remove-Item Env:KP_D25_NOTES -ErrorAction SilentlyContinue
-          cargo test -p knowl-pad --locked d25_ac_rel_02_kill_mid_index -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/ac-rel-02.txt
+          $extra = @()
+          if ($env:KP_D25_PROFILE -eq 'release') { $extra = @('--release') }
+          cargo test @extra -p knowl-pad --locked d25_ac_rel_02_kill_mid_index -- --nocapture --test-threads=1 2>&1 | Tee-Object -FilePath artifacts/ac-rel-02.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: perf-evidence-${{ matrix.tier }}
+          name: perf-evidence-${{ matrix.tier }}-${{ github.event.inputs.profile || 'release' }}
           path: |
             artifacts/
             perf/d25-report.json
