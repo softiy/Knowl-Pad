@@ -27,6 +27,7 @@ export interface PaletteActions {
   toggleMode(): void | Promise<void>;
   switchVault(): void | Promise<void>;
   refreshTree(): void | Promise<void>;
+  reindex(): void | Promise<void>;
   toggleHidden(): void | Promise<void>;
   openSettings(): void | Promise<void>;
   toggleTheme(): void | Promise<void>;
@@ -155,6 +156,16 @@ export const COMMANDS: readonly PaletteCommand[] = [
     needs: vaultOnly,
     reason: vaultReason,
     run: (a) => a.refreshTree(),
+  },
+  {
+    id: 'palette.reindex',
+    name: '重新索引',
+    icon: '⟳',
+    group: 'command',
+    keywords: ['chongxinsuoyin', 'cxsy', 'reindex', 'rebuild', 'index'],
+    needs: vaultOnly,
+    reason: vaultReason,
+    run: (a) => a.reindex(),
   },
   {
     id: 'palette.toggle-sidebar',

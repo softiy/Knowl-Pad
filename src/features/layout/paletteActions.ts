@@ -1,3 +1,4 @@
+import { indexRebuild } from '@core/ipc/commands';
 import type { PaletteActions } from '@features/palette';
 import type { useWorkspaceStore } from './stores/workspace';
 
@@ -29,6 +30,12 @@ export function createPaletteActions(workspace: WorkspaceStore, focus: PaletteFo
     toggleMode: () => workspace.toggleMode(),
     switchVault: () => workspace.switchVault(),
     refreshTree: () => workspace.refreshTree(),
+    // FR-PALETTE-03 的收尾补齐（2026-12-16）：复用既有 index_rebuild(force=true) 通路，不新增写路径；
+    // 重建完成事件会刷新状态栏，这里再刷新文件树以反映被外部改动/删除后的结构。
+    reindex: async () => {
+      await indexRebuild(true);
+      await workspace.refreshTree();
+    },
     toggleHidden: () => workspace.toggleHidden(),
     openSettings: () => workspace.openSettings(),
     toggleTheme: () => workspace.toggleTheme(),

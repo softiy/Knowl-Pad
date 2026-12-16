@@ -5,6 +5,8 @@
  * 其余只展示默认值并标注「默认值（未接入）」—— 不假装可调。
  */
 export type SettingScope = 'global' | 'vault';
+/** 「关于」分类的只读信息项：值来自运行时 system_info / 固定声明，不是可调设置。 */
+export type SettingInfo = 'version' | 'platform' | 'license' | 'update';
 
 export interface SettingItem {
   id: string;
@@ -13,10 +15,11 @@ export interface SettingItem {
   defaultText: string;
   scope: SettingScope;
   wired?: 'theme' | 'autosaveDelayMs' | 'editorFontSize' | 'zoomPercent' | 'showHidden';
+  info?: SettingInfo;
 }
 
 export const SETTING_CATEGORIES: readonly string[] = [
-  '编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私',
+  '编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私', '关于',
 ];
 
 export const SETTING_ITEMS: readonly SettingItem[] = [
@@ -62,6 +65,12 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
   { id: 'index.maxFileSize', category: '索引', label: '单文件大小上限（超出跳过并警告）', defaultText: '5MB', scope: 'global' },
 
   { id: 'privacy.remoteImages', category: '隐私', label: '远程图片自动加载', defaultText: '关', scope: 'global' },
+
+  // FR-SET-01 的「关于」分类（2026-12-16 收尾补齐）：只读信息，不用「默认值（未接入）」伪装成设置项。
+  { id: 'about.version', category: '关于', label: '版本', defaultText: '0.1.0', scope: 'global', info: 'version' },
+  { id: 'about.platform', category: '关于', label: '平台', defaultText: 'Windows / x64', scope: 'global', info: 'platform' },
+  { id: 'about.license', category: '关于', label: '许可', defaultText: 'MIT（第三方声明见仓库）', scope: 'global', info: 'license' },
+  { id: 'about.update', category: '关于', label: '更新', defaultText: 'M9 更新与发布（当前版本不自动更新）', scope: 'global', info: 'update' },
 ];
 
 export function itemsOf(category: string): readonly SettingItem[] {

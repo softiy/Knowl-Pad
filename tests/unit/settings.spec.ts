@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ref } from 'vue';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import {
   applyEditorAppearance,
   applyTheme,
@@ -22,6 +22,7 @@ import { COMMANDS, searchCommands } from '@features/palette';
 
 vi.mock('@core/ipc/commands', () => ({
   preferenceGet: vi.fn(async (keys: string[]) => ({ values: Object.fromEntries(keys.map((k) => [k, undefined])) })),
+  systemInfo: vi.fn(async () => ({ platform: 'win32', arch: 'x64', version: '0.1.0' })),
 }));
 vi.mock('@core/ipc/preferences', () => ({
   schedulePreferenceSet: vi.fn(),
@@ -77,8 +78,8 @@ afterEach(() => {
 });
 
 describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => {
-  it('九个分类齐全，且顺序与 PRD 一致', () => {
-    expect(SETTING_CATEGORIES).toEqual(['编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私']);
+  it('十个分类齐全（含「关于」），且顺序与 PRD 一致', () => {
+    expect(SETTING_CATEGORIES).toEqual(['编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私', '关于']);
   });
 
   it('每一项都有默认值与作用域；主题默认「跟随系统」、字号默认 16px', () => {
@@ -95,6 +96,19 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(SETTING_ITEMS.filter((i) => i.wired !== undefined).map((i) => i.wired)).toEqual([
       'autosaveDelayMs', 'theme', 'editorFontSize', 'zoomPercent', 'showHidden',
     ]);
+  });
+
+  it('「关于」分类显示运行时版本/平台信息（FR-SET-01；不显示「未接入」徽标）', async () => {
+    setActivePinia(createPinia());
+    const store = useSettingsStore();
+    store.open();
+    const wrapper = mount(SettingsPanel);
+    await flushPromises();
+    expect(wrapper.get('[data-testid="settings-group-关于"]').text()).toContain('关于');
+    expect(wrapper.get('[data-testid="setting-info-about.version"]').text()).toBe('0.1.0');
+    expect(wrapper.get('[data-testid="setting-info-about.platform"]').text()).toContain('win32');
+    expect(wrapper.get('[data-testid="setting-about.version"]').text()).not.toContain('未接入');
+    wrapper.unmount();
   });
 });
 
