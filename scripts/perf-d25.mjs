@@ -19,6 +19,10 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const tier = arg("--tier", "standard");
 const WRITE = !argv.includes("--no-write");
+// 构建类型：debug（默认，历史对照）或 release（产品口径，推荐用于 NFR 判定）。
+// 可用 `--release` 或环境变量 `KP_D25_PROFILE=release` 指定；release 对 SQLite（C）与 Rust 都开优化。
+const PROFILE = process.env.KP_D25_PROFILE === "release" || argv.includes("--release") ? "release" : "debug";
+const RELEASE = PROFILE === "release";
 
 if (!existsSync(BUDGETS)) {
   console.error("❌ 缺少 " + BUDGETS);
@@ -32,8 +36,8 @@ const spec = JSON.parse(readFileSync(BUDGETS, "utf8"));
 //   ① 多个 d25 用例会索引同一个夹具目录，并行时互相踩库 —— 实测两个用例同时全量索引会让
 //      `full_index_cancellable` 直接失败（不是"慢"，是错）；
 //   ② 墙钟类指标在并行下会被同机竞争污染，测出来的数字不能作为预算判据。
-console.log("▶ 运行 D-25 度量用例（tier=" + tier + "，单线程）");
-const line = ["cargo", "test", "-p", "knowl-pad", "--locked", "--", "--nocapture", "--test-threads=1", "d25_"].join(" ");
+console.log("▶ 运行 D-25 度量用例（tier=" + tier + "，profile=" + PROFILE + "，单线程）");
+const line = ["cargo", "test", ...(RELEASE ? ["--release"] : []), "-p", "knowl-pad", "--locked", "--", "--nocapture", "--test-threads=1", "d25_"].join(" ");
 const res = spawnSync(line, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", shell: true, env: { ...process.env, KP_D25_TIER: tier } });
 const out = (res.stdout || "") + (res.stderr || "");
 
@@ -64,7 +68,7 @@ function valueOf(item, kv) {
   return null;
 }
 
-const report = { tier, generatedAt: new Date().toISOString(), items: [], coverage: { instrumented: 0, pending: 0, failed: 0 } };
+const report = { tier, profile: PROFILE, generatedAt: new Date().toISOString(), items: [], coverage: { instrumented: 0, pending: 0, failed: 0 } };
 let failed = 0;
 for (const item of spec.budgets) {
   const kv = measured.get(item.id);
