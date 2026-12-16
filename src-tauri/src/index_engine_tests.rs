@@ -721,3 +721,69 @@ fn rebuild_purges_orphan_tag_rows() {
         "引用行同样清空"
     );
 }
+
+/// 2026-12-16 性能修复的语义回归：
+/// ① link/file_tag 超过多行 INSERT 批大小（120/150）仍逐行落库、裁决正确；
+/// ② 空库 Force 批量索引收尾恢复被延后的二级索引；
+/// ③ 全量索引后 wal_autocheckpoint 恢复为 1000（批量期间临时置 0）。
+#[test]
+fn bulk_batches_restore_indexes_and_wal_policy() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path();
+    let mut body = String::from("# 批量样本\n\n");
+    for i in 0..200 {
+        body.push_str(&format!("[[目标{i}]] #标签/{} 第 {i} 行\n", i % 10));
+    }
+    write_note(root, "bulk.md", &body);
+    write_note(root, "目标0.md", "# 目标0\n");
+    let pool = open(root).expect("建索引库");
+    let outcome = full_index(&pool, root, |_, _| {}).expect("全量索引");
+    assert_eq!(outcome.indexed, 2);
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM link"),
+        200,
+        "200 条链接全落库"
+    );
+    let file_tags = count(&pool, "SELECT count(*) FROM file_tag");
+    assert!(file_tags >= 200, "file_tag 应覆盖全部标签出现：{file_tags}");
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM link WHERE status = 'resolved' AND dst_file_id IS NOT NULL",
+        ),
+        1,
+        "只有 [[目标0]] 能解析，其余保持 dangling"
+    );
+    let restored: i64 = pool
+        .with_writer(|conn| {
+            conn.query_row("PRAGMA wal_autocheckpoint", [], |row| row.get(0))
+                .map_err(|_| kp_domain::error::AppError::db("读 wal_autocheckpoint"))
+        })
+        .expect("读 PRAGMA");
+    assert_eq!(restored, 1000, "批量索引后必须恢复自动 checkpoint 设置");
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM sqlite_master WHERE type='index' AND name IN \
+             ('idx_link_src','idx_link_dst','idx_link_status','idx_filetag_file')",
+        ),
+        4,
+        "空库批量索引收尾必须恢复被延后的二级索引"
+    );
+}
+
+#[test]
+fn cancelled_full_index_restores_wal_autocheckpoint() {
+    let dir = setup_vault();
+    let pool = open(dir.path()).expect("建索引库");
+    let outcome = full_index_cancellable(&pool, dir.path(), |_, _| {}, IndexMode::Force, || true)
+        .expect("可取消全量索引");
+    assert!(outcome.cancelled, "第一批前取消应直接返回");
+    let restored: i64 = pool
+        .with_writer(|conn| {
+            conn.query_row("PRAGMA wal_autocheckpoint", [], |row| row.get(0))
+                .map_err(|_| kp_domain::error::AppError::db("读 wal_autocheckpoint"))
+        })
+        .expect("读 PRAGMA");
+    assert_eq!(restored, 1000, "取消路径也必须恢复自动 checkpoint 设置");
+}
