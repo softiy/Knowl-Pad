@@ -124,14 +124,22 @@ pub fn fulltext_page(
     let spec = build_spec(parsed, sort);
     let count_sql = format!("SELECT count(*) {}", spec.from_where);
     let count_params: Vec<String> = spec.params.clone();
-    let hits = fetch(pool, spec, Some((limit, offset)))?;
-    let total = pool.with_reader(move |conn| {
-        conn.query_row(&count_sql, params_from_iter(count_params.iter()), |r| {
-            r.get::<_, i64>(0)
-        })
-        .map_err(|e| AppError::db_with("统计全文搜索总数", &e))
-    })?;
-    Ok((hits, total))
+    // 分页与总数互不依赖（同 spec 的两次 FTS 扫描）；并发跑，延迟取 max 而非 sum。
+    // 大库宽查询（命中 2 万篇）上这一对约占 NFR-PERF-04 的主要耗时。
+    std::thread::scope(|scope| {
+        let page = scope.spawn(|| fetch(pool, spec, Some((limit, offset))));
+        let total = pool.with_reader(move |conn| {
+            conn.query_row(&count_sql, params_from_iter(count_params.iter()), |r| {
+                r.get::<_, i64>(0)
+            })
+            .map_err(|e| AppError::db_with("统计全文搜索总数", &e))
+        });
+        let hits = page
+            .join()
+            .unwrap_or_else(|_| Err(AppError::db("搜索分页线程异常退出")))?;
+        let total = total?;
+        Ok((hits, total))
+    })
 }
 
 /// 取**全部**候选行（不分页）。
