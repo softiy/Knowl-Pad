@@ -10,8 +10,9 @@
 //   ③ 采样前若已有 knowl-pad 进程在跑，直接拒绝（否则进程树会混入别人的窗口/索引）；
 //   ④ 退出后用 `Get-Process` 核对进程确实已消失，打印结论。
 //
-// **止点（如实登记进真源）**：没有 UI 自动化设施 ⇒ 采样的是"启动后停在 Vault 列表"的空闲态；
-// 「编辑 5 篇后的常驻内存」是**真机项**，本脚本不冒充它。空闲 CPU 的口径（无操作 30s 后起测）由 --seconds 控制。
+// **止点（如实登记进真源）**：本脚本采样"启动后停在 Vault 列表"的空闲态；
+// 「编辑 5 篇后的常驻内存」由 scripts/perf-d25-edit5.mjs 单独采样（2026-12-16 接入 UI Automation），本脚本不冒充它。
+// 空闲 CPU 的口径（无操作 30s 后起测）由 --seconds 控制。
 //
 // 用法：node scripts/perf-d25-lifecycle.mjs [--exe target/debug/knowl-pad.exe] [--seconds 30] [--json out.json]
 import { spawn, execFileSync } from "node:child_process";
@@ -108,4 +109,4 @@ console.log("机器前提：cpus=" + os.cpus().length + " platform=" + process.p
 console.log("判定（Windows 平台档，勘误 D-45，预算 " + platformMb + " MB）：" + mb.toFixed(1) + " MB → " + (mb < platformMb ? "✅ 达标" : "❌ 超预算"));
 console.log("判定（PRD 原标准档，预算 " + prdMb + " MB）：" + mb.toFixed(1) + " MB → " + (mb < prdMb ? "✅ 达标" : "❌ 不达标（原口径仍未达标）"));
 console.log("判定（PRD）：空闲 CPU " + pct.toFixed(3) + " % / 预算 1 % → " + (pct < 1 ? "✅ 达标" : "❌ 超预算"));
-console.log("止点：本次是「启动后停在 Vault 列表」的空闲态采样；「编辑 5 篇后的常驻内存」为真机项（无 UI 自动化）。");
+console.log("止点：本次是「启动后停在 Vault 列表」的空闲态采样；「编辑 5 篇」由 scripts/perf-d25-edit5.mjs 单独采样（2026-12-16 接入，Windows UI Automation）。");
