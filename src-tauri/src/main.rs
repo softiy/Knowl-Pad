@@ -2,6 +2,8 @@
 #![allow(dependency_on_unit_never_type_fallback)]
 mod commands;
 mod error_wrapper;
+mod index_bulk;
+mod index_bulk_prepare;
 mod index_engine;
 #[cfg(test)]
 mod index_engine_tests;
