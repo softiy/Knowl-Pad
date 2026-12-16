@@ -19,6 +19,30 @@ const QUERY_PRAGMAS: &[&str] = &["PRAGMA journal_mode = WAL"];
 /// mmap 为性能优化项：个别平台/文件系统不支持时**只降级不报错**（技术方案 §4.2 标注 Windows 需实测）。
 const MMAP_PRAGMA: &str = "PRAGMA mmap_size = 268435456";
 
+/// `wal_autocheckpoint` 的默认页数（与 `PLAIN_PRAGMAS` 中的字面量保持一致）。
+///
+/// 全量索引批量写入期间会临时置 0、结束时显式 `wal_checkpoint(TRUNCATE)` 一次再恢复 —— 否则每个 chunk
+/// 的 COMMIT 都可能触发 checkpoint，在慢盘/虚拟盘上把一次索引放大成 100+ 次落盘（2026-12-15 同档证据：
+/// 大库标准档首次索引的 `txn_commit` 在 Windows runner 上达 92s、重建达 247s）。见 `index_bulk.rs`。
+pub const WAL_AUTOCHECKPOINT_PAGES: i64 = 1000;
+
+/// 设置 `wal_autocheckpoint`（页数；0 = 关闭自动 checkpoint）。
+pub fn set_wal_autocheckpoint(conn: &Connection, pages: i64) -> Result<(), AppError> {
+    conn.execute_batch(&format!("PRAGMA wal_autocheckpoint = {pages}"))
+        .map_err(map_err)
+}
+
+/// 显式执行 `wal_checkpoint(TRUNCATE)`，返回 `(busy, log_pages, checkpointed_pages)`。
+///
+/// `busy != 0` 表示仍有读者占着旧快照，checkpoint 未完全完成；WAL 与已提交事务仍安全，
+/// 后续写事务会在自动 checkpoint 恢复后继续推进。
+pub fn checkpoint_truncate(conn: &Connection) -> Result<(i64, i64, i64), AppError> {
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+    })
+    .map_err(map_err)
+}
+
 /// 应用全部 PRAGMA（幂等，可对同一连接重复调用）。
 pub fn apply(conn: &Connection) -> Result<(), AppError> {
     for sql in PLAIN_PRAGMAS {
@@ -88,6 +112,26 @@ mod tests {
         let conn = memory_conn();
         apply(&conn).expect("第一次应用应成功");
         apply(&conn).expect("重复应用应成功");
+    }
+
+    #[test]
+    fn autocheckpoint_default_matches_const_and_can_be_deferred() {
+        let conn = memory_conn();
+        apply(&conn).expect("PRAGMA 应用应成功");
+        let default_pages: i64 = conn
+            .query_row("PRAGMA wal_autocheckpoint", [], |row| row.get(0))
+            .expect("读取 wal_autocheckpoint");
+        assert_eq!(default_pages, WAL_AUTOCHECKPOINT_PAGES);
+        set_wal_autocheckpoint(&conn, 0).expect("关闭自动 checkpoint");
+        let deferred: i64 = conn
+            .query_row("PRAGMA wal_autocheckpoint", [], |row| row.get(0))
+            .expect("读取关闭后的 wal_autocheckpoint");
+        assert_eq!(deferred, 0, "批量索引期间应关闭自动 checkpoint");
+        set_wal_autocheckpoint(&conn, WAL_AUTOCHECKPOINT_PAGES).expect("恢复自动 checkpoint");
+        let restored: i64 = conn
+            .query_row("PRAGMA wal_autocheckpoint", [], |row| row.get(0))
+            .expect("读取恢复后的 wal_autocheckpoint");
+        assert_eq!(restored, WAL_AUTOCHECKPOINT_PAGES);
     }
 
     #[test]

@@ -11,9 +11,11 @@
 //! 用不上 `idx_file_stem_lower` 表达式索引 → 每条链接全表扫 10 万行 ≈ 10 亿次比较）。
 //! 改为查表后同一规模降到亚秒级。
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use rusqlite::Connection;
+use rusqlite::types::Value;
+use rusqlite::{params_from_iter, Connection};
 
 use kp_domain::error::AppError;
 
@@ -114,20 +116,98 @@ pub fn resolve_links(conn: &Connection) -> Result<ResolveOutcome, AppError> {
         .filter_map(Result::ok)
         .collect();
     drop(stmt);
+    write_resolved_rows(conn, &by_name, &by_alias, &rows)
+}
 
-    let mut out = ResolveOutcome::default();
-    for (link_id, target, src_rel_path) in rows {
-        let (status, dst) = judge(&by_name, &by_alias, &target, &src_rel_path);
-        conn.execute(
-            "UPDATE link SET status = ?1, dst_file_id = ?2 WHERE id = ?3",
-            rusqlite::params![status, dst, link_id],
-        )
-        .map_err(|e| AppError::db_with("写回裁决结果", &e))?;
-        match status {
-            "resolved" => out.resolved += 1,
-            "ambiguous" => out.ambiguous += 1,
-            _ => out.dangling += 1,
+/// 一批写回的行数：CASE/IN 语句每组 3 个参数/行 × 300 = 900 ≤ 999。
+const RESOLVE_BATCH_ROWS: usize = 300;
+
+/// 把一批 `(link_id, status, dst)` 写回 `link`（按主键 IN 列表批量 UPDATE，避免逐条 SQL 往返）。
+///
+/// 为什么不用 `UPDATE link ... FROM _kp_resolve`：SQLite 对该写法的执行计划是 **SCAN link** 再查临时表，
+/// 每批扫一次全表 → 大库（~120 万 link）上会退化成 O(N²)（实测挂起 7 分钟仍未完成）。
+/// 这里改成 `WHERE id IN (...)` + `CASE id WHEN ? THEN ?`：计划是对 link 的主键点查，每批只碰本批行。
+fn apply_resolve_batch(
+    conn: &Connection,
+    updates: &[(i64, &'static str, Option<i64>)],
+) -> Result<(), AppError> {
+    if updates.is_empty() {
+        return Ok(());
+    }
+    // ① resolved：每行 dst 不同，用 CASE 一次写回本批。
+    let resolved: Vec<(i64, i64)> = updates
+        .iter()
+        .filter_map(|(id, status, dst)| (*status == "resolved").then_some((*id, (*dst)?)))
+        .collect();
+    if !resolved.is_empty() {
+        let mut sql = String::from("UPDATE link SET status = 'resolved', dst_file_id = CASE id");
+        for _ in 0..resolved.len() {
+            sql.push_str(" WHEN ? THEN ?");
         }
+        sql.push_str(" END WHERE id IN (");
+        for i in 0..resolved.len() {
+            if i > 0 {
+                sql.push(',');
+            }
+            sql.push('?');
+        }
+        sql.push(')');
+        let mut values: Vec<Value> = Vec::with_capacity(resolved.len() * 3);
+        for (id, dst) in &resolved {
+            values.push(Value::Integer(*id));
+            values.push(Value::Integer(*dst));
+        }
+        for (id, _) in &resolved {
+            values.push(Value::Integer(*id));
+        }
+        conn.execute(&sql, params_from_iter(values))
+            .map_err(|e| AppError::db_with("批量写回 resolved 链接", &e))?;
+    }
+    // ② ambiguous / dangling：dst 为空，按状态各一条 IN 更新。
+    for status in ["ambiguous", "dangling"] {
+        let ids: Vec<i64> = updates
+            .iter()
+            .filter_map(|(id, s, _)| (*s == status).then_some(*id))
+            .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        let mut sql = String::from("UPDATE link SET status = ?, dst_file_id = NULL WHERE id IN (");
+        for i in 0..ids.len() {
+            if i > 0 {
+                sql.push(',');
+            }
+            sql.push('?');
+        }
+        sql.push(')');
+        let mut values: Vec<Value> = Vec::with_capacity(ids.len() + 1);
+        values.push(Value::Text(status.to_string()));
+        values.extend(ids.into_iter().map(Value::Integer));
+        conn.execute(&sql, params_from_iter(values))
+            .map_err(|e| AppError::db_with("批量写回非 resolved 链接", &e))?;
+    }
+    Ok(())
+}
+/// 逐条 `judge` 后按批写回，并累计裁决结果（全量 `resolve_links` 与增量 `resolve_links_matching` 共用）。
+fn write_resolved_rows(
+    conn: &Connection,
+    by_name: &CandidateMap,
+    by_alias: &CandidateMap,
+    rows: &[(i64, String, String)],
+) -> Result<ResolveOutcome, AppError> {
+    let mut out = ResolveOutcome::default();
+    for chunk in rows.chunks(RESOLVE_BATCH_ROWS) {
+        let mut updates: Vec<(i64, &'static str, Option<i64>)> = Vec::with_capacity(chunk.len());
+        for (link_id, target, src_rel_path) in chunk {
+            let (status, dst) = judge(by_name, by_alias, target, src_rel_path);
+            match status {
+                "resolved" => out.resolved += 1,
+                "ambiguous" => out.ambiguous += 1,
+                _ => out.dangling += 1,
+            }
+            updates.push((*link_id, status, dst));
+        }
+        apply_resolve_batch(conn, &updates)?;
     }
     Ok(out)
 }
@@ -142,7 +222,6 @@ pub fn recount_tags(conn: &Connection) -> Result<usize, AppError> {
         .map_err(|e| AppError::db_with("重算标签引用计数", &e))?;
     Ok(n)
 }
-
 /// **增量裁决**：只重算受影响的链接，而不是全表。
 ///
 /// 受影响 = ① 这些文件自己的出链（`src_file_id ∈ changed`）；
@@ -194,21 +273,7 @@ pub fn resolve_links_matching(
         .filter_map(Result::ok)
         .collect();
     drop(stmt);
-    let mut out = ResolveOutcome::default();
-    for (link_id, target, src_rel_path) in rows {
-        let (status, dst) = judge(&by_name, &by_alias, &target, &src_rel_path);
-        conn.execute(
-            "UPDATE link SET status = ?1, dst_file_id = ?2 WHERE id = ?3",
-            rusqlite::params![status, dst, link_id],
-        )
-        .map_err(|e| AppError::db_with("写回裁决结果", &e))?;
-        match status {
-            "resolved" => out.resolved += 1,
-            "ambiguous" => out.ambiguous += 1,
-            _ => out.dangling += 1,
-        }
-    }
-    Ok(out)
+    write_resolved_rows(conn, &by_name, &by_alias, &rows)
 }
 
 /// 取相对路径的目录部分（无 `/` 表示 Vault 根）。
@@ -219,19 +284,20 @@ fn dir_of(rel_path: &str) -> &str {
 /// **MD-WL-04 消歧**：① 与源文件**同目录**的候选唯一 → 选它；
 /// ② 否则（或同目录有多个）在候选集里取**路径最短**者（按路径段数）；
 /// ③ 仍不唯一 → `None`（保持 `ambiguous`，不猜）。
-fn disambiguate(candidates: &[Candidate], src_rel_path: &str) -> Option<i64> {
+fn disambiguate(candidates: &[(i64, &str)], src_rel_path: &str) -> Option<i64> {
     let src_dir = dir_of(src_rel_path);
-    let same_dir: Vec<&Candidate> = candidates
+    let same_dir: Vec<(i64, &str)> = candidates
         .iter()
+        .copied()
         .filter(|(_, path)| dir_of(path) == src_dir)
         .collect();
     if same_dir.len() == 1 {
         return Some(same_dir[0].0);
     }
-    let pool: Vec<&Candidate> = if same_dir.is_empty() {
-        candidates.iter().collect()
+    let pool: &[(i64, &str)] = if same_dir.is_empty() {
+        candidates
     } else {
-        same_dir
+        &same_dir
     };
     // "最短路径"取**层数**（路径段数），不拿字符长度当决胜 —— 那会在等深的候选之间
     // 凭一两个字符的偶然差异替用户做选择，违背"宁可 ambiguous 也不猜"。
@@ -253,24 +319,35 @@ fn judge(
     target: &str,
     src_rel_path: &str,
 ) -> (&'static str, Option<i64>) {
-    let key = target.trim().to_lowercase();
+    // 常见情形（小写目标）不分配：只有出现大写字母时才做 Unicode 小写化。
+    let trimmed = target.trim();
+    let key: Cow<'_, str> = if trimmed.chars().any(|c| c.is_uppercase()) {
+        Cow::Owned(trimmed.to_lowercase())
+    } else {
+        Cow::Borrowed(trimmed)
+    };
     if key.is_empty() {
         return ("dangling", None);
     }
-    let without_md = key.strip_suffix(".md").unwrap_or(&key).to_string();
-    let mut candidates: Vec<Candidate> = Vec::new();
-    for map_key in [&key, &without_md] {
+    let without_md = key.strip_suffix(".md").unwrap_or(key.as_ref());
+    // 只借用候选路径，不再为每条链接 clone 候选 String（大库 ~120 万链接时很可观）。
+    let mut candidates: Vec<(i64, &str)> = Vec::new();
+    for map_key in [key.as_ref(), without_md] {
         if let Some(found) = by_name.get(map_key) {
             for (id, path) in found {
                 if !candidates.iter().any(|(existing, _)| existing == id) {
-                    candidates.push((*id, path.clone()));
+                    candidates.push((*id, path.as_str()));
                 }
             }
         }
     }
     if candidates.is_empty() {
-        if let Some(found) = by_alias.get(&key) {
-            candidates.extend(found.iter().cloned());
+        if let Some(found) = by_alias.get(key.as_ref()) {
+            for (id, path) in found {
+                if !candidates.iter().any(|(existing, _)| existing == id) {
+                    candidates.push((*id, path.as_str()));
+                }
+            }
         }
     }
     match candidates.len() {

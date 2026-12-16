@@ -50,13 +50,13 @@ struct PendingTag {
     is_leaf: bool,
 }
 
-struct PendingFileTag {
-    file_id: i64,
-    tag: usize,
-    line: i64,
-    col: i64,
-    source: &'static str,
-    explicit: bool,
+pub(crate) struct PendingFileTag {
+    pub(crate) file_id: i64,
+    pub(crate) tag: usize,
+    pub(crate) line: i64,
+    pub(crate) col: i64,
+    pub(crate) source: &'static str,
+    pub(crate) explicit: bool,
 }
 
 impl TagBatch {
@@ -119,7 +119,7 @@ impl TagBatch {
         let ids = self.ids(&existing, &new_rows)?;
 
         self.update_seen_structure(conn, &existing)?;
-        self.insert_file_tags(conn, &ids)?;
+        crate::index_write::insert_file_tags(conn, &self.file_tags, &ids)?;
         self.clear();
         stop(t_all, Phase::Tag);
         Ok(())
@@ -211,30 +211,6 @@ impl TagBatch {
                     .ok_or_else(|| AppError::db("批量写入标签后缺少 id"))
             })
             .collect()
-    }
-
-    /// 标签写入的最后一跳：prepared FILE_TAG_INSERT_SQL 循环（每次出现一行）。
-    fn insert_file_tags(&self, conn: &Connection, ids: &[i64]) -> Result<(), AppError> {
-        use crate::index_profile::{start, stop, Phase};
-        let t = start();
-        {
-            let mut stmt = conn
-                .prepare_cached(index_sql::FILE_TAG_INSERT_SQL)
-                .map_err(|e| AppError::db_with("准备文件标签关联", &e))?;
-            for ft in &self.file_tags {
-                stmt.execute(params![
-                    ft.file_id,
-                    ids[ft.tag],
-                    ft.line,
-                    ft.col,
-                    ft.source,
-                    if ft.explicit { 1 } else { 0 }
-                ])
-                .map_err(|e| AppError::db_with("写入文件标签关联", &e))?;
-            }
-        }
-        stop(t, Phase::TagFileTag);
-        Ok(())
     }
 
     fn clear(&mut self) {
