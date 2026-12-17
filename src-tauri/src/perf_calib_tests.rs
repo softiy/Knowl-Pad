@@ -61,7 +61,7 @@ fn calib_cpu_parse_and_tokenize() {
     const ROUNDS: usize = 5;
     let text = fixed_note();
     let bytes = text.as_bytes();
-    // 词典加载是一次性成本（应用启动时已预热），**不计入吞吐**
+    // 词典加载是一次性成本（应用已改为按需加载；这里显式预热，**不计入吞吐**）
     tokenize::warm_up();
     for _ in 0..20 {
         let p = md_parse::parse(bytes);
