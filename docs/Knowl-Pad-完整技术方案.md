@@ -483,7 +483,7 @@ pub struct VaultHandle {
 | Node.js | `v24.19.0` | 运行时（LTS 支持至 2028-04） | ⚪ 无 |
 | pnpm | `12.4.1` | 包管理（Rust 重写版，兼容 pnpm 11 命令与 lockfile 格式） | 🟡 主版本，需验证 CI 缓存键 |
 | TypeScript | `6.0.3` | 类型系统 | 🟡 **刻意停留在 6.x**：npm `latest` 已是 `7.0.2`（Go 重写版 tsgo），见下方「TS 版本决策」 |
-| Vite | `^8.3.0` | 构建（Rolldown + Oxc + Lightning CSS） | 🟡 **已决策不回退**（2026-09-21）：保留 8.x，回归风险改为「必须规避」而非「可回退」，见 §3.4.3 |
+| Vite | `^8.3.7`（2026-12-17 安全补丁；8.x 范围，见 §12.5） | 构建（Rolldown + Oxc + Lightning CSS） | 🟡 **已决策不回退**（2026-09-21）：保留 8.x，回归风险改为「必须规避」而非「可回退」，见 §3.4.3 |
 | `@vitejs/plugin-vue` | `^6.0.9` | Vue SFC 编译（Vite 8 要求 6.0+） | ⚪ 已核实 |
 | `vue-tsc` | `^3.3.11` | 类型检查（3.0+ 才完整支持 TS 6） | ⚪ 已核实 |
 
@@ -1146,7 +1146,7 @@ strip = false
 | 绝大多数依赖 | `^X.Y.Z` | SemVer 承诺 minor/patch 向后兼容，允许自动获得修复 |
 | `typescript` | **`~6.0.3`** | ⚠️ **刻意收紧**：TypeScript 的 **minor 版本历来包含破坏性变更**（新增的类型检查会揭示既有代码的错误），`^6.0.3` 会放行 6.1/6.2。TS 官方也不遵循严格 SemVer，故只允许 patch 升级 |
 | `dompurify` | `^3.4.17` | 安全关键依赖，但净化库的 patch 常含安全修复，需要能及时获得；配合门禁 7 的 `pnpm audit` 兜底 |
-| `vite` | `^8.3.0` | 🟡 已知存在生产回归（§3.4.2），但**已决策不回退 6.x**（§3.4.3）。`^` 范围允许自动获得 8.x 内的 patch 修复——这正是保留 `^` 而非锁死的理由：回归修复通常以 patch 形式发布 |
+| `vite` | `^8.3.7` | 🟡 已知存在生产回归（§3.4.2），但**已决策不回退 6.x**（§3.4.3）。`^` 范围允许自动获得 8.x 内的 patch 修复——这正是保留 `^` 而非锁死的理由：回归修复通常以 patch 形式发布 |
 
 **lockfile 当前锁定值**（2026-09-19 经 npm 官方 API 核实，即 M0 首次 `pnpm install` 后应产出的锁定结果）：
 
@@ -4180,6 +4180,7 @@ echo "✅ 路径封装检查通过"
 - **真机项**：`scripts/perf-d25-edit5.mjs` + `scripts/lib/perf-d25-edit5-cdp.mjs`（**WebView2 CDP 驱动，非 UIA**：隔离标准档 Vault 3000 篇/50 目录/**≥2KB**/15% 附件 + 5 标签页真实编辑 + 逐文件落盘校验 + 进程树采样）；真机（debug 壳与 release 测量构建）空闲 420.2–421.6MB、**编辑 5 篇 release 5 次 481.6–485.8MB / 峰值 491.4–496.2MB ⇒ 平台档 500MB 达标（余量 3.8–8.6MB）；debug 稳态 488.8–492.3MB、峰值 498.7–502.2MB（趋势边界）**；UIA 驱动 504.4/512.0MB 含无障碍树 ~19–20MB 夹具开销（D-53）；PRD 原 300MB 仍不达标（D-45）；`FR-EDITOR-03/44` 真机目测通过；编辑态不再挂载 MarkdownView；
 - **stress**：本地 release 实测 10 万篇 / 115,516 文件：NFR-PERF-03 56,306ms（预算 480,000）、NFR-PERF-04 108ms（500）、NFR-PERF-02 107ms（4,000）、NFR-PERF-10 2ms（50）、NFR-PERF-11 203ms（5,000）；NFR-13/14 stress 未测（挂账）；AC-VAULT-05 20000 档专用用例 2026-12-16 重跑通过（events=116 total=23143 cancelled=true cancel_indexed=400 full_ms=26,562）；
 - **顺延/挂账**：PRD 新增 **D-50**（`FR-PALETTE`/`FR-LAYOUT`/`FR-SET` 剩余子项与 AC-PALETTE-01 前提、去向 M6/M7）、**D-51**（`FR-EDITOR-20~24` → M8；`AC-VAULT-05` UI 与 `FR-EDITOR-03` 真机口径）、**D-52**（FR-EDITOR-02/FR-SEARCH-07 余项、AC-SEARCH-02/03/06、FR-SET-04/AC-SET-02、AC-VAULT-05 图谱、NFR-13 薄余量/诊断夹具、冒烟时效、重建互斥）；`DEBT-47` 关闭、新增 `DEBT-48`（补全 → M8）/`DEBT-49`（顺延/挂账清单）/`DEBT-50`（重建互斥 → M6）；
+- **2026-12-17 依赖安全补丁（门禁 7）**：`pnpm audit --audit-level=high` 新披露 `vite` critical（**GHSA-p4f5-76q4-ffq7**，dev server RCE）：7.x `<7.3.8`、8.x `<8.3.7` 受影响。根依赖 `vite` 8.3.4→**8.3.7**（`package.json` `^8.3.7`）；vitest 子树（vitest/vite-node/@vitest/mocker 声明 `^7.3.7`）由 `pnpm-workspace.yaml` 三条父包 override 提到 **^7.3.8**（仍 7.x，不跨代；测试期依赖）；锁文件单独 commit；本地 `pnpm audit --audit-level=high` 通过（余 9 moderate，低于门禁阈值）、`pnpm install --frozen-lockfile`/typecheck/test 708/build:verify/lockfile 均通过；`pnpm-lock.yaml` 更新；原 tinypool/source-map-js/postcss-selector-parser/markdown-it 安全覆盖保留。
 - **状态**：PRD §9/§9.1.1、`docs/AGENTS.md` §10、M5 计划 §1/§3/§7 已按「**M5 完成**（2026-12-17 内存复测：NFR-13 编辑 5 篇 release+CDP 平台档达标；PRD 300 红 D-45；DEBT-51 余量 → M6/M8）」更新；独立审查记录见完成报告。
 ## 13. 实施路线与技术债
 
