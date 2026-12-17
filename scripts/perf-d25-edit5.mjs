@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // NFR-PERF-13「编辑 5 篇」生命周期采样（2026-12-16；修订：真实编辑并经落盘校验）。
 //
-// 与 perf-d25-lifecycle.mjs 分工：后者采「停在 Vault 列表」空闲态；本脚本在一次性隔离目录预置**标准档 3000 篇**
-// Vault 与 global.db（vault + last_vault），启动调试构建（KP_CONFIG_DIR 隔离；嵌入生产前端），通过 UI Automation
-// 打开 5 个标签页，在编辑器内粘贴 `edit-marker-N`（剪贴板粘贴避开 IME/焦点问题）触发自动保存，**逐文件校验落盘**，
-// 再按 D-25 进程树口径采样 30s；结束强制清理并核对无残留。
+// 与 perf-d25-lifecycle.mjs 分工：后者采「停在 Vault 列表」空闲态；本脚本在一次性隔离目录预置**标准档 3000 篇（≥2KB/篇、50 目录、15% 附件）**
+// Vault 与 global.db（vault + last_vault），启动构建（KP_CONFIG_DIR 隔离；嵌入生产前端），通过 WebView2 **CDP**（DevTools 协议，非 UIA；
+// UIA 枚举 DOM 会激活无障碍树，实测抬高约 19–20MB，D-53）打开 5 个标签页，在编辑器内键入 `edit-marker-N` 触发自动保存，
+// **逐文件校验落盘**，再按 D-25 进程树口径采样 30s；结束强制清理并核对无残留。
+// 测量驱动说明：remote-debugging 端口/额外进程开销计入采样（偏保守）；release 精确值用临时测量构建（见证据 §11/D-53）。
 //
 // 约束：仅 Windows + 交互桌面；只接受调试构建（release 忽略 KP_CONFIG_DIR，会碰真实配置）：启动后必须看到
 // 隔离配置目录里出现 logs/（应用日志）与 global.db-wal 变化，否则判定隔离未生效并中止（不采样）。
-// 用法：node scripts/perf-d25-edit5.mjs [--exe target/debug/knowl-pad.exe] [--notes 3000] [--seconds 30] [--json out.json] [--no-edit] [--keep]
+// 用法：node scripts/perf-d25-edit5.mjs [--exe target/debug/knowl-pad.exe] [--notes 3000] [--seconds 30] [--settle 12] [--tabs 5] [--json out.json] [--no-edit] [--keep]
 import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { driveEdit5 } from './lib/perf-d25-edit5-cdp.mjs';
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -73,7 +76,9 @@ try {
     db.close();
   }
   console.log('隔离根目录 = ' + root + '（标准档：notes=' + notes + ' / ≥2KB / dirs=' + dirCount + ' / 15% 附件；目标=' + targets.map((t) => t.name).join(',') + '）');
-  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config }, stdio: 'ignore' });
+  // 端口：先取一个空闲端口给 WebView2 remote debugging（仅测量用；不改变产品）
+  const port = await new Promise((resolve, reject) => { const srv = createServer(); srv.once('error', reject); srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); }); });
+  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port + ' --remote-allow-origins=*' }, stdio: 'ignore' });
   const pid = child.pid;
   if (!pid) throw new Error('启动失败');
   console.log('已启动：pid=' + pid + '（KP_CONFIG_DIR=' + config + '）');
@@ -94,10 +99,7 @@ try {
   await sleep(12000); // 等 3000 篇首次索引（debug 壳约 4–6s）+ 前端首屏稳定
 
   // ③ UIA：打开 note-0..note-4；在编辑器粘贴 marker 并等自动保存（1000ms 防抖）
-  const helper = path.join('scripts', 'lib', 'perf-d25-edit5-uia.ps1');
-  const uiaOut = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper, '-TargetPid', String(pid), '-Edit', doEdit ? '1' : '0', '-Targets', targets.map((t) => t.name).join(',')], { encoding: 'utf8' });
-  for (const l of uiaOut.split(/\r?\n/).filter((l) => l.startsWith('MISSING') || l.startsWith('TABS='))) console.log(l);
-  const tabs = uiaOut.split(/\r?\n/).filter((l) => l.startsWith('TAB ')).map((l) => l.slice(4));
+  const { tabs } = await driveEdit5({ port, targets, doEdit });
   console.log('标签页：' + tabs.length + ' ' + JSON.stringify(tabs));
   if (tabs.length !== targets.length) throw new Error('未打开 ' + targets.length + ' 个标签页（实际 ' + tabs.length + '）');
   let editVerified = !doEdit;
