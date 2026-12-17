@@ -148,6 +148,8 @@ pub(crate) fn reconcile_after_open(state: &AppState, app: &AppHandle) {
     // 分词词典预热（2026-12-17 基线内存优化 D-54）：**只在打开/恢复 Vault 时**后台加载（≈0.5s）；
     // 停在 Vault 列表不加载 ⇒ 空闲基线少约 30MB；打开 Vault 后首次搜索/索引仍按原体验预热。
     // 首次索引（含冷测）仍可能等词典加载完成：一次性 ≈0.5s（见 perf_d25 首次索引测试）。
+    // 竞态说明：后台预热与“打开 Vault 后立刻搜索”存在短窗口——极端即时搜索会等待同一 OnceLock
+    //（release 约 60–116ms / debug ≈0.5s，仅一次）；可接受，且避免启动即预热带来的常驻内存。
     std::thread::spawn(kp_domain::tokenize::warm_up);
     let Ok(root) = super::paths::root_of(state) else {
         return;
@@ -343,6 +345,8 @@ pub async fn vault_relocate(
     }
     let previous_root = state.current_root();
     let mut info = activate_vault(&state, prepared).map_err(KpError)?;
+    // 本路径不对账（见下），但换根后仍会搜索/索引：与 reconcile_after_open 一致地后台预热分词词典（D-54）。
+    std::thread::spawn(kp_domain::tokenize::warm_up);
     info.vault_id = Some(args.vault_id);
     state.set_current_vault_id(Some(args.vault_id));
     // E1（task-2 跨域接线）：换根后收回旧根 asset 授权、授予新根 —— 本路径不触发对账，授权必须显式做。
