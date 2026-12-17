@@ -10,7 +10,7 @@
 // 约束：仅 Windows + 交互桌面；**默认只接受调试构建**（release 忽略 KP_CONFIG_DIR，会碰真实配置）；
 // release 测量构建（仅临时打 KP_CONFIG_DIR 补丁、不入库）必须显式 `--allow-measure-build`；Program Files 安装版一律拒绝。
 // 启动后必须看到隔离配置目录里出现 logs/（应用日志）与 global.db-wal 变化，否则判定隔离未生效并中止（不采样）。
-// 用法：node scripts/perf-d25-edit5.mjs [--exe target/debug/knowl-pad.exe] [--allow-measure-build] [--notes 3000] [--seconds 30] [--settle 12] [--tabs 5] [--json out.json] [--no-edit] [--keep]
+// 用法：node scripts/perf-d25-edit5.mjs [--exe target/debug/knowl-pad.exe] [--allow-measure-build] [--notes 3000] [--seconds 30] [--settle 12] [--tabs 5] [--json out.json] [--browser-args '...'] [--no-edit] [--keep]
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { driveEdit5 } from './lib/perf-d25-edit5-cdp.mjs';
@@ -29,6 +29,7 @@ const tabCount = Number(arg('--tabs', '5'));
 const jsonOut = arg('--json', '');
 const doEdit = !argv.includes('--no-edit');
 const keep = argv.includes('--keep');
+const browserArgs = arg('--browser-args', ''); // 仅测量诊断：追加 WebView2 参数（产品默认由 tauri.conf.json additionalBrowserArgs 控制）
 if (!existsSync(exe)) { console.error('❌ 找不到可执行文件：' + exe); process.exit(2); }
 const allowMeasureBuild = argv.includes('--allow-measure-build');
 if (/Program Files/i.test(exe)) { console.error('❌ 拒绝 Program Files 下的安装版 release（会忽略 KP_CONFIG_DIR，可能触碰真实配置）'); process.exit(2); }
@@ -88,7 +89,7 @@ try {
   console.log('隔离根目录 = ' + root + '（标准档：notes=' + notes + ' / ≥2KB / dirs=' + dirCount + ' / 15% 附件；目标=' + targets.map((t) => t.name).join(',') + '）');
   // 端口：先取一个空闲端口给 WebView2 remote debugging（仅测量用；不改变产品）
   const port = await new Promise((resolve, reject) => { const srv = createServer(); srv.once('error', reject); srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); }); });
-  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port + ' --remote-allow-origins=*' }, stdio: 'ignore' });
+  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: ('--remote-debugging-port=' + port + ' --remote-allow-origins=* ' + browserArgs).trim() }, stdio: 'ignore' });
   const pid = child.pid;
   if (!pid) throw new Error('启动失败');
   console.log('已启动：pid=' + pid + '（KP_CONFIG_DIR=' + config + '）');
@@ -130,7 +131,7 @@ try {
   const sample = execFileSync(process.execPath, [path.join('scripts', 'sample-process.mjs'), '--pid', String(pid), '--seconds', String(seconds), '--interval', '1', '--tree'], { encoding: 'utf8' });
   const lines = sample.split(/\r?\n/).filter((l) => l.startsWith('D25 '));
   for (const l of lines) console.log(l);
-  if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ driver: 'cdp', exe, allowMeasureBuild, notes, dirCount, seconds, settle, tabsRequested: tabCount, targets: targets.map((t) => t.rel), edited: doEdit, editVerified, isolatedRoot: root, tabs, samples: lines }, null, 2) + '\n');
+  if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ driver: 'cdp', exe, allowMeasureBuild, browserArgs, notes, dirCount, seconds, settle, tabsRequested: tabCount, targets: targets.map((t) => t.rel), edited: doEdit, editVerified, isolatedRoot: root, tabs, samples: lines }, null, 2) + '\n');
 
   // ⑤ 判定：内存平台档（D-45）与原标准档都打印；CPU < 1%
   const budgets = JSON.parse(readFileSync(new URL('../perf/d25-budgets.json', import.meta.url), 'utf8'));

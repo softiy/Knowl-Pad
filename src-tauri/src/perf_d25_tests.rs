@@ -81,14 +81,13 @@ fn d25_fresh_pool() -> (tempfile::TempDir, DbPool) {
 /// `d25_nfr_perf_02_cold_open` 会先在同一夹具上建好索引 ⇒ 这条实际测的是**重建**
 /// （采样器报 16807 ms ≈ 重建实测 16689 ms），与指标名不符。改为一次性空库后测得的才是**首次**。
 ///
-/// 生产口径对齐：jieba 词典在应用启动时由后台线程预热（见 main.rs 的 setup_app），
-/// 因此这里也先预热再计时 —— 词典加载不是"首次索引"的成本，而是启动成本。
+/// 生产口径对齐（2026-12-17 起，D-54）：应用启动不再预热 jieba，首次索引按需加载词典；
+/// 因此这里**不**强制预热，测到的就是冷启动后的真实首次索引（含约 0.5s 词典加载）。
 #[test]
 fn d25_nfr_perf_03_first_index() {
     let notes = d25_notes_arg();
     let (guard, root) = d25_vault(notes);
     let (db_guard, pool) = d25_fresh_pool();
-    kp_domain::tokenize::warm_up();
     let started = Instant::now();
     let outcome =
         full_index_cancellable(&pool, &root, |_done, _total| {}, IndexMode::Force, || false)
