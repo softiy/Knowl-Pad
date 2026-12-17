@@ -26,9 +26,14 @@ overrides:
 #    ^7.3.7（补丁级，仍在各自声明的 ^7 范围内）。影响面：仅 vitest 那一套（测试期），不进产物。
 #    **移除条件**：vitest 升到自带 vite >= 7.3.7 的版本（或迁到支持 vite 8 的大版本）后删掉这三条，
 #    并跑一次 `pnpm install` 让它回到自然解析。
-  'vitest>vite': ^7.3.7
-  'vite-node>vite': ^7.3.7
-  '@vitest/mocker>vite': ^7.3.7
+  'vitest>vite': ^7.3.8
+  'vite-node>vite': ^7.3.8
+  '@vitest/mocker>vite': ^7.3.8
+# ── 安全覆盖（2026-12-17，修门禁 7：`pnpm audit --audit-level=high` 新披露的 vite critical）──────
+# vite GHSA-p4f5-76q4-ffq7（「网络暴露的 dev server 允许 RCE」）：7.x 受影响 >=7.0.0 <7.3.8（修版 >=7.3.8）；
+# 8.x 受影响 >=8.3.0 <8.3.7（修版 >=8.3.7）。根依赖 vite 提到 ^8.3.7；vitest 子树（声明 ^7.3.7）由上方三条
+# 父包 override 提到 ^7.3.8（**仍是 7.x**，不跨代；测试期依赖，不进产物）。**移除条件**：vitest 升级到自带
+# vite >=7.3.8/支持 8.x 后删掉上述 override；根 vite 保持 >=8.3.7。
 # ② markdown-it **14.x**（GHSA-gfr2-rv44-r23c「单条多行链接引用定义的二次时间渲染（默认选项）」
 #    回归自 14.0，受影响 >=14.1.0 <14.3.3，修版 >=14.3.3）——md-editor-v3 仍锁 `^14.0.0`，
 #    markdown-it-image-figures 以 peer `*` 跟随它。两条 override 把它提到 ^14.3.3（**同 14.x**，
