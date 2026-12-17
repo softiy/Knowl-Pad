@@ -82,9 +82,9 @@ use state::AppState;
 /// 返回类型与 Tauri 的 setup 闭包一致，因此可以直接作为闭包体调用。
 fn setup_app(app: &mut tauri::App, smoke: bool) -> Result<(), Box<dyn std::error::Error>> {
     // 分词词典**不再在启动时预热**（2026-12-17 基线内存优化，D-54 / DEBT-51）：
-    // jieba 词典常驻约 30MB（Rust 主进程 84–88MB → 58MB）；改为首次索引/搜索时由 `tokenize::jieba()` 按需加载，
-    // 一次性成本 ≈0.5s（NFR-PERF-03 预算 10s/60s/480s、NFR-PERF-04 搜索在索引后已加载）。
-    // 好处：停在 Vault 列表/仅浏览不搜索不索引时不再持有词典；代价：每次应用会话首次索引/首次搜索各多约 0.5s（一次）。
+    // jieba 词典常驻约 30MB（Rust 主进程 84–88MB → 约 47–58MB）。改为**打开/恢复 Vault 时**后台预热
+    // （见 commands/vault.rs::reconcile_after_open）：停在 Vault 列表不占词典内存；打开 Vault 后首次搜索
+    // 仍按原体验已预热（NFR-PERF-04/AC-SEARCH-01 不受影响）；首次索引冷启动仍可能等词典加载（≈0.5s 一次）。
     // 全局库（global.db）：配置目录必须经 Tauri path API 取得（PRD §2.4 实现约束）
     {
         use tauri::Manager;
