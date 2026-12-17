@@ -81,13 +81,18 @@ fn d25_fresh_pool() -> (tempfile::TempDir, DbPool) {
 /// `d25_nfr_perf_02_cold_open` 会先在同一夹具上建好索引 ⇒ 这条实际测的是**重建**
 /// （采样器报 16807 ms ≈ 重建实测 16689 ms），与指标名不符。改为一次性空库后测得的才是**首次**。
 ///
-/// 生产口径对齐（2026-12-17 起，D-54）：应用启动不再预热 jieba，首次索引按需加载词典；
-/// 因此这里**不**强制预热，测到的就是冷启动后的真实首次索引（含约 0.5s 词典加载）。
+/// 生产口径对齐（2026-12-17 起，D-54）：停在 Vault 列表不预热、打开/恢复 Vault 时后台预热；
+/// 首次索引（新库/首次打开）仍可能等词典加载。因此默认**不**强制预热，测冷启动真实首次索引（含约 0.5s 词典加载）；
+/// 注意：必须**单独进程精确过滤**本测试才是冷测（`perf-d25` 同进程跑多个 d25_ 用例时，早先用例可能已加载词典）。
+/// `KP_D25_FORCE_WARM=1` 仅供隔离进程 A/B 量化词典加载成本（默认不开）。
 #[test]
 fn d25_nfr_perf_03_first_index() {
     let notes = d25_notes_arg();
     let (guard, root) = d25_vault(notes);
     let (db_guard, pool) = d25_fresh_pool();
+    if std::env::var("KP_D25_FORCE_WARM").as_deref() == Ok("1") {
+        kp_domain::tokenize::warm_up();
+    }
     let started = Instant::now();
     let outcome =
         full_index_cancellable(&pool, &root, |_done, _total| {}, IndexMode::Force, || false)

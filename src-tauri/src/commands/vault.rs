@@ -145,6 +145,10 @@ fn forbid_vault_assets(app: &AppHandle, root: &std::path::Path) {
 
 /// 从状态里取根与索引库；两者齐备才启动后台任务。
 pub(crate) fn reconcile_after_open(state: &AppState, app: &AppHandle) {
+    // 分词词典预热（2026-12-17 基线内存优化 D-54）：**只在打开/恢复 Vault 时**后台加载（≈0.5s）；
+    // 停在 Vault 列表不加载 ⇒ 空闲基线少约 30MB；打开 Vault 后首次搜索/索引仍按原体验预热。
+    // 首次索引（含冷测）仍可能等词典加载完成：一次性 ≈0.5s（见 perf_d25 首次索引测试）。
+    std::thread::spawn(kp_domain::tokenize::warm_up);
     let Ok(root) = super::paths::root_of(state) else {
         return;
     };
