@@ -332,3 +332,46 @@ fn graph_commands_error_when_vault_not_open() {
         "E_VAULT_NOT_OPEN"
     );
 }
+
+/// AC-VAULT-05 图谱部分：真实 20000 篇索引完成后，默认入口只返回阈值降级（不构大图）；
+/// 过滤器与中心局部图仍可用。`20k 索引进度/取消旧证据` 不在这里重做。
+#[test]
+fn ac_vault_05_20k_default_graph_degrades_filter_and_local_still_work() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    std::fs::create_dir_all(root.join("focus")).expect("建 focus 目录");
+    for i in 0..20000usize {
+        std::fs::write(root.join(format!("bulk_{i:05}.md")), format!("第 {i} 篇\n"))
+            .expect("写 bulk 笔记");
+    }
+    std::fs::write(root.join("focus/center.md"), "[[focus/neighbor]]\n").expect("写 center");
+    std::fs::write(root.join("focus/neighbor.md"), "回到 [[focus/center]]\n").expect("写 neighbor");
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    crate::index_engine::full_index(&pool, &root, |_, _| {}).expect("首次索引 20k");
+    let state = AppState::new();
+    state.set_root(Some(root));
+    state.set_index_db(Some(Arc::new(pool)));
+
+    let too_large = match full(&state, empty_filters(), None) {
+        GraphFullResult::TooLarge(t) => t,
+        GraphFullResult::Data(d) => {
+            panic!("20000 篇默认应降级，却直接渲染了 {} 节点", d.node_count)
+        }
+    };
+    assert_eq!(too_large.node_count, 20002, "提示里要含当前节点数（20000 bulk + 2 focus）");
+    assert_eq!(too_large.threshold, 3000, "提示里要含默认阈值");
+    assert!(too_large.too_large);
+
+    let mut filtered = empty_filters();
+    filtered.path_glob = Some("focus/*.md".to_string());
+    let data = data(full(&state, filtered.clone(), None));
+    assert_eq!(data.node_count, 2, "过滤器缩到 ≤阈值后允许直接渲染");
+    assert!(data.nodes.iter().all(|n| n.kind == "note"));
+
+    let local = local(&state, "focus/center.md", None, empty_filters());
+    assert_eq!(local.node_count, 2, "默认 2 跳局部图谱应可交互");
+    assert!(
+        local.edges.iter().any(|e| e.kind == "link"),
+        "局部图保留链接边"
+    );
+}
