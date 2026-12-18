@@ -21,7 +21,7 @@
     "gate:coverage": "cargo llvm-cov -p kp-domain --locked --fail-under-lines 85",
     "gate:lockfile": "pnpm install --frozen-lockfile --dry-run",
     "gate:naming": "node scripts/run-shell-gate.mjs check-naming",
-    "gate:path-encapsulation": "node scripts/run-shell-gate.mjs check-path-encapsulation",
+    "gate:path-encapsulation": "node scripts/check-path-encapsulation.mjs",
     "gate:rust-build": "cargo build --manifest-path src-tauri/Cargo.toml --locked",
     "build": "vite build",
     "build:verify": "pnpm build && node scripts/verify-build-integrity.mjs",
