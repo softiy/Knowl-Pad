@@ -22,12 +22,16 @@ try{ root=mkdtempSync(path.join(os.tmpdir(),'kp-m6-ghost-')); const appExe=path.
   await send('Runtime.enable'); await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`),30000,'workspace'); await sleep(5000);
   await ev(`document.querySelector('[data-testid="ribbon-graph"]').click()`); await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="graph-stats"]')`),10000,'graph stats');
   const before=await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`);
+  await ev(`(()=>{window.__rafCount=0;const o=window.requestAnimationFrame;window.requestAnimationFrame=function(cb){window.__rafCount++;return o.call(window,cb)};return true})()`);
+  await sleep(1000); const rafCountIdle=await ev(`window.__rafCount`);
+  await ev(`document.querySelector('[data-testid="graph-canvas"]')?._cyreg?.cy.stopAnimationLoop()`);
+  await ev(`window.__rafCount=0`); await sleep(1000); const rafCountAfterStop=await ev(`window.__rafCount`);
   await ev(`document.querySelector('[data-testid="graph-show-dangling"]').click()`); await ev(`document.querySelector('[data-testid="graph-apply-filters"]').click()`);
   await waitFor(async()=>await ev(`(document.querySelector('[data-testid="graph-stats"]')?.textContent??'').includes('节点 2')`),10000,'ghost stats');
   const ghost=JSON.parse(await ev(`(()=>{ const cy=document.querySelector('[data-testid="graph-canvas"]')?._cyreg?.cy; if(!cy) return 'null'; const g=cy.nodes().filter((n)=>n.data('kind')==='ghost'); if(g.length!==1) return JSON.stringify({n:g.length}); window.__ghostId=g[0].id(); g[0].emit('tap'); return JSON.stringify({n:g.length,label:g[0].data('label')}); })()`));
   await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="fileops-dialog"]')`),5000,'create dialog');
   const name=await ev(`document.querySelector('[data-testid="fileops-name"]')?.value??''`);
   const dialog=await ev(`document.querySelector('[data-testid="fileops-dialog"]')?.innerText??''`);
-  const report={date:new Date().toISOString(),statsBefore:before,statsAfterGhost:await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`),ghost,fileopsName:name,dialogHasCreate:/新建|create|missing/i.test(dialog)};
+  const report={date:new Date().toISOString(),statsBefore:before,rafCountIdle,rafCountAfterStop,statsAfterGhost:await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`),ghost,fileopsName:name,dialogHasCreate:/新建|create|missing/i.test(dialog)};
   console.log(JSON.stringify(report,null,2)); if(jsonOut)writeFileSync(path.resolve(jsonOut),JSON.stringify(report,null,2)+'\n');
 }catch(err){console.error('PROBE_FAILED: '+(err instanceof Error?err.message:String(err)));process.exitCode=1}finally{try{ws?.close()}catch{/* closed */} if(child?.pid){try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'})}catch{/* exited */}} if(root)console.error('isolated root: '+root)}
