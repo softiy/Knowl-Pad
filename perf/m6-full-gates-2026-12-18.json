@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-18T05:24:28.576Z",
+  "head": "1f187fd",
+  "command": "node scripts/run-gates.mjs",
+  "note": "The local nvm-desktop pnpm.exe shim returned command not found to spawnTool; prepended the real pnpm.exe directory from AppData\\Local\\pnpm\\global\\...\\node_modules\\pnpm to PATH for this run. Environment only; no source changes.",
+  "allPassed": true,
+  "gateCount": 20,
+  "results": [
+    {
+      "id": "1",
+      "ok": true,
+      "ms": 6691
+    },
+    {
+      "id": "2",
+      "ok": true,
+      "ms": 15039
+    },
+    {
+      "id": "14",
+      "ok": true,
+      "ms": 1598
+    },
+    {
+      "id": "3",
+      "ok": true,
+      "ms": 836
+    },
+    {
+      "id": "4",
+      "ok": true,
+      "ms": 483
+    },
+    {
+      "id": "6",
+      "ok": true,
+      "ms": 21537
+    },
+    {
+      "id": "15",
+      "ok": true,
+      "ms": 11561
+    },
+    {
+      "id": "15b",
+      "ok": true,
+      "ms": 36562
+    },
+    {
+      "id": "5",
+      "ok": true,
+      "ms": 10727
+    },
+    {
+      "id": "7",
+      "ok": true,
+      "ms": 8497
+    },
+    {
+      "id": "8",
+      "ok": true,
+      "ms": 368
+    },
+    {
+      "id": "8b",
+      "ok": true,
+      "ms": 1407
+    },
+    {
+      "id": "9",
+      "ok": true,
+      "ms": 686
+    },
+    {
+      "id": "10",
+      "ok": true,
+      "ms": 10757
+    },
+    {
+      "id": "10b",
+      "ok": true,
+      "ms": 6578
+    },
+    {
+      "id": "11",
+      "ok": true,
+      "ms": 1814
+    },
+    {
+      "id": "12",
+      "ok": true,
+      "ms": 2153
+    },
+    {
+      "id": "13",
+      "ok": true,
+      "ms": 4715
+    },
+    {
+      "id": "16",
+      "ok": true,
+      "ms": 427
+    },
+    {
+      "id": "17",
+      "ok": true,
+      "ms": 128
+    }
+  ],
+  "sourceReport": "gate-report.json",
+  "fullLog": "target/m6-full-gates-r51-fixedpath.log"
+}
