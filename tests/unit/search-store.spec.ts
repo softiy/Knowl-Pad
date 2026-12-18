@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { SearchResultPage } from '@core/ipc/searchCommands';
 
-const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn(), historyGet: vi.fn(), historyClear: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn(), historyGet: vi.fn(), historyClear: vi.fn(), attachSearch: vi.fn(), attachmentOpen: vi.fn() }));
 vi.mock('@core/ipc/searchCommands', () => ({
   searchFulltext: hoisted.fulltext,
   searchQuickOpen: hoisted.quick,
   searchHistoryGet: hoisted.historyGet,
   searchHistoryClear: hoisted.historyClear,
 }));
+vi.mock('@core/ipc/attachCommands', () => ({ attachmentSearchByName: hoisted.attachSearch, attachmentOpen: hoisted.attachmentOpen }));
 
 import { useSearchStore } from '@features/search/stores/search';
 
@@ -36,8 +37,8 @@ describe('搜索 store：入口开关与派生（FR-SEARCH-01/40）', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     hoisted.fulltext.mockReset();
-    hoisted.quick.mockReset(); hoisted.historyGet.mockReset(); hoisted.historyClear.mockReset();
-    hoisted.quick.mockResolvedValue([]); hoisted.historyGet.mockResolvedValue([]); hoisted.historyClear.mockResolvedValue(undefined);
+    hoisted.quick.mockReset(); hoisted.historyGet.mockReset(); hoisted.historyClear.mockReset(); hoisted.attachSearch.mockReset(); hoisted.attachmentOpen.mockReset();
+    hoisted.quick.mockResolvedValue([]); hoisted.historyGet.mockResolvedValue([]); hoisted.historyClear.mockResolvedValue(undefined); hoisted.attachSearch.mockResolvedValue([]); hoisted.attachmentOpen.mockResolvedValue(undefined);
   });
 
   it('打开面板/快速打开是**互斥**的两块界面', () => {

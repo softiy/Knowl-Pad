@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { asKpError } from '@core/ipc/errors';
+import { attachmentSearchByName, type AttachmentUnreferencedItem } from '@core/ipc/attachCommands';
 import {
   searchFulltext,
   searchHistoryClear,
@@ -55,6 +56,9 @@ export const useSearchStore = defineStore('search', () => {
   /** FR-SEARCH-10：最近 20 条全局搜索历史（存在全局库；跨 Vault 共享）。 */
   const history = ref<string[]>([]);
   const historyError = ref<string | null>(null);
+  /** FR-ATTACH-12：附件文件名命中（与笔记全文结果分开展示；附件绝不进 note_fts）。 */
+  const attachmentHits = ref<AttachmentUnreferencedItem[]>([]);
+  const attachmentGuard = createLatestGuard();
 
   const fulltextGuard = createLatestGuard();
   const quickGuard = createLatestGuard();
@@ -130,6 +134,7 @@ export const useSearchStore = defineStore('search', () => {
     fulltextTimer = setTimeout(() => {
       fulltextTimer = null;
       void runFulltext(0);
+      void searchAttachmentHits(query.value);
     }, SEARCH_DEBOUNCE_MS);
   }
 
@@ -155,6 +160,19 @@ export const useSearchStore = defineStore('search', () => {
 
   function moveSelection(delta: number): void {
     selected.value = nextIndex(selected.value, results.value.length, delta);
+  }
+
+  /** 仅按附件 filename 搜（后端 `attachment_search_by_name`）；空查询清空，不污染笔记错误态。 */
+  async function searchAttachmentHits(raw: string): Promise<void> {
+    const q = raw.trim(); const id = attachmentGuard.next();
+    if (!q) { attachmentHits.value = []; return; }
+    try {
+      const hits = await attachmentSearchByName(q);
+      if (attachmentGuard.isCurrent(id)) attachmentHits.value = hits;
+    } catch (err) {
+      if (attachmentGuard.isCurrent(id)) attachmentHits.value = [];
+      console.warn('附件文件名搜索失败', asKpError(err).message);
+    }
   }
 
   async function runQuick(): Promise<void> {
@@ -243,5 +261,6 @@ export const useSearchStore = defineStore('search', () => {
     loadMore, moveSelection, runFulltext, recordCurrentSearch, setQuickQuery, moveQuickSelection,
     openPanel, closePanel, openQuickOpen, closeQuickOpen, runQuick,
     selectedItem, selectedQuick, history, historyError, refreshHistory, clearHistory,
+    attachmentHits, searchAttachmentHits,
   };
 });

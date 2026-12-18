@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { SORT_OPTIONS, EMPTY_HINTS, appliedFilterChips, type SearchSort } from '../logic';
 import { useSearchStore } from '../stores/search';
+import { attachmentOpen } from '@core/ipc/attachCommands';
+import { asKpError } from '@core/ipc/errors';
 import SearchResultItem from './SearchResultItem.vue';
 
 /**
@@ -37,6 +39,14 @@ function onMode(event: Event): void {
 function openResult(relPath: string, line: number, range?: { start: number; end: number }): void {
   void store.recordCurrentSearch();
   emit('open', relPath, line, range);
+}
+
+/** FR-ATTACH-12：附件文件名命中是独立结果区；点击用系统默认程序打开（不走笔记全文结果）。 */
+function openAttachmentHit(relPath: string): void {
+  void store.recordCurrentSearch();
+  void attachmentOpen(relPath).catch((err: unknown) => {
+    console.warn(`打开附件失败：${asKpError(err).message}`);
+  });
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -125,6 +135,16 @@ defineExpose({ focusInput });
       />
     </ul>
 
+    <section v-if="store.attachmentHits.length > 0" class="kp-search__attachments" data-testid="attachment-name-results">
+      <p>附件文件名命中（{{ store.attachmentHits.length }}）</p>
+      <ul>
+        <li v-for="hit in store.attachmentHits" :key="hit.relPath" data-testid="attachment-name-hit">
+          <button type="button" @click="openAttachmentHit(hit.relPath)">{{ hit.name }}</button>
+          <small>{{ hit.relPath }}</small>
+        </li>
+      </ul>
+    </section>
+
     <div v-if="store.isEmpty" class="kp-search__empty" data-testid="search-empty">
       <p>没有命中。可以试试：</p>
       <ul>
@@ -162,4 +182,8 @@ defineExpose({ focusInput });
 .kp-search__applied { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; font-size: 12px; color: var(--kp-muted); }
 .kp-search__chip { border: 1px solid var(--kp-border, #ddd); border-radius: 3px; padding: 0 4px; }
 .kp-search__history button { font-size: 11px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kp-search__attachments { margin: 4px 8px; font-size: 12px; }
+.kp-search__attachments p { margin: 2px 0; }
+.kp-search__attachments ul { margin: 0; padding-left: 16px; }
+.kp-search__attachments small { margin-left: 4px; color: var(--kp-muted, #888); }
 </style>

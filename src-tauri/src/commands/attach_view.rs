@@ -14,6 +14,12 @@ pub struct ImportResult {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AttachmentSearchArgs {
+    pub query: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AttachmentImportArgs {
     /// 用户拖入/选择的外部文件绝对路径（SEC-02 明示例外：只读来源，永远不是写入目标）。
     pub source: String,
