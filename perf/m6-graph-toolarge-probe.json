@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-18T04:45:47.114Z",
+  "notes": 20000,
+  "tooLargeShown": true,
+  "tooLargeMs": 1845,
+  "tooLargeText": "当前 20000 个节点，超过阈值 3000。请缩小范围后再渲染。\n\n使用局部图谱\n应用过滤器\n强制渲染",
+  "buttons": {
+    "localDisabled": true,
+    "hasFilter": true,
+    "hasForce": true,
+    "hasCanvas": false
+  },
+  "confirmShown": true,
+  "cancelled": true,
+  "filterFocused": true,
+  "filteredStats": "节点 1000 · 边 1997",
+  "pathGlob": "n-0???.md"
+}
