@@ -115,4 +115,18 @@ describe('GraphCanvas（AC-GRAPH-02/04 的 cytoscape 生命周期与事件接线
     expect(cancel).toHaveBeenCalledWith(42);
     raf.mockRestore(); cancel.mockRestore();
   });
+  it('FR-GRAPH-08：centerNode 大小写不敏感过滤 label、选中命中节点并 center/zoom；无命中返回 false', () => {
+    const node = { addClass: vi.fn(), data: (k: string) => (k === 'label' ? 'Alpha Node' : undefined) };
+    const nodesMock = hoisted.cy.nodes as unknown as { mockReturnValueOnce: (value: unknown) => typeof nodesMock };
+    nodesMock.mockReturnValueOnce({ filter: (pred: (n: typeof node) => boolean) => (pred(node) ? [node] : []) }).mockReturnValueOnce({ removeClass: vi.fn() });
+    const w = mount(GraphCanvas, { props: { data: DATA, colorBy: 'folder' } });
+    const api = w.vm as unknown as { centerNode: (q: string) => boolean };
+    expect(api.centerNode(' alpha ')).toBe(true);
+    expect(node.addClass).toHaveBeenCalledWith('kp-graph-selected');
+    expect(hoisted.cy.center).toHaveBeenCalledWith(node);
+    expect(hoisted.cy.zoom).toHaveBeenCalled();
+    nodesMock.mockReturnValueOnce({ filter: () => [] });
+    expect(api.centerNode('missing')).toBe(false);
+    w.unmount();
+  });
 });
