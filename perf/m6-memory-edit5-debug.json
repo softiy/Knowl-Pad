@@ -1,0 +1,32 @@
+{
+  "driver": "cdp",
+  "exe": "C:\\DSHpro\\Knowl_Pad\\target\\debug\\knowl-pad.exe",
+  "allowMeasureBuild": false,
+  "browserArgs": "",
+  "notes": 3000,
+  "dirCount": 50,
+  "seconds": 30,
+  "settle": 12,
+  "tabsRequested": 5,
+  "targets": [
+    "d0/note-0.md",
+    "d0/note-50.md",
+    "d0/note-100.md",
+    "d0/note-150.md",
+    "d0/note-200.md"
+  ],
+  "edited": true,
+  "editVerified": true,
+  "isolatedRoot": "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-d25-edit5-Bg49qA",
+  "tabs": [
+    "note-0.md×",
+    "note-50.md×",
+    "note-100.md×",
+    "note-150.md×",
+    "note-200.md×"
+  ],
+  "samples": [
+    "D25 NFR-PERF-13-memory mb=478.7 peak_mb=487.4 samples=20 scope=tree(6 procs)",
+    "D25 NFR-PERF-14-idle-cpu percent=0.261 window_ms=29214 cpus=16 scope=tree(6 procs)"
+  ]
+}
