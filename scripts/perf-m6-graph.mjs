@@ -52,11 +52,15 @@ try {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   const send = (method, params = {}) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
   await send('Runtime.enable');
+  const memory = argv.includes('--memory');
+  const memNow = async () => { await send('HeapProfiler.collectGarbage'); const r = await send('Performance.getMetrics'); const m = Object.fromEntries((r.result?.metrics ?? []).map((x) => [x.name, x.value])); return { jsHeapUsedBytes: Math.round(m.JSHeapUsedSize ?? 0), nodes: m.Nodes ?? 0, listeners: m.JSEventListeners ?? 0, documents: m.Documents ?? 0 }; };
+  if (memory) { await send('Performance.enable'); await send('HeapProfiler.enable'); }
   const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) throw new Error('page error: ' + JSON.stringify(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails)); return r.result?.result?.value; };
   try { await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'workspace ready'); } catch (err) { const diag = await ev(`JSON.stringify({url:location.href, ready:document.readyState, n:document.querySelectorAll('*').length, text:(document.body?.innerText??'').slice(0,400), html:(document.body?.innerHTML??'').slice(0,300)})`); throw new Error(String(err) + ' diag=' + String(diag)); }
   console.error('workspace ready; body begins: ' + String(await ev('document.body.innerText')).slice(0, 180).replace(/\n/g, ' | '));
   await sleep(settle);
   await ev(`(()=>{ window.__warns=[]; const ow=console.warn; console.warn=function(...a){ window.__warns.push(a.map((x)=>String(x)).join(' ').slice(0,300)); return ow.apply(console,a); }; return true; })()`);
+  let memoryBefore = null; if (memory) memoryBefore = await memNow();
   const samples = []; let statsText = ''; let phases = null;
   let marks = null;
   for (let i = 0; i < iterations; i += 1) {
@@ -75,11 +79,13 @@ try {
       await ev(`(()=>{ window.__warns=[]; const ow=console.warn; console.warn=function(...a){ window.__warns.push(a.map((x)=>String(x)).join(' ').slice(0,300)); return ow.apply(console,a); }; return true; })()`);
     }
   }
+  let memoryAfter = null; if (memory) memoryAfter = await memNow();
   console.error('page warnings: ' + await ev(`JSON.stringify({n:window.__warns.length, sample:window.__warns.slice(0,8)})`));
   if (!statsText.includes('节点 ' + notes)) throw new Error('unexpected graph stats: ' + statsText);
   const sorted = [...samples].sort((a,b)=>a-b); const p95 = sorted[Math.ceil(sorted.length*0.95)-1]; const median = sorted[Math.floor(sorted.length/2)];
   const report = { date: new Date().toISOString(), profile, mode: cold ? 'cold reload each iteration' : 'hot same page', notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
   if (marks) report.marks = JSON.parse(marks);
+  if (memory) report.memory = { before: memoryBefore, after: memoryAfter, afterMinusBefore: Object.fromEntries(Object.keys(memoryAfter).map((k) => [k, memoryAfter[k] - memoryBefore[k]])) };
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
 } catch (err) { console.error('SAMPLER_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }
 finally { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } if (root) console.error('isolated root: ' + root); }

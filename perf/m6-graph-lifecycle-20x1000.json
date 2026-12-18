@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-18T04:27:50.062Z",
+  "profile": "release measurement build",
+  "mode": "hot same page",
+  "notes": 1000,
+  "iterations": 20,
+  "stats": "节点 1000 · 边 2000",
+  "p95Ms": 436.4,
+  "medianMs": 392.5,
+  "minMs": 343.7,
+  "maxMs": 540.9,
+  "phasesMs": {
+    "statsAtMs": 542.3000000007451,
+    "canvasAtMs": 542.3000000007451
+  },
+  "samplesMs": [
+    540.9,
+    436.4,
+    359.2,
+    343.7,
+    389.2,
+    347.3,
+    385.8,
+    401.1,
+    387.6,
+    408.1,
+    392.5,
+    392.7,
+    385.6,
+    354.3,
+    394.6,
+    397.2,
+    395,
+    384.1,
+    344.3,
+    394.2
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 15631
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 15884
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 15884
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 16056
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 16119
+    }
+  ],
+  "memory": {
+    "before": {
+      "jsHeapUsedBytes": 5963952,
+      "nodes": 864,
+      "listeners": 442,
+      "documents": 3
+    },
+    "after": {
+      "jsHeapUsedBytes": 9515708,
+      "nodes": 869,
+      "listeners": 442,
+      "documents": 3
+    },
+    "afterMinusBefore": {
+      "jsHeapUsedBytes": 3551756,
+      "nodes": 5,
+      "listeners": 0,
+      "documents": 0
+    }
+  }
+}
