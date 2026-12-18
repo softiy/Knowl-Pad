@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-18T04:33:59.265Z",
+  "profile": "real WebView2 CDP Network probe",
+  "note": "remote.md contains ![图](https://tracker.example.com/pixel.png)",
+  "dom": {
+    "placeholder": "远程图片（点击在浏览器中打开）：tracker.example.com",
+    "dataSrc": "https://tracker.example.com/pixel.png",
+    "activeExternalImgs": 0
+  },
+  "externalRequestAttempts": [],
+  "externalResponseCount": 0,
+  "zeroExternalResponses": true,
+  "zeroTrackerRequests": true,
+  "zeroExternalRequests": true,
+  "clickPath": "placeholder click→openExternal covered by unit test; this probe does not launch default browser"
+}

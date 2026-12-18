@@ -81,6 +81,12 @@ export class MdEditorV3Adapter implements KpEditorAdapter {
               text.value = next;
             },
             preview: false, // 阅读/分屏的预览走 §7.2 的净化管线，不用内核自带预览
+            // AC-ATTACH-03：md-editor-v3 默认从 unpkg CDN 懒加载可选扩展，即使 CSP 会拦下仍会发起请求。
+            // 本项目不用这些内置预览扩展（阅读态用自有净化管线），全部关闭以守住“应用零外部请求”。
+            noMermaid: true, noKatex: true, noHighlight: true, noEcharts: true,
+            noPrettier: true, noImgZoomIn: true, noUploadImg: true,
+            // screenfull 只有整页/全屏工具按钮需要（md-editor-v3 无条件注入 unpkg script）；去掉该工具栏即可避免 CDN 请求。
+            toolbarsExclude: ['fullscreen', 'pageFullscreen'],
             theme: this.theme?.value ?? currentTheme(),
             placeholder: opts.placeholder ?? '',
             readonly: opts.readonly ?? false,
