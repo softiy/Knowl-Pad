@@ -28,10 +28,27 @@ try{ root=mkdtempSync(path.join(os.tmpdir(),'kp-m6-ghost-')); const appExe=path.
   await ev(`window.__rafCount=0`); await sleep(1000); const rafCountAfterStop=await ev(`window.__rafCount`);
   await ev(`document.querySelector('[data-testid="graph-show-dangling"]').click()`); await ev(`document.querySelector('[data-testid="graph-apply-filters"]').click()`);
   await waitFor(async()=>await ev(`(document.querySelector('[data-testid="graph-stats"]')?.textContent??'').includes('节点 2')`),10000,'ghost stats');
+  const rect=JSON.parse(await ev(`(()=>{const r=document.querySelector('[data-testid="graph-canvas"]').getBoundingClientRect(); return JSON.stringify({left:r.left,top:r.top,width:r.width,height:r.height})})()`));
+  const zoom0=await ev(`document.querySelector('[data-testid="graph-canvas"]')._cyreg.cy.zoom()`);
+  await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:Math.round(rect.left+rect.width/2),y:Math.round(rect.top+rect.height/2),deltaY:240,deltaX:0}); await sleep(300);
+  const zoom1=await ev(`document.querySelector('[data-testid="graph-canvas"]')._cyreg.cy.zoom()`);
+  const pan0=JSON.parse(await ev(`JSON.stringify(document.querySelector('[data-testid="graph-canvas"]')._cyreg.cy.pan())`));
+  const bx=Math.round(rect.left+rect.width-12),by=Math.round(rect.top+12);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:bx,y:by,button:'left',clickCount:1,buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:bx-40,y:by+25,button:'left',buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:bx-40,y:by+25,button:'left',clickCount:1}); await sleep(300);
+  const pan1=JSON.parse(await ev(`JSON.stringify(document.querySelector('[data-testid="graph-canvas"]')._cyreg.cy.pan())`));
+  const drag0=JSON.parse(await ev(`(()=>{const cy=document.querySelector('[data-testid="graph-canvas"]')._cyreg.cy; const n=cy.nodes().filter((x)=>x.data('kind')==='note')[0]; window.__dragId=n.id(); const p=n.renderedPosition(); return JSON.stringify({x:p.x,y:p.y,model:n.position()})})()`));
+  const sx=Math.round(rect.left+drag0.x),sy=Math.round(rect.top+drag0.y);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x:sx,y:sy,button:'left',clickCount:1,buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:sx+45,y:sy+30,button:'left',buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:sx+45,y:sy+30,button:'left',clickCount:1}); await sleep(300);
+  const drag1=JSON.parse(await ev(`(()=>{const n=document.querySelector('[data-testid="graph-canvas"]')._cyreg.cy.getElementById(window.__dragId); const p=n.position(); return JSON.stringify({x:p.x,y:p.y})})()`));
+  const interactions={zoom0,zoom1,zoomChanged:zoom1!==zoom0,pan0,pan1,panChanged:pan0.x!==pan1.x||pan0.y!==pan1.y,dragBefore:drag0.model,dragAfter:drag1,dragChanged:drag0.model.x!==drag1.x||drag0.model.y!==drag1.y};
   const ghost=JSON.parse(await ev(`(()=>{ const cy=document.querySelector('[data-testid="graph-canvas"]')?._cyreg?.cy; if(!cy) return 'null'; const g=cy.nodes().filter((n)=>n.data('kind')==='ghost'); if(g.length!==1) return JSON.stringify({n:g.length}); window.__ghostId=g[0].id(); g[0].emit('tap'); return JSON.stringify({n:g.length,label:g[0].data('label')}); })()`));
   await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="fileops-dialog"]')`),5000,'create dialog');
   const name=await ev(`document.querySelector('[data-testid="fileops-name"]')?.value??''`);
   const dialog=await ev(`document.querySelector('[data-testid="fileops-dialog"]')?.innerText??''`);
-  const report={date:new Date().toISOString(),statsBefore:before,rafCountIdle,rafCountAfterStop,statsAfterGhost:await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`),ghost,fileopsName:name,dialogHasCreate:/新建|create|missing/i.test(dialog)};
+  const report={date:new Date().toISOString(),statsBefore:before,rafCountIdle,rafCountAfterStop,interactions,statsAfterGhost:await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`),ghost,fileopsName:name,dialogHasCreate:/新建|create|missing/i.test(dialog)};
   console.log(JSON.stringify(report,null,2)); if(jsonOut)writeFileSync(path.resolve(jsonOut),JSON.stringify(report,null,2)+'\n');
 }catch(err){console.error('PROBE_FAILED: '+(err instanceof Error?err.message:String(err)));process.exitCode=1}finally{try{ws?.close()}catch{/* closed */} if(child?.pid){try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'})}catch{/* exited */}} if(root)console.error('isolated root: '+root)}
