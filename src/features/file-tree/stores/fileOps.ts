@@ -1,14 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { asKpError } from '@core/ipc/errors';
-import {
-  fileDelete,
-  fileMove,
-  fileRename,
-  folderCreate,
-  noteCreate,
-  type ConflictPolicy,
-} from '@core/ipc/commands';
+import { fileDelete, fileMove, fileRename, folderCreate, noteCreate, type ConflictPolicy } from '@core/ipc/commands';
 import { useEditorStore } from '@features/editor';
 import { countReferences } from '../deleteReferences';
 import { ensureNoteExtension, isSameRelPath, normalizeRelPath } from '../logic';
@@ -16,6 +9,7 @@ import { useFileTreeStore } from './fileTree';
 import { createNoticeController } from './fileNotice';
 import { caseInsensitiveFs } from './platformFs';
 
+import { planDropMove } from './fileOpsDropMove';
 import {
   DEFAULT_NOTE_NAME,
   dirOf,
@@ -131,6 +125,14 @@ export const useFileOpsStore = defineStore('fileOps', () => {
   async function sameTarget(to: string, from: string): Promise<boolean> {
     if (normalizeRelPath(to) === normalizeRelPath(from)) return true;
     return isSameRelPath(to, from, await caseInsensitiveFs());
+  }
+
+  /** FR-FILE-26：拖拽移动复用既有 move 对话框（冲突三选项/编辑器跟随），不另造覆盖路径。 */
+  async function moveByDrop(from: string, toDir: string): Promise<void> {
+    const plan = planDropMove(from, toDir);
+    if (!plan.dialog) { if (plan.notice) setNotice(plan.notice, plan.error ? 'error' : 'success'); return; }
+    dialog.value = plan.dialog;
+    await submit('cancel');
   }
 
   /** 真正执行删除（软删除 + 关闭该子树下的全部标签 + 本地移除树节点）。 */
@@ -273,6 +275,7 @@ export const useFileOpsStore = defineStore('fileOps', () => {
     openNewFolder,
     openRename,
     openMove,
+    moveByDrop,
     openDelete,
     validateValue,
     submit,
