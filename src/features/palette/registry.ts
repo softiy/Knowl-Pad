@@ -103,14 +103,8 @@ export const COMMANDS: readonly PaletteCommand[] = [
     run: (a) => a.tags(),
   },
   {
-    id: 'palette.open-graph',
-    name: '打开知识图谱',
-    icon: '◈',
-    group: 'command',
-    keywords: ['tupu', 'tp', 'graph', 'knowledge'],
-    needs: vaultOnly,
-    reason: vaultReason,
-    run: (a) => a.openGraph(),
+    id: 'palette.open-graph', name: '打开知识图谱', icon: '◈', group: 'command',
+    keywords: ['tupu', 'tp', 'graph', 'knowledge'], needs: vaultOnly, reason: vaultReason, run: (a) => a.openGraph(),
   },
   {
     id: 'palette.save-note',
