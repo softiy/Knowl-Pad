@@ -129,6 +129,23 @@ export function splitHighlight(
   return { before: text.slice(0, s), hit: text.slice(s, e), after: text.slice(e) };
 }
 
+export interface AppliedFilterChip { key: string; label: string }
+
+/** AC-SEARCH-02：从当前查询提取**已应用的过滤条件**（仅用于 UI 解释，不替代后端解析）。 */
+export function appliedFilterChips(query: string): AppliedFilterChip[] {
+  const out: AppliedFilterChip[] = [];
+  const seen = new Set<string>();
+  const push = (key: string, label: string): void => {
+    const id = `${key}\u0000${label}`;
+    if (!seen.has(id)) { seen.add(id); out.push({ key, label }); }
+  };
+  const filters = /(?:^|\s)((?:tag|path|file|line):(?:"[^"]*"|\([^)]*\)|\S+))/gi;
+  for (const m of query.matchAll(filters)) push('filter', m[1] ?? '');
+  const excludes = /(?:^|\s)-("[^"]*"|\S+)/g;
+  for (const m of query.matchAll(excludes)) push('exclude', `排除「${(m[1] ?? '').replace(/^"|"$/g, '')}」`);
+  return out;
+}
+
 /** 空结果时的建议（FR-SEARCH-11）。 */
 export const EMPTY_HINTS: readonly string[] = [
   '换个更短的关键词，或用 "引号" 搜完整短语',

@@ -1,7 +1,10 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
+import { asKpError } from '@core/ipc/errors';
 import {
   searchFulltext,
+  searchHistoryClear,
+  searchHistoryGet,
   searchQuickOpen,
   type QuickOpenItem,
   type SearchResultItem,
@@ -49,6 +52,9 @@ export const useSearchStore = defineStore('search', () => {
   const quickQuery = ref('');
   const quickItems = ref<QuickOpenItem[]>([]);
   const quickSelected = ref(-1);
+  /** FR-SEARCH-10：最近 20 条全局搜索历史（存在全局库；跨 Vault 共享）。 */
+  const history = ref<string[]>([]);
+  const historyError = ref<string | null>(null);
 
   const fulltextGuard = createLatestGuard();
   const quickGuard = createLatestGuard();
@@ -98,7 +104,7 @@ export const useSearchStore = defineStore('search', () => {
     try {
       const page = await searchFulltext(
         q,
-        { sort: sort.value, matchMode: matchMode.value, recordHistory: false },
+        { sort: sort.value, matchMode: matchMode.value, recordHistory: offset === 0 },
         { offset, limit: PAGE_SIZE },
       );
       if (!fulltextGuard.isCurrent(id)) return; // 过期响应：整包丢弃（FR-SEARCH-08）
@@ -106,6 +112,7 @@ export const useSearchStore = defineStore('search', () => {
       total.value = page.total;
       searched.value = true;
       selected.value = results.value.length > 0 ? 0 : -1;
+      if (offset === 0) void refreshHistory();
     } catch (err) {
       if (!fulltextGuard.isCurrent(id)) return;
       error.value = classifySearchError(err);
@@ -178,9 +185,20 @@ export const useSearchStore = defineStore('search', () => {
     quickSelected.value = nextIndex(quickSelected.value, quickItems.value.length, delta);
   }
 
+  async function refreshHistory(): Promise<void> {
+    try { history.value = await searchHistoryGet(); historyError.value = null; }
+    catch (err) { historyError.value = asKpError(err).message; }
+  }
+
+  async function clearHistory(): Promise<void> {
+    try { await searchHistoryClear(); history.value = []; historyError.value = null; }
+    catch (err) { historyError.value = asKpError(err).message; }
+  }
+
   function openPanel(): void {
     panelOpen.value = true;
     quickOpenVisible.value = false;
+    void refreshHistory();
   }
 
   function closePanel(): void {
@@ -213,6 +231,6 @@ export const useSearchStore = defineStore('search', () => {
     hitLineFor, hitRangeFor, snippetsOf, toggleExpand, setQuery, setSort, setMatchMode,
     loadMore, moveSelection, runFulltext, setQuickQuery, moveQuickSelection,
     openPanel, closePanel, openQuickOpen, closeQuickOpen, runQuick,
-    selectedItem, selectedQuick,
+    selectedItem, selectedQuick, history, historyError, refreshHistory, clearHistory,
   };
 });
