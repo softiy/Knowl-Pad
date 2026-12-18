@@ -54,9 +54,11 @@ try {
   console.error('workspace ready; body begins: ' + String(await ev('document.body.innerText')).slice(0, 180).replace(/\n/g, ' | '));
   await sleep(15000);
   const samples = []; let statsText = ''; let phases = null;
+  let marks = null;
   for (let i = 0; i < iterations; i += 1) {
     if (i === 0) { await send('Profiler.enable'); await send('Profiler.start'); }
     const out = await ev(`(async()=>{ const b=document.querySelector('[data-testid="ribbon-graph"]'); if(!b) throw new Error('no ribbon graph'); performance.clearMarks('kp-graph:layoutstop'); await new Promise(r=>setTimeout(r,250)); const t0=performance.now(); b.click(); let statsAt=null,canvasAt=null; const deadline=t0+30000; while(performance.now()<deadline){ if(statsAt===null && document.querySelector('[data-testid="graph-stats"]')) statsAt=performance.now()-t0; if(canvasAt===null && document.querySelector('[data-testid="graph-canvas"]')) canvasAt=performance.now()-t0; const e=performance.getEntriesByName('kp-graph:layoutstop').at(-1); if(e && e.startTime>=t0) return {ms:e.startTime-t0, stats: document.querySelector('[data-testid="graph-stats"]')?.textContent ?? '', statsAt, canvasAt}; await new Promise(r=>setTimeout(r,20)); } throw new Error('layoutstop timeout; body='+document.body.innerText.slice(0,200)); })()`);
+    if (i === 0) { marks = await ev(`JSON.stringify(performance.getEntriesByType('mark').filter((e)=>e.name.startsWith('kp-graph:')).map((e)=>({name:e.name, at:Math.round(e.startTime)})))`); }
     if (!out || typeof out.ms !== 'number') throw new Error('bad sample: ' + JSON.stringify(out));
     if (i === 0) { const p = await send('Profiler.stop'); const prof = p.result?.profile; if (prof) { const by = new Map(); for (let j=0;j<prof.samples.length;j++) by.set(prof.samples[j], (by.get(prof.samples[j]) ?? 0) + (prof.timeDeltas[j] ?? 0)); const top = [...by.entries()].map(([id, us]) => ({ name: prof.nodes.find((n)=>n.id===id)?.callFrame.functionName || '(anon)', us })).sort((a,b)=>b.us-a.us).slice(0,12); console.error('CPU top: ' + JSON.stringify(top.map((x)=>[x.name, Math.round(x.us/1000)]))); } }
     if (i === 0) { statsText = out.stats; phases = { statsAtMs: out.statsAt, canvasAtMs: out.canvasAt }; }
@@ -66,6 +68,7 @@ try {
   if (!statsText.includes('节点 ' + notes)) throw new Error('unexpected graph stats: ' + statsText);
   const sorted = [...samples].sort((a,b)=>a-b); const p95 = sorted[Math.ceil(sorted.length*0.95)-1]; const median = sorted[Math.floor(sorted.length/2)];
   const report = { date: new Date().toISOString(), profile, notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
+  if (marks) report.marks = JSON.parse(marks);
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
 } catch (err) { console.error('SAMPLER_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }
 finally { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } if (root) console.error('isolated root: ' + root); }

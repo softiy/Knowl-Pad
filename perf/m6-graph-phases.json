@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-18T03:55:24.303Z",
+  "profile": "debug diagnostic (NOT NFR-12 verdict)",
+  "notes": 3000,
+  "iterations": 5,
+  "stats": "节点 3000 · 边 6000",
+  "p95Ms": 1651.1,
+  "medianMs": 1450.8,
+  "minMs": 1427.5,
+  "maxMs": 1651.1,
+  "phasesMs": {
+    "statsAtMs": 1652.300000000745,
+    "canvasAtMs": 1652.300000000745
+  },
+  "samplesMs": [
+    1651.1,
+    1449.9,
+    1610,
+    1450.8,
+    1427.5
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 15685
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 16557
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 16558
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 17077
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 17241
+    }
+  ]
+}
