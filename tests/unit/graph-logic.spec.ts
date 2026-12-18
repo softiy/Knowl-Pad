@@ -71,6 +71,7 @@ describe('图谱元素/图例（M6-2）', () => {
     expect(nodeSize(9)).toBeGreaterThan(nodeSize(4));
     expect(nodeSize(10_000)).toBe(54);
     expect(colorForGroup('work')).toBe(colorForGroup('work'));
+    expect(colorForGroup('work')).toMatch(/^hsl\(\d+, 62%, 55%\)$/);
     expect(new Set(['work', '个人', '根目录'].map(colorForGroup)).size).toBeGreaterThan(1);
   });
   it('buildLegend 跳过 ghost、按数量降序、最多 12 项', () => {
