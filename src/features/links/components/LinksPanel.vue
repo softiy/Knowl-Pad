@@ -14,7 +14,11 @@ import { asKpError } from '@core/ipc/errors';
  * store 订阅索引与文件事件并防抖刷新（1 秒内可见）。
  */
 const props = defineProps<{ activeRelPath?: string | null }>();
-const emit = defineEmits<{ (e: 'open', payload: { relPath: string; line: number }): void }>();
+const emit = defineEmits<{
+  (e: 'open', payload: { relPath: string; line: number }): void;
+  /** FR-LINK-20 后半：悬空目标由上层走既有“新建笔记”对话框流程（同幽灵节点 / FR-FILE-14）。 */
+  (e: 'create', targetRef: string): void;
+}>();
 
 const links = useLinksStore();
 const tab = ref<'backlinks' | 'dangling' | 'ambiguous' | 'orphans' | 'outgoing' | 'tags' | 'properties'>('backlinks');
@@ -102,7 +106,8 @@ onUnmounted(() => links.dispose());
       <p v-if="links.dangling.length === 0" class="kp-links__hint">没有悬空链接</p>
       <ul>
         <li v-for="d in links.dangling" :key="d.targetRef" data-testid="dangling-item">
-          <strong>{{ d.targetRef }}</strong> —— 被 {{ d.refCount }} 处引用（{{ d.sourceCount }} 篇）
+          <button type="button" data-testid="dangling-create" :title="`创建悬空目标：${d.targetRef}`" @click="emit('create', d.targetRef)">{{ d.targetRef }}</button>
+          —— 被 {{ d.refCount }} 处引用（{{ d.sourceCount }} 篇）
         </li>
       </ul>
     </section>
