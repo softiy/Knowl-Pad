@@ -16,6 +16,17 @@ const { isOpen, query, activeIndex, error, results, context, activeCommand } = s
 const inputRef = ref<HTMLInputElement | null>(null);
 
 const activeId = computed<string>(() => `palette-item-${activeIndex.value}`);
+/** FR-PALETTE-04：按结果 group 分组；当前仅有真实 command 组（无混合笔记模式，不造数据）。 */
+const grouped = computed(() => {
+  const groups: { id: string; label: string; entries: { command: (typeof results.value)[number]; index: number }[] }[] = [];
+  results.value.forEach((command, index) => {
+    const id = command.group;
+    let group = groups.find((g) => g.id === id);
+    if (!group) { group = { id, label: id === 'command' ? '命令' : id, entries: [] }; groups.push(group); }
+    group.entries.push({ command, index });
+  });
+  return groups;
+});
 
 watch(isOpen, (open) => {
   if (open) void nextTick(() => inputRef.value?.focus());
@@ -64,28 +75,40 @@ function reason(command: (typeof results.value)[number]): string {
         @keydown="onKeydown"
       >
       <ul id="palette-list" class="kp-palette__list" role="listbox" data-testid="palette-list">
-        <li
-          v-for="(command, index) in results"
-          :id="`palette-item-${index}`"
-          :key="command.id"
-          class="kp-palette__item"
-          :class="{ 'kp-palette__item--active': index === activeIndex, 'kp-palette__item--disabled': !enabled(command) }"
-          role="option"
-          :aria-selected="index === activeIndex"
-          :aria-disabled="!enabled(command)"
-          :data-testid="`palette-item-${command.id}`"
-          :title="reason(command)"
-          @mousedown.prevent="palette.execute(index)"
-        >
-          <span class="kp-palette__icon" aria-hidden="true">{{ command.icon }}</span>
-          <span class="kp-palette__name">{{ command.name }}</span>
-          <span v-if="!enabled(command)" class="kp-palette__reason">{{ reason(command) }}</span>
-          <span v-else-if="command.keys" class="kp-palette__keys">{{ command.keys }}</span>
-        </li>
+        <template v-for="group in grouped" :key="group.id">
+          <li class="kp-palette__group" data-testid="palette-group" role="presentation">{{ group.label }}</li>
+          <li
+            v-for="{ command, index } in group.entries"
+            :id="`palette-item-${index}`"
+            :key="command.id"
+            class="kp-palette__item"
+            :class="{ 'kp-palette__item--active': index === activeIndex, 'kp-palette__item--disabled': !enabled(command) }"
+            role="option"
+            :aria-selected="index === activeIndex"
+            :aria-disabled="!enabled(command)"
+            :data-testid="`palette-item-${command.id}`"
+            :title="reason(command)"
+            @mousedown.prevent="palette.execute(index)"
+          >
+            <span class="kp-palette__icon" aria-hidden="true">{{ command.icon }}</span>
+            <span class="kp-palette__name">{{ command.name }}</span>
+            <span v-if="!enabled(command)" class="kp-palette__reason">{{ reason(command) }}</span>
+            <span v-else-if="command.keys" class="kp-palette__keys">{{ command.keys }}</span>
+          </li>
+        </template>
         <li v-if="results.length === 0" class="kp-palette__empty" data-testid="palette-empty">
           没有匹配的命令
         </li>
       </ul>
+      <button
+        v-if="palette.canExpand"
+        type="button"
+        class="kp-palette__expand"
+        data-testid="palette-expand"
+        @click="palette.expand()"
+      >
+        展开全部
+      </button>
       <p v-if="error" class="kp-palette__error" data-testid="palette-error" role="alert">{{ error }}</p>
       <p class="kp-palette__hint" data-testid="palette-hint">
         ↑↓ 选择 · Enter 执行 · Esc 关闭<span v-if="activeCommand"> · 当前：{{ activeCommand.name }}</span>
@@ -107,6 +130,8 @@ function reason(command: (typeof results.value)[number]): string {
 .kp-palette__keys { color: var(--kp-muted, #888); font-size: 11px; font-variant-numeric: tabular-nums; }
 .kp-palette__reason { color: var(--kp-muted, #888); font-size: 11px; }
 .kp-palette__empty { padding: 10px 12px; font-size: 12px; color: var(--kp-muted, #888); }
+.kp-palette__group { padding: 4px 12px; font-size: 11px; color: var(--kp-muted, #888); }
+.kp-palette__expand { border: 0; border-top: 1px solid var(--kp-border, #eee); padding: 6px 12px; background: transparent; color: var(--kp-accent, #2563eb); cursor: pointer; text-align: left; font-size: 12px; }
 .kp-palette__error { margin: 0; padding: 6px 12px; font-size: 12px; color: #b3261e; background: #fdecea; }
 .kp-palette__hint { margin: 0; padding: 6px 12px; font-size: 11px; color: var(--kp-muted, #888); border-top: 1px solid var(--kp-border, #eee); }
 </style>
