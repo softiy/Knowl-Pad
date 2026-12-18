@@ -30,6 +30,7 @@ vi.mock('cytoscape', () => ({ default: hoisted.cytoscape }));
 vi.mock('cytoscape-fcose', () => ({ default: {} }));
 
 import GraphCanvas from '@features/graph/components/GraphCanvas.vue';
+import { buildGraphElements, nodeSize } from '@features/graph/logic';
 
 const DATA: GraphData = {
   tooLarge: false, nodeCount: 2, edgeCount: 1,
@@ -39,6 +40,23 @@ const DATA: GraphData = {
   ],
   edges: [{ id: 'e1', source: 'note:1', target: 'note:2', kind: 'link', status: 'resolved' }],
 };
+
+function bigGraph(): GraphData {
+  const nodes = Array.from({ length: 500 }, (_, i) => ({
+    id: `note:${i}`, kind: 'note' as const, label: `N${i}.md`, relPath: `N${i}.md`,
+    degree: 2, folder: '', tags: [], orphan: false,
+  }));
+  const degree = new Map<number, number>();
+  const edges: GraphData['edges'] = [];
+  const add = (i: number, j: number): void => {
+    edges.push({ id: `e${edges.length}`, source: `note:${i}`, target: `note:${j}`, kind: 'link', status: 'resolved' });
+    degree.set(i, (degree.get(i) ?? 0) + 1); degree.set(j, (degree.get(j) ?? 0) + 1);
+  };
+  for (let i = 0; i < 500; i += 1) { add(i, (i + 1) % 500); add(i, (i + 2) % 500); }
+  for (let i = 0; i < 200; i += 1) add(i, (i + 3) % 500);
+  nodes.forEach((n, i) => { n.degree = degree.get(i) ?? 0; });
+  return { tooLarge: false, nodeCount: 500, edgeCount: 1200, nodes, edges };
+}
 
 describe('GraphCanvas（AC-GRAPH-02/04 的 cytoscape 生命周期与事件接线）', () => {
   beforeEach(() => { hoisted.calls.length = 0; for (const k of Object.keys(hoisted.listeners)) delete hoisted.listeners[k]; vi.clearAllMocks(); });
@@ -60,6 +78,20 @@ describe('GraphCanvas（AC-GRAPH-02/04 的 cytoscape 生命周期与事件接线
     const ghost = { isNode: () => true, data: () => ({ kind: 'ghost', label: 'missing' }) };
     hoisted.listeners.tap!({ target: ghost });
     expect(w.emitted('createNote')?.[0]).toEqual(['missing']);
+    w.unmount();
+  });
+  it('AC-GRAPH-01：500 节点/1200 边的确定性快照映射为同量元素，抽查 10 个节点度数与数据一致', () => {
+    const big = bigGraph();
+    const elements = buildGraphElements(big, 'folder');
+    const nodes = elements.filter((e) => e.classes.includes('kp-graph-node'));
+    const edges = elements.filter((e) => e.classes.includes('kp-graph-edge'));
+    expect(nodes).toHaveLength(500); expect(edges).toHaveLength(1200);
+    for (const i of [0, 19, 37, 88, 149, 200, 251, 317, 412, 499]) {
+      expect(nodes[i]!.data.degree).toBe(big.nodes[i]!.degree);
+      expect(nodes[i]!.data.size).toBe(nodeSize(big.nodes[i]!.degree));
+    }
+    const w = mount(GraphCanvas, { props: { data: big, colorBy: 'folder' } });
+    expect(hoisted.cytoscape).toHaveBeenCalledTimes(1);
     w.unmount();
   });
   it('卸载时 removeListener(mouseover/mouseout/tap) 并 destroy，不留回调', () => {
