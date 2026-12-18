@@ -14,6 +14,7 @@ const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const exe = path.resolve(arg('--exe', path.join('target', 'debug', 'knowl-pad.exe')));
 const notes = Number(arg('--notes', '3000'));
 const iterations = Number(arg('--iterations', '30'));
+const settle = Number(arg('--settle', '15000'));
 const cold = argv.includes('--cold');
 const jsonOut = arg('--json', '');
 if (!existsSync(exe)) { console.error('no exe: ' + exe); process.exit(2); }
@@ -40,7 +41,8 @@ try {
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
   db.prepare('INSERT INTO meta(key,value) VALUES(?,?)').run('schema_version', '1');
   db.prepare('INSERT INTO vault(abs_path,display_name,last_opened,pinned,trust_level) VALUES(?,?,?,0,?)').run(vault, 'm6-graph-vault', Date.now(), 'trusted');
-  db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1'); db.close();
+  db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1');
+  db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('graph.nodeThreshold', String(notes)); db.close();
   const port = await new Promise((resolve, reject) => { const srv = createServer(); srv.once('error', reject); srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); }); });
   child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=*` }, stdio: 'ignore' });
   const waitFor = async (fn, ms, label) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch { /* keep waiting */ } await sleep(200); } throw new Error('timeout: ' + label); };
@@ -53,13 +55,13 @@ try {
   const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.result?.exceptionDetails) throw new Error('page error: ' + JSON.stringify(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails)); return r.result?.result?.value; };
   try { await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'workspace ready'); } catch (err) { const diag = await ev(`JSON.stringify({url:location.href, ready:document.readyState, n:document.querySelectorAll('*').length, text:(document.body?.innerText??'').slice(0,400), html:(document.body?.innerHTML??'').slice(0,300)})`); throw new Error(String(err) + ' diag=' + String(diag)); }
   console.error('workspace ready; body begins: ' + String(await ev('document.body.innerText')).slice(0, 180).replace(/\n/g, ' | '));
-  await sleep(15000);
+  await sleep(settle);
   await ev(`(()=>{ window.__warns=[]; const ow=console.warn; console.warn=function(...a){ window.__warns.push(a.map((x)=>String(x)).join(' ').slice(0,300)); return ow.apply(console,a); }; return true; })()`);
   const samples = []; let statsText = ''; let phases = null;
   let marks = null;
   for (let i = 0; i < iterations; i += 1) {
     if (i === 0) { await send('Profiler.enable'); await send('Profiler.start'); }
-    const out = await ev(`(async()=>{ const b=document.querySelector('[data-testid="ribbon-graph"]'); if(!b) throw new Error('no ribbon graph'); performance.clearMarks('kp-graph:layoutstop'); await new Promise(r=>setTimeout(r,250)); const t0=performance.now(); b.click(); let statsAt=null,canvasAt=null; const deadline=t0+30000; while(performance.now()<deadline){ if(statsAt===null && document.querySelector('[data-testid="graph-stats"]')) statsAt=performance.now()-t0; if(canvasAt===null && document.querySelector('[data-testid="graph-canvas"]')) canvasAt=performance.now()-t0; const e=performance.getEntriesByName('kp-graph:layoutstop').at(-1); if(e && e.startTime>=t0) return {ms:e.startTime-t0, stats: document.querySelector('[data-testid="graph-stats"]')?.textContent ?? '', statsAt, canvasAt}; await new Promise(r=>setTimeout(r,20)); } throw new Error('layoutstop timeout; body='+document.body.innerText.slice(0,200)); })()`);
+    const out = await ev(`(async()=>{ const b=document.querySelector('[data-testid="ribbon-graph"]'); if(!b) throw new Error('no ribbon graph'); performance.clearMarks('kp-graph:layoutstop'); await new Promise(r=>setTimeout(r,250)); const t0=performance.now(); b.click(); let statsAt=null,canvasAt=null; const deadline=t0+120000; while(performance.now()<deadline){ if(statsAt===null && document.querySelector('[data-testid="graph-stats"]')) statsAt=performance.now()-t0; if(canvasAt===null && document.querySelector('[data-testid="graph-canvas"]')) canvasAt=performance.now()-t0; const e=performance.getEntriesByName('kp-graph:layoutstop').at(-1); if(e && e.startTime>=t0) return {ms:e.startTime-t0, stats: document.querySelector('[data-testid="graph-stats"]')?.textContent ?? '', statsAt, canvasAt}; await new Promise(r=>setTimeout(r,20)); } throw new Error('layoutstop timeout; body='+document.body.innerText.slice(0,200)); })()`);
     if (i === 0) { marks = await ev(`JSON.stringify(performance.getEntriesByType('mark').filter((e)=>e.name.startsWith('kp-graph:')).map((e)=>({name:e.name, at:Math.round(e.startTime)})))`); }
     if (!out || typeof out.ms !== 'number') throw new Error('bad sample: ' + JSON.stringify(out));
     if (i === 0) { const p = await send('Profiler.stop'); const prof = p.result?.profile; if (prof) { const by = new Map(); for (let j=0;j<prof.samples.length;j++) by.set(prof.samples[j], (by.get(prof.samples[j]) ?? 0) + (prof.timeDeltas[j] ?? 0)); const top = [...by.entries()].map(([id, us]) => { const f=prof.nodes.find((n)=>n.id===id)?.callFrame; return { name: f?.functionName || '(anon)', us, url: (f?.url || '').split('/').pop() ?? '' }; }).sort((a,b)=>b.us-a.us).slice(0,12); console.error('CPU top: ' + JSON.stringify(top.map((x)=>[x.name, Math.round(x.us/1000), x.url]))); } }
