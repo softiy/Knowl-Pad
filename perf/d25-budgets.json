@@ -221,7 +221,7 @@
       },
       "instrumented": false,
       "owning": "M6 GraphView / GraphCanvas（cytoscape + fcose；release 真机端到端）",
-      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。采样器尚未接入（不得记达标）。"
+      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。2026-12-18 新增 scripts/perf-m6-graph.mjs（真 WebView2 CDP）；同机 release measurement 30 次 P95=1593.9ms（3000 节点/6000 边）超预算，debug 诊断 1579.4ms；numIter=500 试验 1566.7ms 无实质改善已回退。仍 instrumented=false，未达标不得记通过。"
     }
   ],
   "existing": [

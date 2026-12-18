@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// NFR-PERF-12 diagnostic sampler (debug build only): open/close real graph N times via WebView2 CDP,
-// measure click→layoutstop mark end-to-end. This is NOT a release verdict until run on release + benchmark env.
+// NFR-PERF-12 diagnostic sampler: open/close real graph N times via WebView2 CDP and measure click→layoutstop.
+// Debug by default; --allow-measure-build accepts a temporary release measurement build (isolated-config patch).
+// Non-benchmark dev machine measurements are diagnostics, not a substitute for the formal benchmark verdict.
 import { spawn, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -15,7 +16,11 @@ const notes = Number(arg('--notes', '3000'));
 const iterations = Number(arg('--iterations', '30'));
 const jsonOut = arg('--json', '');
 if (!existsSync(exe)) { console.error('no exe: ' + exe); process.exit(2); }
-if (!/target[\\/]debug[\\/]|kp-app-debug|debug-embedded/i.test(exe)) { console.error('diagnostic sampler only accepts debug build'); process.exit(2); }
+const looksDebug = /target[\\/]debug[\\/]|kp-app-debug|debug-embedded/i.test(exe);
+const allowMeasureBuild = argv.includes('--allow-measure-build');
+if (!looksDebug && !allowMeasureBuild) { console.error('only debug builds by default; release measurement build requires --allow-measure-build'); process.exit(2); }
+if (/Program Files/i.test(exe)) { console.error('refuse installed Program Files build'); process.exit(2); }
+const profile = looksDebug ? 'debug diagnostic (NOT NFR-12 verdict)' : 'release measurement build';
 const ps = (cmd) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (ps("@(Get-Process -Name knowl-pad -ErrorAction SilentlyContinue).Count") !== '0') { console.error('knowl-pad is already running'); process.exit(2); }
@@ -48,17 +53,19 @@ try {
   try { await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'workspace ready'); } catch (err) { const diag = await ev(`JSON.stringify({url:location.href, ready:document.readyState, n:document.querySelectorAll('*').length, text:(document.body?.innerText??'').slice(0,400), html:(document.body?.innerHTML??'').slice(0,300)})`); throw new Error(String(err) + ' diag=' + String(diag)); }
   console.error('workspace ready; body begins: ' + String(await ev('document.body.innerText')).slice(0, 180).replace(/\n/g, ' | '));
   await sleep(15000);
-  const samples = []; let statsText = '';
+  const samples = []; let statsText = ''; let phases = null;
   for (let i = 0; i < iterations; i += 1) {
-    const out = await ev(`(async()=>{ const b=document.querySelector('[data-testid="ribbon-graph"]'); if(!b) throw new Error('no ribbon graph'); performance.clearMarks('kp-graph:layoutstop'); await new Promise(r=>setTimeout(r,250)); const t0=performance.now(); b.click(); const deadline=t0+30000; while(performance.now()<deadline){ const e=performance.getEntriesByName('kp-graph:layoutstop').at(-1); if(e && e.startTime>=t0) return {ms:e.startTime-t0, stats: document.querySelector('[data-testid="graph-stats"]')?.textContent ?? ''}; await new Promise(r=>setTimeout(r,20)); } throw new Error('layoutstop timeout; body='+document.body.innerText.slice(0,200)); })()`);
+    if (i === 0) { await send('Profiler.enable'); await send('Profiler.start'); }
+    const out = await ev(`(async()=>{ const b=document.querySelector('[data-testid="ribbon-graph"]'); if(!b) throw new Error('no ribbon graph'); performance.clearMarks('kp-graph:layoutstop'); await new Promise(r=>setTimeout(r,250)); const t0=performance.now(); b.click(); let statsAt=null,canvasAt=null; const deadline=t0+30000; while(performance.now()<deadline){ if(statsAt===null && document.querySelector('[data-testid="graph-stats"]')) statsAt=performance.now()-t0; if(canvasAt===null && document.querySelector('[data-testid="graph-canvas"]')) canvasAt=performance.now()-t0; const e=performance.getEntriesByName('kp-graph:layoutstop').at(-1); if(e && e.startTime>=t0) return {ms:e.startTime-t0, stats: document.querySelector('[data-testid="graph-stats"]')?.textContent ?? '', statsAt, canvasAt}; await new Promise(r=>setTimeout(r,20)); } throw new Error('layoutstop timeout; body='+document.body.innerText.slice(0,200)); })()`);
     if (!out || typeof out.ms !== 'number') throw new Error('bad sample: ' + JSON.stringify(out));
-    if (i === 0) statsText = out.stats;
+    if (i === 0) { const p = await send('Profiler.stop'); const prof = p.result?.profile; if (prof) { const by = new Map(); for (let j=0;j<prof.samples.length;j++) by.set(prof.samples[j], (by.get(prof.samples[j]) ?? 0) + (prof.timeDeltas[j] ?? 0)); const top = [...by.entries()].map(([id, us]) => ({ name: prof.nodes.find((n)=>n.id===id)?.callFrame.functionName || '(anon)', us })).sort((a,b)=>b.us-a.us).slice(0,12); console.error('CPU top: ' + JSON.stringify(top.map((x)=>[x.name, Math.round(x.us/1000)]))); } }
+    if (i === 0) { statsText = out.stats; phases = { statsAtMs: out.statsAt, canvasAtMs: out.canvasAt }; }
     samples.push(out.ms);
     await ev(`(async()=>{ document.querySelector('[data-testid="ribbon-graph"]')?.click(); const end=performance.now()+10000; while(performance.now()<end && document.querySelector('[data-testid="graph-canvas"]')) await new Promise(r=>setTimeout(r,50)); await new Promise(r=>setTimeout(r,300)); return true; })()`);
   }
   if (!statsText.includes('节点 ' + notes)) throw new Error('unexpected graph stats: ' + statsText);
   const sorted = [...samples].sort((a,b)=>a-b); const p95 = sorted[Math.ceil(sorted.length*0.95)-1]; const median = sorted[Math.floor(sorted.length/2)];
-  const report = { date: new Date().toISOString(), profile: 'debug diagnostic (NOT NFR-12 release verdict)', notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; debug + CDP driver; not a release verdict' };
+  const report = { date: new Date().toISOString(), profile, notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
 } catch (err) { console.error('SAMPLER_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }
 finally { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } if (root) console.error('isolated root: ' + root); }
