@@ -927,7 +927,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | `FR-EDITOR-26` | 悬停 wikilink 显示目标笔记的预览浮窗（前 N 行渲染结果），悬停延迟可配置 | P1 |
 | `FR-EDITOR-27` | 悬空链接在视觉上与正常链接区分（如虚线下划线/降低饱和度），点击触发创建 | P0 |
 | `FR-EDITOR-28` | 歧义链接（`ambiguous`）需有视觉警示，悬停显示候选列表 | P1 |
-| `FR-EDITOR-29` | 嵌入 `![[图片.png]]` 在阅读态直接渲染图片；`![[笔记#标题]]` 渲染该章节内容 | P1 |
+| `FR-EDITOR-29` | 嵌入 `![[图片.png]]` 在阅读态直接渲染图片；`![[笔记#标题]]` 渲染该章节内容。**M6 按勘误 D-55 先实施附件嵌入子集；笔记/标题部分仍归 M8** | P1 |
 
 **保存与状态**
 
@@ -949,7 +949,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | `FR-EDITOR-40` | Markdown → HTML 由 `markdown-it` 15.0.3 完成，**`html: true` 配置下必须**经 `DOMPurify` 3.4.17 净化后再插入 DOM | P0 |
 | `FR-EDITOR-41` | 净化必须移除 `<script>`、事件属性（`onerror`、`onclick` 等）、`javascript:` 协议 URL、`<iframe>`、`<object>`、`<embed>` | P0 |
 | `FR-EDITOR-42` | **禁止**使用 `DOMPurify.setConfig()` 持久化配置 API（该 API 在 3.4.11 之前存在绕过 clone-guard 的 XSS 漏洞）。配置必须在每次 `sanitize()` 调用时以参数传入 | P0 |
-| `FR-EDITOR-43` | 渲染外部图片时使用 `referrerPolicy="no-referrer"`，**禁止**自动加载远程资源（默认仅渲染 Vault 内本地附件；远程 URL 图片需用户显式确认，见 SEC-08） | P0 |
+| `FR-EDITOR-43` | 渲染图片时使用 `referrerPolicy="no-referrer"`，**禁止**自动加载远程资源（仅渲染 Vault 内本地附件；远程 URL 图片按 FR-ATTACH-11 / SEC-08 **始终不加载**，仅占位+系统浏览器，见勘误 D-56） | P0 |
 | `FR-EDITOR-44` | 代码块语法高亮不得引入执行代码的路径（高亮器必须是纯文本 → 带 class 的 span 转换） | P0 |
 
 #### 4.3.2 验收标准
@@ -1423,6 +1423,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | 外观 | 界面缩放 | 100% | 全局 |
 | 文件与链接 | 默认新建位置 | Vault 根目录 | Vault |
 | 文件与链接 | 附件存储策略 | 与笔记同目录 | Vault |
+| 文件与链接 | 附件目录（根目录统一存放时的 Vault 相对目录） | attachments | Vault |
 | 文件与链接 | 链接改写模式（预览确认/自动） | 预览确认 | Vault |
 | 文件与链接 | 新建链接默认格式（最短路径/完整路径） | 最短路径 | Vault |
 | 文件与链接 | 显示隐藏文件 | 关 | Vault |
@@ -1442,7 +1443,6 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | 更新 | 更新通道 | stable | 全局 |
 | 索引 | 索引线程数 | CPU 核数 - 1 | 全局 |
 | 索引 | 单文件大小上限（超出跳过并警告） | 5MB | 全局 |
-| 隐私 | 远程图片自动加载 | 关 | 全局 |
 
 ---
 
@@ -1581,7 +1581,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **63** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **64** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1597,7 +1597,7 @@ interface KpError {
 | `vault_relocate` ⚠️ | `{ vault_id, new_abs_path }` | `VaultInfo` | 路径失效后重新定位 |
 | `vault_pin` ⚠️ | `{ vault_id, pinned }` | `null` | 置顶 / 取消置顶（FR-VAULT-07；**勘误 D-10 补齐**，M2 落地） |
 
-#### 5.3.2 文件域（14）
+#### 5.3.2 文件域（15）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
@@ -1613,8 +1613,9 @@ interface KpError {
 | `file_stat` | `{ rel_path }` | `FileStat` | 文件元信息 |
 | `file_reveal` | `{ rel_path }` | `null` | 在系统文件管理器中显示 |
 | `file_validate_name` | `{ name }` | `ValidationResult` | 文件名合法性校验 |
-| `attachment_import` ⚠️ | `{ source, target_dir?, on_conflict }` | `ImportResult` | 导入外部文件为附件 |
+| `attachment_import` ⚠️ | `{ source, target_dir?, on_conflict? }` | `ImportResult` | 导入外部文件为附件（`source` 是用户授权的 Vault 外绝对路径，属 SEC-02 的明示例外） |
 | `attachment_paste_image` ⚠️ | `{ bytes_b64, ext, target_dir? }` | `ImportResult` | 剪贴板图片落盘 |
+| `attachment_unreferenced_list` | — | `AttachmentUnreferencedItem[]` | 未被任何笔记链接的附件清单（FR-ATTACH-09；M6 补，见 D-58） |
 
 
 #### 5.3.2.1 文件域返回结构（权威定义）
@@ -1631,8 +1632,18 @@ interface KpError {
 | `RenameResult` | `from`、`to`、`newMtimeMs` | 重命名/移动（**不含**链接改写，改写属 M4） |
 | `DeleteResult` | `relPath`、`trashedCount` | 软删除（FR-FILE-30）；`trashedCount` 为递归删除的条目数 |
 | `ConflictPolicy` | `"overwrite" \| "renameNew" \| "cancel"` | 重名冲突三选项（FR-FILE-13）；选 `overwrite` 前必须二次确认并备份原文件（AC-FILE-04） |
+| `ImportResult` | `relPath`、`name`、`sizeBytes`、`mtimeMs`、`renamed` | 附件导入/粘贴成功结果（FR-ATTACH-02~05）：`relPath` 是最终 Vault 相对路径；`name` 是最终文件名（插入 `![[name]]` 用）；`renamed=true` 表示发生同名自动编号（`name 1.png`） |
+| `AttachmentUnreferencedItem` | `relPath`、`name`、`ext`、`kind`、`sizeBytes`、`mtimeMs` | FR-ATTACH-09 的未引用附件条目；`kind ∈ {attachment, other}`（非 note 文件） |
 
 > **实现状态**：`note_read` 的返回形状**已于 M2 落地**为本节的 `NoteContent`（含 `mtimeMs`，编辑器据此做冲突检测基线）；M0 期的裸字符串实现已被替换。
+**M6 附件入参口径（勘误 D-58）**：
+
+- `target_dir`：Vault 相对目录（`/` 分隔），缺省 `attachments`（空串表示 Vault 根）；后端规范化并做 SEC-02 路径校验，不存在则建目录。实际前端按 `FR-ATTACH-02` 的三种策略算出该目录（同目录=`<笔记父目录>`；根目录=`files.attachmentDir`，默认 `attachments`；同级资源目录=`<笔记父目录>/<笔记名>.assets`）。
+- `on_conflict`：缺省 `renameNew`；`cancel` 遇到同名立刻返回 `E_FILE_EXISTS`；**不接受 `overwrite`**（FR-ATTACH-05 的 P0“不得覆盖已有附件”）。`source` 只允许用户拖入/选择的外部文件：必须存在且为普通文件；仅作为读取来源，**绝不允许作为写入目标**。
+- `attachment_paste_image.ext`：不带点的小写扩展名，只接受 `png`/`jpg`/`jpeg`/`gif`/`webp`/`bmp`；`bytes_b64` 是 base64，解码失败或超过附件大小上限返回无副作用错误；内容须通过魔数校验，不可用 `svg` 粘贴。
+- 同名自动编号：`<stem> 1.<ext>`、`<stem> 2.<ext>`…（`stem` 为原文件名去扩展名）；已有任一目标文件存在就递增，**不得覆盖**；最终路径以 `ImportResult.relPath` 为准。
+- `attachment_unreferenced_list`：只列 `deleted=0 AND kind<>note` 的文件，且没有任何 `link`（`dst_file_id=<id>` 且 `status<>'ambiguous'`）引用它；返回按 `relPath` 升序。批量删除前端逐个调用既有 `file_delete`（回收站归 M7，见 D-61）。
+
 #### 5.3.3 链接改写域（4）
 
 | Command | 入参 | 返回 | 说明 |
@@ -1776,8 +1787,28 @@ interface KpError {
 | `link_orphan_list` | `{ page }` | `OrphanPage` | 孤立笔记清单 |
 | `link_resolve_ambiguous` ⚠️ | `{ link_id, target_rel_path }` | `RewriteResult` | 指定歧义链接目标 |
 | `link_headings` | `{ rel_path }` | `Heading[]` | 查询指定笔记的标题列表（供 FR-EDITOR-23 标题补全用） |
-| `graph_full` | `{ filters, limit }` | `GraphData \| GraphTooLarge` | 全局图谱（含降级返回） |
-| `graph_local` | `{ rel_path, depth, filters }` | `GraphData` | 局部图谱 |
+| `graph_full` | `{ filters?, limit? }` | `GraphData \| GraphTooLarge` | 全局图谱（含降级返回；形状见 §5.3.5.1） |
+| `graph_local` | `{ rel_path, depth?, filters? }` | `GraphData` | 局部图谱（形状见 §5.3.5.1） |
+
+#### 5.3.5.1 图谱域返回与入参结构（M6 权威定义，勘误 D-57 / D-58）
+
+> 来源：原 §5.3.5 只给出 `GraphData` / `GraphTooLarge` 的名字，没有字段定义（与 D-11 / D-28 / D-38 同类缺口）。本节为 M6 批次 0 冻结的权威形状；IPC 传输键为 camelCase（技术方案 §8.4），字段逐条以 `commands/graph_view.rs` 为准。
+
+| 结构 | 字段（IPC 键） | 说明 |
+| --- | --- | --- |
+| `GraphFilters` | `folders?: string[]`、`tags?: string[]`、`pathGlob?: string`、`showOrphans?: boolean`、`showDangling?: boolean`、`showEmbeds?: boolean` | 缺省见下；过滤只改变可见节点/边，**不改变** `degree` / `orphan` 的全图口径 |
+| `GraphNode` | `id`、`kind`、`label`、`relPath?`、`degree`、`folder`、`tags`、`orphan` | `kind ∈ {note, ghost}`；note 的 `id` 形如 `note:<file.id>`；ghost 用 `targetRef` 的规范化键去重；`degree` = 关联的 `resolved` 笔记链接行数（`src_file_id` 或 `dst_file_id`，自环按一条 SQL 行只计 1，含重边与 embed，不随 filters 变）；`folder` 为父目录 relPath（根为空串）；`tags` 为规范键（小写、不含 `#`）数组；`orphan` = 没有任何非自环 resolved 笔记链接 |
+| `GraphEdge` | `id`、`source`、`target`、`kind`、`status` | `id` 形如 `link:<link.id>`；`kind ∈ {link, embed}`；`status ∈ {resolved, dangling}`；resolved 两端为 note，dangling 两端为 note → ghost；`ambiguous` 不入图 |
+| `GraphData` | `tooLarge: false`、`nodeCount`、`edgeCount`、`nodes: GraphNode[]`、`edges: GraphEdge[]` | 数组按 `id` 升序；`graph_local` 也返回它 |
+| `GraphTooLarge` | `tooLarge: true`、`nodeCount`、`threshold` | `graph_full` 专用：过滤后节点数（含 ghost）超过阈值时返回；**不返回**大数组 |
+
+**图谱口径（勘误 D-57）**：
+
+- **节点**只取 `file.deleted=0 AND kind='note'` 的笔记；附件不作为笔记节点。**边**只取 `status='resolved'` 且两端都在这批笔记里的 link 行；`dangling` 仅在 `showDangling=true` 时生成 ghost 节点和 status=dangling 的边；`ambiguous` 一律不入图。
+- `degree` 与 `orphan` 按全图（所有 resolved 笔记-笔记链接行）算；自链接不计入 `orphan`（与 FR-LINK-21 同口径），但保留自环边且 degree 按 AC-GRAPH-01 的 SQL 行数（自环计 1）。filter 只筛可见集合，不得改度数。
+- **GraphFilters 缺省**：`folders=[]`、`tags=[]`、`pathGlob=无`、`showOrphans=true`、`showDangling=false`、`showEmbeds=true`。`folders` 每个元素为相对目录前缀，按路径段匹配（`a` 命中 `a/x.md`，不命中 `ab/x.md`）；`tags` 为规范键，任一命中即可（祖先/子级按 `file_tag` 行口径）；`pathGlob` 锚定整个 relPath，`*` 不跨 `/`、`**` 可跨 `/`、`?` 单字符，大小写不敏感。过滤后保留两端都可见的边。
+- **`graph_full { filters?, limit? }`**：`filters` 缺省 `{}`；`limit` 缺省 3000、夹紧 `1..=100000`，也就是本次降级阈值。过滤后的 `nodeCount`（含 ghost）> `limit` ⇒ 只返回 `GraphTooLarge { tooLarge:true, nodeCount, threshold:limit }`，不得构建大数组；否则返回 `GraphData`。列表顺序按 id 升序（数值型按数值）。强制渲染由 UI 显式传入足够大的 `limit` 并先警告确认。
+- **`graph_local { rel_path, depth?, filters? }`**：中心必须是非 deleted 的 note，否则 `E_FILE_NOT_FOUND`；`depth` 缺省 2、夹紧 `1..=6`。以中心为起点沿 resolved 笔记链接（无向）做 N 跳，**中心始终保留**，其它节点须满足 filters；ghost 仅当 `showDangling=true` 由可见节点发出的 dangling 链接生成；返回 `GraphData`（不设 `GraphTooLarge`）。
 
 #### 5.3.6 标签域（5）
 
@@ -1879,7 +1910,7 @@ interface KpError {
 | `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
-> **统计核对**：9 + 14 + 4 + 6 + 9 + 5 + 5 + 5 + 6 = **63** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
+> **统计核对**：9 + 15 + 4 + 6 + 9 + 5 + 5 + 5 + 6 = **64** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
 
 ### 5.4 事件清单
 
@@ -1993,6 +2024,7 @@ interface KpError {
 | `NFR-PERF-11` 外部文件变更到 UI 反映 | 外部写入完成 | **索引已可见且变更事件已 emit** | 不含前端渲染与用户可见刷新（那一跳由端到端/手工验收覆盖，见下） | 自动判据以"到事件 emit"为准 |
 | `NFR-PERF-13` 常驻内存 | 采样窗口开始 | 采样窗口结束 | **进程树合计**（主进程 + WebView2/WebKit 子进程）；含编辑器打开 5 篇的场景 | 窗口内的末次与峰值 RSS |
 | `NFR-PERF-14` 空闲态 CPU | 无操作 30 秒后 | 采样窗口结束 | **进程树合计** CPU 时间 ÷ 墙钟 ÷ 核数 | 同一采样窗口 |
+| `NFR-PERF-12` 全局图谱渲染 | 用户触发打开全局图谱（发出 `graph_full`） | cytoscape 的 `layoutstop` 且节点/边已完成可见渲染 | 含 `graph_full` IPC、图谱组装与布局；**冷开**含首次懒加载 chunk 的加载，**热开**不含；不含触发前已有的工作区启动 | `release` 端到端，连续 ≥30 次取 P95；冷开与热开都记录，**判定用冷开**；标准库（≤3000 节点）<1s、大库 <2s；压力库只验 FR-GRAPH-09 降级提示（不冒充渲染达标） |
 
 **关于 `NFR-PERF-10` 不含持久化的理由**（这是本次裁定的核心）：
 
@@ -2082,7 +2114,7 @@ interface KpError {
 | T-04 | **符号链接逃逸** | Vault 内放置指向外部目录的符号链接，绕过路径前缀检查 | 读写 Vault 外文件 | 解析 canonical path 后重新校验是否仍在 Vault 内 | SEC-02 |
 | T-05 | **markdown-it DoS / ReDoS** | 特制 Markdown（linkify、smartquotes 二次复杂度）导致 CPU 飙升 | 软件无响应 | 锁定 markdown-it 15.0.3（已修复）；单文件大小上限；解析超时保护 | SEC-03 |
 | T-06 | **Vite 构建期 ReDoS** | 旧版 Vite 的已知 CVE（CVE-2026-39364、CVE-2026-53571） | 构建环境被拖垮 | 锁定 Vite 8.x（含修复） | SEC-03 |
-| T-07 | **远程资源隐私泄露** | 笔记含远程图片 URL，自动加载时暴露用户 IP 与访问时间（追踪像素） | 隐私泄露 | 远程图片默认不加载，需用户显式确认；`referrerPolicy="no-referrer"` | SEC-08 |
+| T-07 | **远程资源隐私泄露** | 笔记含远程图片 URL，自动加载时暴露用户 IP 与访问时间（追踪像素） | 隐私泄露 | 远程图片应用内**始终不加载**（占位+来源域名；点击仅交系统浏览器）；`referrerPolicy="no-referrer"` | SEC-08 |
 | T-08 | **更新包篡改 / 中间人** | 攻击者替换更新源文件或劫持传输 | 用户安装恶意程序（等同 RCE） | RSA/Ed25519 签名验证 + SHA-256 校验 + 强制 HTTPS/TLS 1.2+ | SEC-04 |
 | T-09 | **依赖供应链投毒** | 引入被接管的 npm/crates 包 | 构建产物含恶意代码 | lockfile（`pnpm-lock.yaml`/`Cargo.lock`）锁定精确版本与哈希并提交入库 + CI 用 `--frozen-lockfile` 安装 + 审计门禁（`pnpm audit` / `cargo audit`）+ 弃用停更包 | SEC-06 |
 | T-10 | **IPC 权限过宽** | Tauri Capabilities 配置为通配全量权限，一旦有 XSS 即可调用任意原生能力 | XSS 升级为本地文件读写 | 最小权限白名单；**禁止**授予 `fs:allow-*`；全部文件操作走自定义 Command | SEC-05 |
@@ -2110,7 +2142,7 @@ interface KpError {
 | `SEC-10` | 索引签名包含 Vault 绝对路径（§3.5），签名不匹配即触发全量重建 | T-13 | P0 |
 | `SEC-11` | 资源上限：单文件解析大小上限（默认 5MB）、单 Vault 文件数软上限（超出提示但不阻止）、图谱节点阈值（默认 3000） | T-14 | P0 |
 | `SEC-12` | 批量改写安全：改写前**必须**成功创建全部受影响文件的备份，备份失败则中止操作（返回 `E_BACKUP_FAILED`）；改写失败**必须**回滚全部已改文件 | T-15 | P0 |
-| `SEC-13` | CSP 配置：`tauri.conf.json` 中设置严格 CSP，`default-src 'self'`；`img-src 'self' asset: https://asset.localhost`（远程图片经用户确认后按需放行）；`script-src 'self'`；**禁止** `unsafe-inline` 与 `unsafe-eval` | T-01, T-11 | P0 |
+| `SEC-13` | CSP 配置：`tauri.conf.json` 中设置严格 CSP，`default-src 'self'`；`img-src 'self' asset: http://asset.localhost https://asset.localhost`（**不列任何远程 http(s) 源**；远程图片始终不加载，见 SEC-08 / D-56）；`script-src 'self'`；**禁止** `unsafe-inline` 与 `unsafe-eval` | T-01, T-11 | P0 |
 | `SEC-14` | 生产构建**必须**禁用 devtools、禁用 source map 公开分发、Tauri `devUrl` 不出现在生产包中 | T-10 | P0 |
 | `SEC-15` | `.knowlpad/` 目录权限设为仅当前用户可读写（Windows ACL / POSIX 0700） | T-13 | P1 |
 | `SEC-16` | **零遥测**：软件**不得**包含任何形式的数据上报、崩溃自动上传、使用统计。唯一的对外网络请求是更新检查与更新包下载 | 隐私承诺 | P0 |
@@ -2297,7 +2329,7 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 63 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 64 个 Command 至少 1 个正向 + 1 个错误用例 |
 | **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |
@@ -2499,6 +2531,13 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-52 | **M5 收尾对账补遗（P0 部分完成项、AC-SEARCH 边界、AC-VAULT-05 图谱依赖、设置分类/替代验证、NFR-13 编辑 5 篇测量）**（2026-12-16；独立审查发现）：① `FR-EDITOR-02`（P0）阅读/编辑/分屏已实现，**Block ID 渲染未实现**（DEBT-34，M8）；② `FR-SEARCH-07`（P0）持久高亮/预览态定位未实现（D-36/DEBT-38，M8）；③ DoD① 的 AC-SEARCH 口径按 D-25/D-29 为 01/04/05；**AC-SEARCH-02**（UI 显示已应用过滤条件）未实现、**AC-SEARCH-03**（50ms 端到端）未量化、**AC-SEARCH-06**（5 万文件 50ms）无证据/未登记；④ `FR-SET-04`/`AC-SET-02` 的原始场景（附件目录作用域）未实现，实际用 `ui.showHiddenFiles` 验证 Vault 作用域隔离（替代验证）；⑤ 设置分类三处不一致：FR-SET-01 列 8 类、§4.11.3 列 9 类（无「关于」）、实现 10 类（含「关于」+索引/隐私）；⑥ `AC-VAULT-05` 原文还含「图谱均可用」，图谱 M6；⑦ NFR-PERF-13「编辑 5 篇」测量与口径见 **D-53**（2026-12-17 复测：UIA 驱动的 504–512MB 含无障碍树开销；CDP 驱动 release 481.6–485.8/峰值 491.4–496.2 达标，PRD 300 仍红；debug 峰值边界）；⑧ 2026-11-15 冒烟（89/89，build d54396a）早于后续修复链；2026-12-16 仅真机验证新增/关键项，完整 89 项未重跑；⑨ 命令面板「重新索引」与后台对账/重建缺少后端互斥（新入口扩大暴露面，DEBT-50）。 | **处置（2026-12-16）**：① `FR-EDITOR-02` 余项 → **M8**（DEBT-34）；② `FR-SEARCH-07` 余项 → **M8**（D-36/DEBT-38）；③ `AC-SEARCH-02` → **M6**、`AC-SEARCH-03` → 真机/性能挂账、`AC-SEARCH-06` → **M6/M9 规模验收挂账**；④ `FR-SET-04` 附件目录作用域 → **M6**；AC-SET-02 以 `showHidden` 同通路替代验证并声明范围；⑤ 分类口径：以 FR-SET-01+§4.11.3 并集实现 10 类，补「关于」；⑥ `AC-VAULT-05` 图谱可用 → **M6**；⑦ NFR-13 编辑 5 篇按 D-53 复测：release 平台档达标（PRD 300 红 D-45）、debug 峰值边界；**M5 于 2026-12-17 判完成**；DEBT-51 降级为余量优化（M6/M8）；⑧ 完整冒烟重跑挂账（真机验收），2026-11-15 记录标注 build 时效；⑨ 后端互斥登记 **DEBT-50**。逐条见 M5 完成报告 §4–§6/§8 与 PR #184。 |
 | D-53 | **`NFR-PERF-13`「编辑 5 篇」测量驱动（UIA vs CDP）与 2026-12-17 复测**：2026-12-16 用 Windows UI Automation 驱动 5 标签页编辑并采样，标准档（3000 篇/50 目录/≥2KB/15% 附件）下 release 504.4MB、debug 512.0MB，超 D-45 平台档 500MB → M5 暂不判完成（DEBT-51）。2026-12-17 复查发现 **UIA 枚举 DOM 会激活 WebView2 accessibility tree**：同夹具、同构构建改用 WebView2 **CDP**（DevTools 协议驱动，不连 UIA；仍带 remote-debugging 端口开销，偏保守）后，**release 测量构建 5 次（原始 3 次 + 独立审查复跑 484.9/495.5 + 守卫复核复跑 484.8/494.7）：稳态 481.6–485.8MB、峰值 491.4–496.2MB ⇒ 平台档 500MB 达标（余量 3.8–8.6MB）；debug 壳 settle12 3 次稳态 488.8–492.3MB 全 <500、峰值 498.7–502.2MB（2/3 略超 ≤2.2MB）+ settle25 1 次 491.9/492.6MB（趋势边界）**；UIA 驱动对照高约 19–20MB（夹具开销，不作产品内存；debug 为同一二进制对照，release 为 prodmeasure2/prodmeasure3 两次测量构建旁证，产品源码同为收尾树；UIA release 仅 1 次有效）。PRD 原 300MB 仍不达标（D-45 保留红）；扁平根 3000 文件诊断峰值 504–513MB；1.36KB 夹具旧值作废。 | **处置（2026-12-17）**：采用 `scripts/perf-d25-edit5.mjs`（CDP 驱动、标准 ≥2KB/15% 夹具、5 篇真实编辑+落盘校验、隔离守卫、release 测量构建 + debug 壳双记录）作为 NFR-13 编辑 5 篇的测量口径与证据；**按 D-49（release 为准）平台档达标 → M5 判完成**；PRD 300 保留红（D-45）；debug 峰值边界与 release 薄余量登记 **DEBT-51**（M6/M8 继续优化余量，不再阻塞 M5）；对照归档 `real-device-2026-12-16/cdp-2026-12-17/`；详见证据 §11 与 M5 完成报告 §2/§7/§8；**优化后口径见 D-54**（2026-12-17）。 |
 | D-54 | **基线内存优化（2026-12-17，DEBT-51 余量；初版 PR #186，B1 修正 PR #187）**：① **Vault 列表不预热 jieba；打开/恢复 Vault 时后台预热**（`main.rs` 去掉启动预热；`commands/vault.rs::reconcile_after_open` 打开/恢复 Vault 时 `warm_up`）——停在 Vault 列表不占词典内存（Rust 主进程 84–88MB → 约 47–58MB；打开 Vault 后约 76–88MB），打开 Vault 后首次搜索仍已预热（NFR-PERF-04/AC-SEARCH-01 不受影响）；首次索引冷启动含词典加载（独立进程冷测：release 1517–1573ms vs 预热 1457–1484ms，+约 60–116ms；debug 约 0.5s）；② **WebView2 启动参数**（`tauri.conf.json` `additionalBrowserArgs`，保留默认 `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required`，新增 `--in-process-gpu --enable-low-end-device-mode`）：GPU 并入浏览器进程（7→6 进程）、低端设备模式降低合成/缓存开销。同日同会话 A/B（本机 Ryzen 7 8845HS；标准档 3000 篇/≥2KB/50 目录/15% 附件、5 篇真实编辑落盘、CDP）：改动前 release 编辑 5 篇 515.7/526.3、debug 521.6/531.5、debug 空闲 427.1；仅 flags：release 476.2–477.2/485.5–486.6、debug 484.1–484.2/494.7–495.1、debug 空闲 385.9；全按需初版（PR #186）：空闲 366–367、workspace 空闲 404.0、release 5 次 476.0–479.6/485.2–496.7、debug 484.9–486.0/495.2–495.9（但首次搜索冷加载——B1）。**最终（warm-on-open，PR #187）**：空闲 **release 360.8–360.9MB / debug 368.8–368.9MB**（-59~-66MB，6 进程；workspace 空闲 438.3/438.9MB（CDP，app 78.5））；编辑 5 篇 **release 3 次 477.2/487.9、479.4/489.7、482.4/491.9MB**（稳态 477.2–482.4 / 峰值 487.9–491.9；峰值余量 8.1–12.1MB，稳态余量 17.6–22.8MB）、**debug 3 次 484.3/495.0、484.7/493.5、486.2/496.6MB**（稳态 484.3–486.2 / 峰值 493.5–496.6，3/3 <500）；CPU 空闲 0.016–0.052%、编辑 5 篇 0.223–0.325%；PRD 原 300MB 仍红（D-45）。代价/风险：首次索引冷启动 +约 0.1s（release）；`--in-process-gpu` GPU 故障影响面并入浏览器进程、`--enable-low-end-device-mode` 降低部分缓存/动效；UI 截图/5 篇编辑落盘/进程残留 0 验证；回滚=移除 flags/恢复预热。 | **处置（2026-12-17）**：D-53 的 08:00 数值为优化前基线；本行为优化后口径（证据 §13；PR #186 + B1 修正 PR #187）；**DEBT-51 保持开放**（release settle12 峰值余量最差 8.1MB，仍未稳定达到 ≥10–15MB；debug 峰值 3.4–6.5MB 边界；M6/M8 继续）；M5 已完成状态不变；`perf_d25` 首次索引默认冷测（`KP_D25_FORCE_WARM=1` 仅隔离 A/B），并说明同进程采样器可能被早先用例预热（冷测须单独进程精确过滤）。 |
+| D-55 | **M6 附件阅读态嵌入归属（M6-Q1）**：AC-ATTACH-01 要求粘贴后生成的 `![[Pasted image <时间戳>.png]]` 在阅读态正确显示；而 FR-EDITOR-29 的嵌入渲染原先整条归 M8，且 `kpInline.ts` 当前只把 `![[...]]` 渲染为 `data-kp-kind="embed"` 的 span。 | **裁定（2026-12-18，M6 批次 0，按计划建议口径）**：M6 实施**附件嵌入最小子集**（图片，及 FR-ATTACH-07/08 所需 PDF/音视频）；`![[笔记#标题]]`、块嵌入仍归 M8。不得把整条 FR-EDITOR-29 记为完成，只记其附件图片嵌入子句。 | `FR-EDITOR-29`、`AC-ATTACH-01`、`FR-ATTACH-06~08`、M6-Q1 |
+| D-56 | **M6 远程资源口径统一（M6-Q2）**：FR-ATTACH-11 / SEC-08 写“应用内始终不加载”，FR-EDITOR-43 / SEC-13 / T-07 曾写“用户显式确认后可按需放行”，§4.11.3 还列有 `privacy.remoteImages` 开关。 | **裁定（2026-12-18，M6 批次 0）**：按 FR-ATTACH-11 / SEC-08 的严格 P0 —— 应用内**始终不加载**任何远程图片，无“确认后应用内加载”开关；占位显示来源域名（不是完整 URL），点击只交系统默认浏览器；协议相对 `//host/...` 的远程引用按 `https:` 规范化后同样只给浏览器。删除 `privacy.remoteImages` 设置并同步修正 FR-EDITOR-43 / SEC-13 / T-07。 | `FR-ATTACH-11`、`SEC-08`、`SEC-13`、`T-07`、`FR-EDITOR-43`、M6-Q2 |
+| D-57 | **M6 图谱节点 / 边 / 度数口径（M6-Q3）**：附件嵌入也会写入 `link`；`ambiguous`、`embed`、自链接、重边如何处理未有字段级口径；AC-GRAPH-01 的 SQL 未写 `status` 条件；过滤后度数是否变也未定。 | **裁定（2026-12-18，M6 批次 0）**：节点只取 `file.deleted=0 AND kind='note'`；边只取 `status='resolved'` 且两端均为该批笔记的 link 行，`ambiguous` 不入图；`showDangling=true` 才加 ghost 节点及 dangling 边；平行边保留 `link.id`，自环保留、degree 按 SQL 行计 1。`degree` / `orphan` 按全图算，**不随 filters 变**；`orphan` 排除自环。完整字段/缺省/通配符见 §5.3.5.1。 | `FR-GRAPH-01/04/06/07/12`、`AC-GRAPH-01`、§5.3.5.1、M6-Q3 |
+| D-58 | **M6 核心契约只有名字（M6-Q4）**：`GraphData` / `GraphTooLarge` / filters、`ImportResult`、附件入参均无字段定义；附件存储策略无具体目录设置；`FR-LAYOUT-03` 的“属性”无数据源；`AC-PALETTE-02` 的“导出图谱”无需求/命令；`FR-TAG-11` 无 preview 契约。 | **裁定（2026-12-18，M6 批次 0）**：补 §5.3.5.1（图谱全套形状/缺省/夹紧/排序）与 §5.3.2.1 的 `ImportResult` / `AttachmentUnreferencedItem` / 附件入参口径；新增只读命令 `attachment_unreferenced_list`（命令总数 63→64、文件域 14→15，写操作仍 26）；`AC-PALETTE-02` 改用真实图谱命令（打开知识图谱/刷新等）验收；`FR-LAYOUT-03` 的“属性”最小口径为当前笔记 frontmatter 的只读键值；`FR-TAG-11` 补 preview 契约后实施。 | `§5.3.2.1`、`§5.3.5.1`、`AC-PALETTE-02`、`FR-LAYOUT-03`、`FR-TAG-11`、M6-Q4 |
+| D-59 | **M6 范围裁定（M6-Q5）**：D-50 把 38 项设置中 5 wired、4 关于只读之外的**全部 29 项**都指向 M6；其中编辑器/回收站/更新设置分别依赖 M8/M7/M9，全做会让 M6 失去边界。 | **裁定（2026-12-18，M6 批次 0）**：M6 只承诺直接支撑图谱/附件的设置（`graph.hops` / `graph.nodeThreshold` / `graph.colorBy` / `graph.showOrphans` / `graph.showDangling`、`files.attachmentPolicy` 取值 `sameDir` / `vaultRoot` / `noteAssets`、`files.attachmentDir`）及本题明确列出的 M5 追加项（§2）。其余设置按依赖回归原属主/另定（编辑器→M8、回收站→M7、更新→M9；索引设置另定），并逐项登记去向，不假装已接入；不得用“未接入”假控件充数。 | `FR-SET-03/04`、D-50、M6 计划 §2/§4 Q5 |
+| D-60 | **NFR-PERF-12 度量口径与懒加载 chunk（M6-Q6）**：§6.1.4 无 NFR-12，`perf/d25-budgets.json` 无条目；技术方案 §7.5 要求懒加载单 chunk <200KB，而 cytoscape+fcose 体积未实测。 | **裁定（2026-12-18，M6 批次 0）**：§6.1.4 增 NFR-PERF-12 行 —— 起点=触发打开全局图谱（发 `graph_full`），终点=`layoutstop` 且节点/边可见渲染；含 IPC/图谱组装/布局，冷开另含首次懒加载 chunk；release 端到端 ≥30 次取 P95，冷开为判定（同时记热开）；预算不变（标准 ≤3000 节点 <1s、大库 <2s、压力库只验降级）。先做 bundle spike，>200KB 须业主重新裁定预算或方案，不得静默放宽。 | `§6.1.4`、`NFR-PERF-12`、技术方案 §7.5、M6-Q6 |
+| D-61 | **M6 跨里程碑与残留边界（M6-Q7）**：FR-ATTACH-09 要“批量删除进回收站”，完整回收站归 M7；AC-GRAPH-02 的幽灵点击需要创建流程，`FR-LINK-20` 后半在 M5 计划改指 M6 但 PRD §9.1.1 仍是待落位；FR-ATTACH-12 的“仅文件名可被搜索到”与当前搜索查询只限 `kind='note'`、快开刻意排除附件冲突。 | **裁定（2026-12-18，M6 批次 0）**：① FR-ATTACH-09 在 M6 做检测/列表/批量入口并调用既有 `file_delete` 软删除，M7 负责回收站完整语义与回归；② 将 `FR-LINK-20` 后半正式归 M6，与幽灵节点、既有 `FR-FILE-14` 创建通路共用一个流程，不再留在“待落位”；③ FR-ATTACH-12 前半（不进 FTS）继续守住，文件名入口归 M6-4 先实现（不改 `note_fts`、不把附件当作全文命中；文件树过滤不冒充全局搜索）；具体入口在 M6-4 计划中定并回写，未实现前该 FR 不得记 ✅。 | `FR-ATTACH-09`、`FR-LINK-20`、`FR-ATTACH-12`、`AC-GRAPH-02`、M6-Q7 |
 ---
 
 ## 附录 A：技术栈风险与降级预案
