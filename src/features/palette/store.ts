@@ -22,7 +22,7 @@ export const usePaletteStore = defineStore('palette', () => {
   const query = ref('');
   const activeIndex = ref(0);
   const error = ref<string | null>(null);
-  const context = ref<PaletteContext>({ hasActiveNote: false, hasVault: false, mode: 'edit', includeHidden: false });
+  const context = ref<PaletteContext>({ focus: 'other', hasActiveNote: false, hasVault: false, mode: 'edit', includeHidden: false });
   let actions: PaletteActions | null = null;
   const index = createCommandIndex(COMMANDS);
   /** FR-PALETTE-09：第一次 open 时异步取；按最近顺序加权，和 Fuse 原生分数相同时最近用过的在前。 */

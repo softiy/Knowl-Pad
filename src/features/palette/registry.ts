@@ -8,11 +8,9 @@
  *   设置/主题已落地；2026-12-16 补「重新索引」（复用 index_rebuild 通路），真实命令 16 条；
  * - 拼音首字母由**内置静态表**提供（keywords 里的拼音缩写），不引入第三方拼音库（R-16 / FR-PALETTE-02）。
  */
+export type PaletteFocus = 'editor' | 'filetree' | 'graph' | 'other';
 export interface PaletteContext {
-  hasActiveNote: boolean;
-  hasVault: boolean;
-  mode: 'edit' | 'read';
-  includeHidden: boolean;
+  hasActiveNote: boolean; focus: PaletteFocus; hasVault: boolean; mode: 'edit' | 'read'; includeHidden: boolean;
 }
 
 /** 命令的执行体由布局层注入（各 feature 的 store 只在那一层接线）。 */

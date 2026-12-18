@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import {
   COMMANDS,
   EDITOR_REASON,
+  detectPaletteFocus,
   disabledReason,
   isEnabled,
   registerPaletteShortcut,
@@ -24,6 +25,7 @@ beforeEach(() => {
 });
 
 const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
+  focus: 'editor',
   hasActiveNote: false,
   hasVault: true,
   mode: 'edit',
@@ -89,6 +91,21 @@ describe('命令注册表（FR-PALETTE-02/03/05）', () => {
     expect(isEnabled(save, ctx({ hasActiveNote: true }))).toBe(true);
     const refresh = COMMANDS.find((c) => c.id === 'palette.refresh-tree')!;
     expect(isEnabled(refresh, ctx({ hasVault: false }))).toBe(false);
+  });
+
+  it('FR-PALETTE-08：按当前焦点识别编辑器/文件树/图谱；图谱焦点下编辑器专属命令置灰有原因', () => {
+    const main = document.createElement('div'); main.className = 'kp-workspace__main';
+    const btn = document.createElement('button'); main.append(btn);
+    const tree = document.createElement('div'); tree.className = 'file-tree'; const tbtn = document.createElement('button'); tree.append(tbtn);
+    expect(detectPaletteFocus(btn, false)).toBe('editor');
+    expect(detectPaletteFocus(tbtn, false)).toBe('filetree');
+    expect(detectPaletteFocus(btn, true)).toBe('graph');
+    expect(detectPaletteFocus(null, false)).toBe('other');
+    const off = ctx({ focus: 'graph', hasActiveNote: false });
+    const save = COMMANDS.find((c) => c.id === 'palette.save-note')!;
+    expect(isEnabled(save, off)).toBe(false);
+    expect(disabledReason(save, off)).toBe(EDITOR_REASON);
+    expect(isEnabled(COMMANDS.find((c) => c.id === 'palette.open-graph')!, off)).toBe(true);
   });
 
   it('M6：图谱视图已存在 ⇒ 注册真实的「打开知识图谱」命令，并服从 Vault 上下文（FR-PALETTE-03 / D-50）', () => {

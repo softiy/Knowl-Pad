@@ -10,7 +10,7 @@ import { FileOpsDialog, FileTree, useFileOpsStore, useFileTreeStore, type MenuAc
 import { LinksPanel } from '@features/links';
 import { QuickOpen, SearchPanel, useSearchStore } from '@features/search';
 import { TagPanel, useTagsStore } from '@features/tags';
-import { CommandPalette, usePaletteStore } from '@features/palette';
+import { CommandPalette, detectPaletteFocus, usePaletteStore } from '@features/palette';
 import { SettingsPanel, useSettingsStore } from '@features/settings';
 import {
   Ribbon, SIDEBAR_MIN_WIDTH, createPaletteActions, useLayoutStore, useWorkspaceStore,
@@ -77,7 +77,9 @@ watch(() => vaultStore.current?.vaultId ?? null, (vaultId) => { void workspace.a
 /** 打开命令面板：先刷新上下文（FR-PALETTE-01 的置灰判定按当前状态算）。 */
 function openPalette(): void {
   palette.open({
-    hasActiveNote: editor.activeRelPath !== null,
+    focus: detectPaletteFocus(document.activeElement, graph.visible),
+    // 图谱视图遮住编辑器：即使背后仍有 activeRelPath，编辑器专属命令也不可用。
+    hasActiveNote: !graph.visible && editor.activeRelPath !== null,
     hasVault: vaultStore.current !== null,
     mode: editor.mode === 'read' ? 'read' : 'edit',
     includeHidden: fileTree.includeHidden,
