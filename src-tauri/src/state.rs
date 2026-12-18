@@ -19,6 +19,8 @@ pub struct AppState {
     current_vault_id: Mutex<Option<i64>>,
     /// 索引取消请求（FR-VAULT-09 / AC-VAULT-05）；由 index_cancel 置位、索引循环在批间检查并清除。
     index_cancel: AtomicBool,
+    /// DEBT-50：全量对账 / 手动重建共用一把串行锁（排队语义，E_INDEX_BUSY 的排队替代）。
+    index_run: Mutex<()>,
     /// 索引是否**可用**（M3 复核 M3-8：`IndexStatus.ready` 此前恒为 true）。
     ///
     /// 判据来自存储层自己的重建判定（`RebuildOutcome::Untouched` 表示索引文件被保留、
@@ -117,6 +119,13 @@ impl AppState {
     /// 索引循环检查取消请求，并在读取时清除（避免影响下一次索引）。
     pub fn take_index_cancel(&self) -> bool {
         self.index_cancel.swap(false, Ordering::SeqCst)
+    }
+
+    /// DEBT-50：串行化全量索引入口。调用方在整段工作期间持 guard；并发入口会等待而非交错。
+    pub fn lock_index_run(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.index_run
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
     }
 
     /// 记录最近一次索引的警告（**覆盖**而不是追加：只反映本轮；打开新 Vault / 新一轮对账开始前先清空）。
