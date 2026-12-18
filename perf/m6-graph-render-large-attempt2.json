@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-18T05:30:52.172Z",
+  "attempt": 2,
+  "notes": 20000,
+  "threshold": 20000,
+  "options": {
+    "numIter": 50,
+    "uniformNodeDimensions": true,
+    "packComponents": false
+  },
+  "outcome": "no layoutstop within 120s; sampler did not return and was terminated; no timing sample",
+  "reportProduced": false,
+  "codeReverted": true
+}
