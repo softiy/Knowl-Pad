@@ -81,11 +81,14 @@ function onClick(event: EventObject): void {
   else if (typeof data.relPath === 'string' && data.relPath.length > 0) emit('openNote', data.relPath);
 }
 
+let stopMarkRaf: number | null = null;
+
 function runLayout(): void {
   if (cy === null) return;
+  if (stopMarkRaf !== null) { cancelAnimationFrame(stopMarkRaf); stopMarkRaf = null; }
   // NFR-PERF-12 的终点钩子：layoutstop → 下一帧（可见渲染）打一个 performance.mark，供 CDP 采样读取。
   cy.one('layoutstop', () => {
-    requestAnimationFrame(() => performance.mark('kp-graph:layoutstop'));
+    stopMarkRaf = requestAnimationFrame(() => { stopMarkRaf = null; performance.mark('kp-graph:layoutstop'); });
   });
   performance.mark('kp-graph:layout-start');
   cy.layout(props.data.nodeCount > 1500 ? DENSE_LAYOUT : LAYOUT).run();
@@ -136,6 +139,7 @@ onMounted(mountGraph);
 watch(() => props.data, rebuildData);
 watch(() => props.colorBy, rebuildData);
 onBeforeUnmount(() => {
+  if (stopMarkRaf !== null) { cancelAnimationFrame(stopMarkRaf); stopMarkRaf = null; }
   cy?.removeListener('mouseover'); cy?.removeListener('mouseout'); cy?.removeListener('tap');
   cy?.destroy();
   cy = null;

@@ -104,4 +104,15 @@ describe('GraphCanvas（AC-GRAPH-02/04 的 cytoscape 生命周期与事件接线
     expect(hoisted.cy.destroy).toHaveBeenCalledTimes(1);
     expect(Object.keys(hoisted.listeners)).toEqual([]);
   });
+  it('卸载时取消尚未触发的 layoutstop rAF，不留动画帧回调（AC-GRAPH-04）', () => {
+    const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(42);
+    const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const w = mount(GraphCanvas, { props: { data: DATA, colorBy: 'folder' } });
+    const handler = hoisted.cy.one.mock.calls.find((c) => c[0] === 'layoutstop')?.[1] as (() => void) | undefined;
+    handler?.();
+    expect(raf).toHaveBeenCalledTimes(1);
+    w.unmount();
+    expect(cancel).toHaveBeenCalledWith(42);
+    raf.mockRestore(); cancel.mockRestore();
+  });
 });
