@@ -50,6 +50,11 @@ try{
   const localStats=await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`);
   const localMode=await ev(`document.querySelector('[data-testid="graph-mode-local"]')?.getAttribute('aria-pressed')??''`);
   const hasLocalCanvas=await ev(`!!document.querySelector('[data-testid="graph-canvas"]')`);
-  const report={date:new Date().toISOString(),notes,tooLargeShown:true,tooLargeMs:Date.now()-t0,tooLargeText:tooText,buttons,confirmShown,cancelled,filterFocused,filteredStats,pathGlob:'n-0???.md',localStats,localMode,hasLocalCanvas};
+  const hover=JSON.parse(await ev(`(()=>{ const cy=document.querySelector('[data-testid="graph-canvas"]')?._cyreg?.cy; if(!cy) return JSON.stringify({found:false}); const ns=cy.nodes(); const node=ns.filter((n)=>n.data('relPath')!=='n-0000.md')[0]||ns[0]; const before=cy.$('.kp-graph-dimmed').length; node.emit('mouseover'); const dim=cy.$('.kp-graph-dimmed').length; const hi=cy.$('.kp-graph-highlighted').length; node.emit('mouseout'); const after=cy.$('.kp-graph-dimmed').length; window.__clickNode=node.id(); return JSON.stringify({found:true,before,dim,hi,after,label:node.data('label'),relPath:node.data('relPath')}); })()`));
+  const tabsBefore=await ev(`JSON.stringify([...document.querySelectorAll('[role=tab]')].map((e)=>e.textContent))`);
+  await ev(`document.querySelector('[data-testid="graph-canvas"]')?._cyreg?.cy.getElementById(window.__clickNode)?.emit('tap')`);
+  await sleep(800);
+  const tabsAfter=await ev(`JSON.stringify([...document.querySelectorAll('[role=tab]')].map((e)=>e.textContent))`);
+  const report={date:new Date().toISOString(),notes,tooLargeShown:true,tooLargeMs:Date.now()-t0,tooLargeText:tooText,buttons,confirmShown,cancelled,filterFocused,filteredStats,pathGlob:'n-0???.md',localStats,localMode,hasLocalCanvas,hover,tabsBefore:JSON.parse(tabsBefore),tabsAfter:JSON.parse(tabsAfter)};
   console.log(JSON.stringify(report,null,2)); if(jsonOut)writeFileSync(path.resolve(jsonOut),JSON.stringify(report,null,2)+'\n');
 }catch(err){console.error('PROBE_FAILED: '+(err instanceof Error?err.message:String(err)));process.exitCode=1}finally{try{ws?.close()}catch{/* closed */} if(child?.pid){try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'})}catch{/*exited*/}} if(root)console.error('isolated root: '+root)}
