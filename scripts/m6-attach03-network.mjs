@@ -47,11 +47,13 @@ try {
   console.error('after row click body: ' + String(await ev('document.body.innerText')).slice(0, 700).replace(/\n/g, ' | '));
   await waitFor(async () => await ev(`!!document.querySelector('.kp-remote-image') && document.body.innerText.includes('tracker.example.com')`), 15000, 'remote placeholder');
   const dom = await ev(`JSON.stringify({ placeholder: document.querySelector('.kp-remote-image')?.textContent ?? '', dataSrc: document.querySelector('.kp-remote-image')?.getAttribute('data-kp-remote-src') ?? '', activeExternalImgs: [...document.querySelectorAll('img')].filter((i)=>/^https?:/i.test(i.getAttribute('src')??'')).length })`);
+  await sleep(300);
+  const clicked = await ev(`(()=>{ const el=document.querySelector('.kp-remote-image'); if(!el) return false; el.click(); return true; })()`);
   await sleep(1200);
   const local = (u) => { try { const h = new URL(u).hostname; return h === 'tauri.localhost' || h === 'ipc.localhost' || h === 'localhost' || h === '127.0.0.1'; } catch { return false; } };
   const external = observed.filter((x) => !local(x.url)).map((x) => ({ url: x.url, result: results.get(x.id) ?? 'no response event' }));
   const actualExternal = external.filter((x) => typeof x.result === 'number' || (!String(x.result).startsWith('FAILED') && x.result !== 'no response event'));
-  const report = { date: new Date().toISOString(), profile: 'real WebView2 CDP Network probe', note: 'remote.md contains ![图](https://tracker.example.com/pixel.png)', dom: JSON.parse(dom), externalRequestAttempts: external, externalResponseCount: actualExternal.length, zeroExternalResponses: actualExternal.length === 0, zeroTrackerRequests: !external.some((x) => x.url.includes('tracker.example.com')), zeroExternalRequests: external.length === 0, clickPath: 'placeholder click→openExternal covered by unit test; this probe does not launch default browser' };
+  const report = { date: new Date().toISOString(), profile: 'real WebView2 CDP Network probe', note: 'remote.md contains ![图](https://tracker.example.com/pixel.png)', dom: JSON.parse(dom), externalRequestAttempts: external, externalResponseCount: actualExternal.length, zeroExternalResponses: actualExternal.length === 0, zeroTrackerRequests: !external.some((x) => x.url.includes('tracker.example.com')), zeroExternalRequests: external.length === 0, placeholderClicked: clicked, clickPath: 'real CDP click on placeholder dispatched through MarkdownView→openExternal; actual OS browser launch is covered by unit test spy only' };
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
   if (external.length > 0) process.exitCode = 1;
 } catch (err) { console.error('PROBE_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }

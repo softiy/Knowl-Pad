@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18T04:33:59.265Z",
+  "date": "2026-12-18T04:42:58.391Z",
   "profile": "real WebView2 CDP Network probe",
   "note": "remote.md contains ![图](https://tracker.example.com/pixel.png)",
   "dom": {
@@ -12,5 +12,6 @@
   "zeroExternalResponses": true,
   "zeroTrackerRequests": true,
   "zeroExternalRequests": true,
-  "clickPath": "placeholder click→openExternal covered by unit test; this probe does not launch default browser"
+  "placeholderClicked": true,
+  "clickPath": "real CDP click on placeholder dispatched through MarkdownView→openExternal; actual OS browser launch is covered by unit test spy only"
 }
