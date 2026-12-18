@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-18T04:32:36.148Z",
+  "profile": "real WebView2 CDP Network probe",
+  "note": "remote.md contains ![图](https://tracker.example.com/pixel.png)",
+  "dom": {
+    "placeholder": "远程图片（点击在浏览器中打开）：tracker.example.com",
+    "dataSrc": "https://tracker.example.com/pixel.png",
+    "activeExternalImgs": 0
+  },
+  "externalRequestAttempts": [
+    {
+      "url": "https://unpkg.com/screenfull@5.2.0/dist/screenfull.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/@highlightjs/cdn-assets@11.11.1/styles/atom-one-dark.min.css",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/@highlightjs/cdn-assets@11.11.1/highlight.min.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/katex@0.16.33/dist/katex.min.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/katex@0.16.33/dist/katex.min.css",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/mermaid@11.12.3/dist/mermaid.min.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/echarts@6.0.0/dist/echarts.min.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.css",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/prettier@3.8.1/standalone.js",
+      "result": "FAILED  / csp"
+    },
+    {
+      "url": "https://unpkg.com/prettier@3.8.1/plugins/markdown.js",
+      "result": "FAILED  / csp"
+    }
+  ],
+  "externalResponseCount": 0,
+  "zeroExternalResponses": true,
+  "zeroTrackerRequests": true,
+  "zeroExternalRequests": false,
+  "clickPath": "placeholder click→openExternal covered by unit test; this probe does not launch default browser"
+}
