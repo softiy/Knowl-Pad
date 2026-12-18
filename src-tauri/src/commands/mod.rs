@@ -1,3 +1,8 @@
+pub mod attach;
+mod attach_fs;
+#[cfg(test)]
+mod attach_tests;
+mod attach_view;
 pub mod file;
 pub mod file_index_view;
 pub mod file_write;

@@ -3,6 +3,7 @@
 //! M1 落地内容（技术方案 §4）：连接管理（§4.1）、PRAGMA 配置（§4.2）、事务模式（§4.3）、
 //! 全局库版本化迁移（§4.5）。索引库 schema 与「丢弃重建」在 PR-2。
 
+pub mod attach_query;
 pub mod global;
 pub mod graph_query;
 // 全局库的启动恢复（FR-GLOBAL-01 / DEBT-20）：从 `global` 拆出以守住 CODE-11 的文件长度线

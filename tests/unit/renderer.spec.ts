@@ -38,6 +38,21 @@ describe('renderMarkdown（§7.2 管线）', () => {
     expect(html).toContain('data-kp-remote-src="https://cdn.example/a.png"');
   });
 
+  it('M6：![[assets/a.png]] 图片嵌入经 resolveAsset/sanitize 生成真正 <img>（D-55）', () => {
+    const html = renderMarkdown('![[assets/a.png|示意图]]', { resolveAsset: (src) => `asset://localhost/v/${src}` });
+    expect(html).toContain('<img');
+    expect(html).toContain('class="kp-embed-image"');
+    expect(html).toContain('src="asset://localhost/v/assets/a.png"');
+    expect(html).toContain('alt="示意图"');
+    expect(html).not.toContain('kp-link');
+  });
+
+  it('M6：笔记/标题嵌入仍保持中转 span（FR-EDITOR-29 其余部分归 M8）', () => {
+    const html = renderMarkdown('![[笔记#标题]]');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('data-kp-kind="embed"');
+  });
+
   it('本地附件走 resolveAsset 并补 no-referrer 与 lazy', () => {
     const html = renderMarkdown('![图](attachments/a.png)', {
       resolveAsset: (src) => `asset://localhost/vault/${src}`,

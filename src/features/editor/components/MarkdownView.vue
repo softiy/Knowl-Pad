@@ -59,6 +59,13 @@ let statusSeq = 0;
  * `link_outgoing` 的结果里；把整份索引记在这里，点击时按规范化目标查一次即可。
  */
 let linkIndex: LinkStatusIndex = { byTarget: new Map() };
+/** M6 FR-ATTACH-06：点击本地图片的放大预览；只预览当前渲染里已实际加载的 <img>。 */
+const previewSrc = ref<string | null>(null);
+const previewZoom = ref(1);
+
+function openPreview(src: string): void { previewSrc.value = src; previewZoom.value = 1; }
+function closePreview(): void { previewSrc.value = null; }
+function zoomPreview(delta: number): void { previewZoom.value = Math.min(4, Math.max(0.5, previewZoom.value + delta)); }
 
 onBeforeUnmount(() => {
   alive = false;
@@ -124,6 +131,11 @@ function handleActivate(event: Event): void {
     activateRemoteImage(remote.getAttribute('data-kp-remote-src') ?? '');
     return;
   }
+  const image = target?.closest('img[src]');
+  if (image) {
+    openPreview(image.getAttribute('src') ?? '');
+    return;
+  }
   const tag = target?.closest('[data-kp-tag]');
   if (tag) {
     emit('tag', tag.getAttribute('data-kp-tag') ?? '');
@@ -157,6 +169,14 @@ function onKeydown(event: KeyboardEvent): void {
   <article ref="rootRef" class="kp-markdown" @click="handleActivate" @keydown="onKeydown">
     <KpSafeHtml :html="html" />
   </article>
+  <div v-if="previewSrc" class="kp-image-lightbox" data-testid="image-lightbox" role="dialog" aria-label="图片预览" @click.self="closePreview">
+    <img :src="previewSrc" alt="图片预览" :style="{ transform: `scale(${previewZoom})` }">
+    <div class="kp-image-lightbox__actions">
+      <button type="button" data-testid="image-zoom-out" @click="zoomPreview(-0.25)">缩小</button>
+      <button type="button" data-testid="image-zoom-in" @click="zoomPreview(0.25)">放大</button>
+      <button type="button" data-testid="image-close" @click="closePreview">关闭</button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -171,6 +191,11 @@ function onKeydown(event: KeyboardEvent): void {
 .kp-markdown :deep(.kp-tag) { color: var(--kp-hl-string); background: var(--kp-accent-weak); border-radius: 3px; padding: 0 4px; cursor: pointer; }
 
 /* ── 代码块高亮（FR-EDITOR-44 / DEBT-18）：class 全部是 kp-hl-*，沿用上面的浅色主题 ── */
+.kp-image-lightbox { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 65%); }
+.kp-image-lightbox img { max-width: 82vw; max-height: 78vh; transition: transform 0.12s ease; box-shadow: 0 4px 24px rgb(0 0 0 / 40%); }
+.kp-image-lightbox__actions { position: absolute; bottom: 24px; display: flex; gap: 8px; }
+.kp-markdown :deep(.kp-embed-image) { max-width: 100%; cursor: zoom-in; }
+.kp-markdown :deep(img[src]) { cursor: zoom-in; }
 .kp-markdown :deep(pre.kp-pre) { background: var(--kp-code-bg); color: var(--kp-fg); border: 1px solid var(--kp-border, #eee); border-radius: 4px; padding: 8px 10px; overflow: auto; }
 .kp-markdown :deep(code.kp-hl) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--kp-editor-font-size, 13px); line-height: var(--kp-editor-line-height, 1.5); }
 .kp-markdown :deep(.kp-hl-keyword) { color: var(--kp-hl-keyword); font-weight: 600; }

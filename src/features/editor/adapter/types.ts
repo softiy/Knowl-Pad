@@ -51,6 +51,8 @@ export interface KpEditorAdapter {
   setValue(content: string): void;
   on(event: EditorEvent, handler: (...args: unknown[]) => void): void;
   insertLink(target: string, alias?: string): void;
+  /** 在光标选区处插入文本（M6 附件引用）；无法定位选区时返回 false。 */
+  insertText(text: string): boolean;
   triggerSuggest(kind: 'link' | 'tag' | 'heading'): void;
   find(query: string, opts: FindOptions): InFileMatch[];
   replace(matches: InFileMatch[], replacement: string): ReplaceResult;

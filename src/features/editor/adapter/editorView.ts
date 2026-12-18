@@ -18,8 +18,12 @@ interface DocLike {
   toString(): string;
 }
 
+interface SelectionLike {
+  readonly main?: { readonly from: number; readonly to: number } | undefined;
+}
+
 export interface EditorViewLike {
-  readonly state: { readonly doc: DocLike };
+  readonly state: { readonly doc: DocLike; readonly selection?: SelectionLike | undefined };
   dispatch(spec: {
     selection?: { anchor: number; head: number } | undefined;
     scrollIntoView?: boolean | undefined;
@@ -56,5 +60,18 @@ export function revealInView(view: EditorViewLike, line: number, range?: RevealR
   const offsets = revealOffsets(view.state.doc, line, range);
   if (!offsets) return false;
   view.dispatch({ selection: { anchor: offsets.from, head: offsets.to }, scrollIntoView: true });
+  return true;
+}
+
+/** 在光标选区处插入文本（M6 的附件引用）；无法读取选区时如实返回 false，不假装插入成功。 */
+export function insertTextInView(view: EditorViewLike, text: string): boolean {
+  const sel = view.state.selection?.main;
+  if (!sel) return false;
+  const at = sel.from + text.length;
+  view.dispatch({
+    changes: [{ from: sel.from, to: sel.to, insert: text }],
+    selection: { anchor: at, head: at },
+    scrollIntoView: true,
+  });
   return true;
 }

@@ -188,11 +188,26 @@ describe('MarkdownView：链接状态与点击语义（FR-EDITOR-25 / FR-EDITOR-
     expect(wrapper.emitted('tag')?.[0]).toEqual(['项目/alpha']);
   });
 
-  it('嵌入 `![[x]]` 的点击与普通链接同路（kind=embed）', async () => {
-    hoisted.outgoing.mockResolvedValue([link({ targetRef: '图片.png', status: 'dangling', linkKind: 'embed' })]);
-    const wrapper = await mountWith('![[图片.png]]');
+  it('非图片嵌入 `![[x]]` 的点击仍与普通链接同路（kind=embed）', async () => {
+    hoisted.outgoing.mockResolvedValue([link({ targetRef: 'x', status: 'dangling', linkKind: 'embed' })]);
+    const wrapper = await mountWith('![[x]]');
     await wrapper.find('[data-kp-link]').trigger('click');
     const [payload] = wrapper.emitted('link')?.[0] ?? [];
-    expect(payload).toEqual({ target: '图片.png', kind: 'embed', dangling: true });
+    expect(payload).toEqual({ target: 'x', kind: 'embed', dangling: true });
+  });
+
+  it('M6：图片嵌入 ![[图片.png]] 经 resolveAsset 成真实 img，点击开大图/可缩放，不再发 link', async () => {
+    const wrapper = mount(MarkdownView, { props: { source: '![[图片.png]]', resolveAsset: () => 'http://asset.localhost/pic.png' } });
+    await flushPromises();
+    const img = wrapper.find('img.kp-embed-image');
+    expect(img.exists()).toBe(true);
+    expect(img.attributes('src')).toBe('http://asset.localhost/pic.png');
+    await img.trigger('click');
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(true);
+    expect(wrapper.emitted('link')).toBeUndefined();
+    await wrapper.find('[data-testid="image-zoom-in"]').trigger('click');
+    expect((wrapper.find('[data-testid="image-lightbox"] img').element as HTMLImageElement).style.transform).toContain('1.25');
+    await wrapper.find('[data-testid="image-close"]').trigger('click');
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(false);
   });
 });

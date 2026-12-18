@@ -11,6 +11,7 @@ const hoisted = vi.hoisted(() => {
     setValue: vi.fn(),
     on: vi.fn(),
     insertLink: vi.fn(),
+    insertText: vi.fn(() => true),
     triggerSuggest: vi.fn(),
     find: vi.fn((): { from: number; to: number; text: string }[] => []),
     // 阅读态跳转走 `editor.reveal` → consumeReveal 会问适配器要 `revealLine`（缺了会 unhandled rejection）
