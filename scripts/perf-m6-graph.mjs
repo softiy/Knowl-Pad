@@ -14,6 +14,7 @@ const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] :
 const exe = path.resolve(arg('--exe', path.join('target', 'debug', 'knowl-pad.exe')));
 const notes = Number(arg('--notes', '3000'));
 const iterations = Number(arg('--iterations', '30'));
+const cold = argv.includes('--cold');
 const jsonOut = arg('--json', '');
 if (!existsSync(exe)) { console.error('no exe: ' + exe); process.exit(2); }
 const looksDebug = /target[\\/]debug[\\/]|kp-app-debug|debug-embedded/i.test(exe);
@@ -65,11 +66,17 @@ try {
     if (i === 0) { statsText = out.stats; phases = { statsAtMs: out.statsAt, canvasAtMs: out.canvasAt }; }
     samples.push(out.ms);
     await ev(`(async()=>{ document.querySelector('[data-testid="ribbon-graph"]')?.click(); const end=performance.now()+10000; while(performance.now()<end && document.querySelector('[data-testid="graph-canvas"]')) await new Promise(r=>setTimeout(r,50)); await new Promise(r=>setTimeout(r,300)); return true; })()`);
+    if (cold && i < iterations - 1) {
+      await send('Page.reload', { ignoreCache: true });
+      await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'reload workspace');
+      await sleep(2500);
+      await ev(`(()=>{ window.__warns=[]; const ow=console.warn; console.warn=function(...a){ window.__warns.push(a.map((x)=>String(x)).join(' ').slice(0,300)); return ow.apply(console,a); }; return true; })()`);
+    }
   }
   console.error('page warnings: ' + await ev(`JSON.stringify({n:window.__warns.length, sample:window.__warns.slice(0,8)})`));
   if (!statsText.includes('节点 ' + notes)) throw new Error('unexpected graph stats: ' + statsText);
   const sorted = [...samples].sort((a,b)=>a-b); const p95 = sorted[Math.ceil(sorted.length*0.95)-1]; const median = sorted[Math.floor(sorted.length/2)];
-  const report = { date: new Date().toISOString(), profile, notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
+  const report = { date: new Date().toISOString(), profile, mode: cold ? 'cold reload each iteration' : 'hot same page', notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
   if (marks) report.marks = JSON.parse(marks);
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
 } catch (err) { console.error('SAMPLER_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }
