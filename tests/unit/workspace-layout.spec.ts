@@ -403,7 +403,7 @@ describe('WorkspaceLayout：7.5 保存失败时命令面板保持打开并显示
 
     const { usePaletteStore } = await import('@features/palette');
     const palette = usePaletteStore();
-    palette.open({ hasActiveNote: true, hasVault: true, mode: 'edit', includeHidden: false });
+    palette.open({ focus: 'editor', hasActiveNote: true, hasVault: true, mode: 'edit', includeHidden: false });
     palette.setQuery('保存当前笔记');
     const index = palette.results.findIndex((command) => command.id === 'palette.save-note');
     expect(index).toBeGreaterThanOrEqual(0);
@@ -435,7 +435,7 @@ describe('WorkspaceLayout：7.5 保存失败时命令面板保持打开并显示
 
     const { usePaletteStore } = await import('@features/palette');
     const palette = usePaletteStore();
-    palette.open({ hasActiveNote: true, hasVault: true, mode: 'edit', includeHidden: false });
+    palette.open({ focus: 'editor', hasActiveNote: true, hasVault: true, mode: 'edit', includeHidden: false });
     palette.setQuery('保存当前笔记');
     const index = palette.results.findIndex((command) => command.id === 'palette.save-note');
     expect(index).toBeGreaterThanOrEqual(0);
@@ -484,7 +484,7 @@ describe('WorkspaceLayout：7.2 命令面板新建笔记只打开命名对话框
 
     const { usePaletteStore } = await import('@features/palette');
     const palette = usePaletteStore();
-    palette.open({ hasActiveNote: false, hasVault: true, mode: 'edit', includeHidden: false });
+    palette.open({ focus: 'editor', hasActiveNote: false, hasVault: true, mode: 'edit', includeHidden: false });
     palette.setQuery('xj');
     const index = palette.results.findIndex((command) => command.id === 'palette.new-note');
     expect(index).toBeGreaterThanOrEqual(0);
