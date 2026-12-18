@@ -22,6 +22,8 @@ import { COMMANDS, searchCommands } from '@features/palette';
 
 vi.mock('@core/ipc/commands', () => ({
   preferenceGet: vi.fn(async (keys: string[]) => ({ values: Object.fromEntries(keys.map((k) => [k, undefined])) })),
+  vaultStateGet: vi.fn(async (keys: string[]) => ({ values: Object.fromEntries(keys.map((k) => [k, undefined])) })),
+  vaultStateSet: vi.fn(async () => undefined),
   systemInfo: vi.fn(async () => ({ platform: 'win32', arch: 'x64', version: '0.1.0' })),
 }));
 vi.mock('@core/ipc/preferences', () => ({
@@ -93,9 +95,10 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(theme.defaultText).toBe('跟随系统');
     const font = SETTING_ITEMS.find((i) => i.id === 'appearance.editorFontSize')!;
     expect(font.defaultText).toBe('16px');
-    // M5 接线 5 项 + M6 图谱 5 项（D-59）
+    // M5 接线 5 项 + M6 图谱 5 项 + 附件策略/目录 2 项（D-59）
     expect(SETTING_ITEMS.filter((i) => i.wired !== undefined).map((i) => i.wired)).toEqual([
-      'autosaveDelayMs', 'theme', 'editorFontSize', 'zoomPercent', 'showHidden',
+      'autosaveDelayMs', 'theme', 'editorFontSize', 'zoomPercent',
+      'attachmentPolicy', 'attachmentDir', 'showHidden',
       'graphHops', 'graphThreshold', 'graphColorBy', 'graphShowOrphans', 'graphShowDangling',
     ]);
   });

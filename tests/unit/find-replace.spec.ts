@@ -24,6 +24,7 @@ function fakeAdapter(matches: { from: number; to: number; text: string }[], cont
     setValue: vi.fn(),
     on: vi.fn(),
     insertLink: vi.fn(),
+    insertText: vi.fn(() => true),
     triggerSuggest: vi.fn(),
     find: vi.fn(() => matches),
     replace: vi.fn(() => ({ replaced: 1 })),

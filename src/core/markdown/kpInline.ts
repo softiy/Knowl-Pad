@@ -145,12 +145,21 @@ function rawTagLength(src: string, pos: number): number {
   return i - pos - 1;
 }
 
-/** 渲染 `kp_link`：目标与锚点写进中转属性，显示文本用别名或目标原文。 */
+/** 附件嵌入的图片扩展名（M6 附件嵌入最小子集；笔记/标题嵌入仍归 M8）。 */
+const IMAGE_EMBED_EXT = /\.(?:png|jpe?g|gif|webp|svg|bmp)$/i;
+
+/** 渲染 `kp_link`：图片嵌入产出真正 `<img>`（经 resolveAsset/sanitize），其余仍为中转 span。 */
 function renderKpLink(tokens: Token[], idx: number): string {
   const meta = (tokens[idx]?.meta ?? {}) as { target?: string; anchor?: string; kind?: string; label?: string };
   const target = meta.target ?? '';
   const anchor = meta.anchor ? ` data-kp-anchor="${escapeAttr(meta.anchor)}"` : '';
   const label = meta.label ?? target;
+  if (meta.kind === 'embed' && IMAGE_EMBED_EXT.test(target)) {
+    return (
+      `<img class="kp-embed-image" data-kp-embed-image="1" src="${escapeAttr(target)}"` +
+      ` alt="${escapeAttr(label)}" title="点击放大">`
+    );
+  }
   return (
     `<span class="kp-link" data-kp-link="${escapeAttr(target)}"` +
     ` data-kp-kind="${meta.kind === 'embed' ? 'embed' : 'link'}"${anchor}>` +

@@ -12,6 +12,10 @@ import { SETTING_CATEGORIES, itemsOf, type SettingItem } from '../catalog';
 import { useSettingsStore } from '../store';
 import { systemInfo, type SystemInfo } from '@core/ipc/commands';
 import { asKpError } from '@core/ipc/errors';
+import {
+  loadAttachmentSettings, normalizeAttachmentDir, normalizeAttachmentPolicy, saveAttachmentSettings,
+  type AttachmentPolicy,
+} from '@features/attachments';
 
 const settings = useSettingsStore();
 const {
@@ -21,13 +25,15 @@ const {
 
 /** 「关于」只读信息：打开面板时取一次 system_info；失败回退 catalog 默认文本（不阻塞设置页）。 */
 const system = ref<SystemInfo | null>(null);
+const attachmentPolicy = ref<AttachmentPolicy>('sameDir');
+const attachmentDir = ref('attachments');
 watch(isOpen, async (open) => {
-  if (!open || system.value !== null) return;
-  try {
-    system.value = await systemInfo();
-  } catch (err) {
-    console.warn('系统信息读取失败（关于页使用默认值）', asKpError(err).message);
+  if (!open) return;
+  if (system.value === null) {
+    try { system.value = await systemInfo(); } catch (err) { console.warn('系统信息读取失败（关于页使用默认值）', asKpError(err).message); }
   }
+  const saved = await loadAttachmentSettings();
+  attachmentPolicy.value = saved.policy; attachmentDir.value = saved.dir;
 }, { immediate: true });
 
 const categories = computed(() => SETTING_CATEGORIES.map((name) => ({ name, items: itemsOf(name) })));
@@ -63,6 +69,16 @@ function onGraphColorBy(event: Event): void {
 }
 function onGraphShowOrphans(event: Event): void { settings.setGraphShowOrphans((event.target as HTMLInputElement).checked); }
 function onGraphShowDangling(event: Event): void { settings.setGraphShowDangling((event.target as HTMLInputElement).checked); }
+function persistAttachment(): void {
+  void saveAttachmentSettings({ policy: attachmentPolicy.value, dir: normalizeAttachmentDir(attachmentDir.value) })
+    .catch((err: unknown) => { console.warn('附件设置保存失败', asKpError(err).message); });
+}
+function onAttachmentPolicy(event: Event): void {
+  attachmentPolicy.value = normalizeAttachmentPolicy((event.target as HTMLSelectElement).value); persistAttachment();
+}
+function onAttachmentDir(event: Event): void {
+  attachmentDir.value = (event.target as HTMLInputElement).value; persistAttachment();
+}
 </script>
 
 <template>
@@ -104,6 +120,16 @@ function onGraphShowDangling(event: Event): void { settings.setGraphShowDangling
             <template v-else-if="item.wired === 'autosaveDelayMs'">
               <input class="kp-settings__control" data-testid="settings-autosave" type="number" min="500" max="5000" step="100" :value="autosaveDelayMs" @change="onAutosave">
               <span class="kp-settings__unit">ms</span>
+            </template>
+            <template v-else-if="item.wired === 'attachmentPolicy'">
+              <select class="kp-settings__control" data-testid="settings-attachment-policy" :value="attachmentPolicy" @change="onAttachmentPolicy">
+                <option value="sameDir">与笔记同目录</option>
+                <option value="vaultRoot">Vault 根目录下的统一目录</option>
+                <option value="noteAssets">笔记同级 .assets 目录</option>
+              </select>
+            </template>
+            <template v-else-if="item.wired === 'attachmentDir'">
+              <input class="kp-settings__control" data-testid="settings-attachment-dir" :value="attachmentDir" @change="onAttachmentDir">
             </template>
             <template v-else-if="item.wired === 'graphHops'">
               <input class="kp-settings__control" data-testid="settings-graph-hops" type="number" min="1" max="6" :value="graphHops" @change="onGraphHops">

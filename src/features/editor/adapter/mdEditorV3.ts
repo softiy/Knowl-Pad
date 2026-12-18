@@ -2,7 +2,7 @@ import { currentTheme, type ResolvedTheme } from '@core/theme';
 import { createApp, defineComponent, h, nextTick, ref, watch, type App, type Ref } from 'vue';
 import { MdEditor } from 'md-editor-v3';
 import 'md-editor-v3/lib/style.css';
-import { editorViewOf, revealInView, type EditorViewLike } from './editorView';
+import { editorViewOf, insertTextInView, revealInView, type EditorViewLike } from './editorView';
 import { findInText, replaceInText } from './findInText';
 import {
   EditorFeaturePendingError,
@@ -126,6 +126,18 @@ export class MdEditorV3Adapter implements KpEditorAdapter {
     void target;
     void alias;
     throw new EditorFeaturePendingError('链接补全与插入', 'M8');
+  }
+
+  insertText(text: string): boolean {
+    const view = this.getView();
+    if (!view || !insertTextInView(view, text)) return false;
+    const next = view.state.doc.toString();
+    this.value = next;
+    this.pendingExternal = null;
+    this.applyExternal?.(next);
+    this.emit('change', next);
+    view.focus();
+    return true;
   }
 
   triggerSuggest(kind: 'link' | 'tag' | 'heading'): void {

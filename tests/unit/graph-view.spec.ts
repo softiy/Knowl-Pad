@@ -8,7 +8,7 @@ vi.mock('@features/graph/components/GraphCanvas.vue', async () => {
   return {
     default: defineComponent({
       name: 'GraphCanvasStub',
-      props: ['data', 'colorBy'],
+      props: { data: { type: Object, required: true }, colorBy: { type: String, required: true } },
       emits: ['openNote', 'createNote'],
       setup(_, { expose }) { expose({ centerNode: () => true, fitGraph: () => {} }); return () => h('div', { 'data-testid': 'graph-canvas-stub' }); },
     }),

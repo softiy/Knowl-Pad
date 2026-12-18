@@ -17,7 +17,8 @@ export interface SettingItem {
   defaultText: string;
   scope: SettingScope;
   wired?: 'theme' | 'autosaveDelayMs' | 'editorFontSize' | 'zoomPercent' | 'showHidden'
-    | 'graphHops' | 'graphThreshold' | 'graphColorBy' | 'graphShowOrphans' | 'graphShowDangling';
+    | 'graphHops' | 'graphThreshold' | 'graphColorBy' | 'graphShowOrphans' | 'graphShowDangling'
+    | 'attachmentPolicy' | 'attachmentDir';
   info?: SettingInfo;
 }
 
@@ -41,7 +42,8 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
   { id: 'appearance.zoomPercent', category: '外观', label: '界面缩放', defaultText: '100%', scope: 'global', wired: 'zoomPercent' },
 
   { id: 'files.newNoteLocation', category: '文件与链接', label: '默认新建位置', defaultText: 'Vault 根目录', scope: 'vault' },
-  { id: 'files.attachmentPolicy', category: '文件与链接', label: '附件存储策略', defaultText: '与笔记同目录', scope: 'vault' },
+  { id: 'files.attachmentPolicy', category: '文件与链接', label: '附件存储策略', defaultText: '与笔记同目录', scope: 'vault', wired: 'attachmentPolicy' },
+  { id: 'files.attachmentDir', category: '文件与链接', label: '附件目录（根目录统一存放时使用）', defaultText: 'attachments', scope: 'vault', wired: 'attachmentDir' },
   { id: 'files.linkRewriteMode', category: '文件与链接', label: '链接改写模式（预览确认/自动）', defaultText: '预览确认', scope: 'vault' },
   { id: 'files.linkFormat', category: '文件与链接', label: '新建链接默认格式（最短路径/完整路径）', defaultText: '最短路径', scope: 'vault' },
   { id: 'files.showHidden', category: '文件与链接', label: '显示隐藏文件', defaultText: '关', scope: 'vault', wired: 'showHidden' },
