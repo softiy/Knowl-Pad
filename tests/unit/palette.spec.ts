@@ -40,6 +40,7 @@ function stubActions(over: Partial<PaletteActions> = {}): PaletteActions {
     toggleTheme: vi.fn(),
     toggleSidebar: vi.fn(),
     toggleRightPanel: vi.fn(),
+    openGraph: vi.fn(),
     ...over,
   };
 }
@@ -81,14 +82,17 @@ describe('命令注册表（FR-PALETTE-02/03/05）', () => {
     expect(isEnabled(refresh, ctx({ hasVault: false }))).toBe(false);
   });
 
-  it('**证据**：图谱视图在 M5 不存在（M6 才做，D-50）⇒ 不注册「打开知识图谱」（AC-PALETTE-01 的示例命令无法命中）', () => {
-    expect(COMMANDS.some((c) => c.name.includes('图谱'))).toBe(false);
-    expect(searchCommands('graph', COMMANDS)).toEqual([]);
+  it('M6：图谱视图已存在 ⇒ 注册真实的「打开知识图谱」命令，并服从 Vault 上下文（FR-PALETTE-03 / D-50）', () => {
+    const graph = COMMANDS.find((c) => c.id === 'palette.open-graph')!;
+    expect(graph.name).toBe('打开知识图谱');
+    expect(searchCommands('graph', COMMANDS).some((c) => c.id === 'palette.open-graph')).toBe(true);
+    expect(isEnabled(graph, ctx({ hasVault: false }))).toBe(false);
+    expect(isEnabled(graph, ctx({ hasVault: true }))).toBe(true);
   });
 });
 
 describe('性能（FR-PALETTE-10：本地模糊匹配 < 50ms）', () => {
-  it('16 条命令 × 200 次查询：单次最坏与平均都远小于 50ms（机器：本机 Windows / Node 24）', () => {
+  it('17 条命令 × 200 次查询：单次最坏与平均都远小于 50ms（机器：本机 Windows / Node 24）', () => {
     const queries = ['baocun', 'xj', 'search', 'qhv', 'hidden', '刷'];
     const durations: number[] = [];
     for (let i = 0; i < 200; i += 1) {

@@ -100,6 +100,20 @@ function isRemoteSrc(src: string): boolean {
   return /^(?:https?:)?\/\//i.test(src);
 }
 
+/** 协议相对远程 URL 规范化为 https（D-56）：系统浏览器不接 `//host` 形式，且不允许降级为 http。 */
+function normalizeRemoteSrc(src: string): string {
+  return src.startsWith('//') ? `https:${src}` : src;
+}
+
+/** 占位符只展示来源域名（FR-ATTACH-11 / D-56），不展示路径与 query。 */
+function remoteHostOf(src: string): string {
+  try {
+    return new URL(src).hostname || '远程地址';
+  } catch {
+    return '远程地址';
+  }
+}
+
 /**
  * ③ 远程图片策略（SEC-08）：把 `<img>` 换成带 `data-kp-remote-src` 的占位符；
  * 本地附件补 `referrerpolicy="no-referrer"` 与 `loading="lazy"`。
@@ -125,12 +139,13 @@ function applyImagePolicy(html: string, resolveAsset?: RenderOptions['resolveAss
       continue;
     }
     if (isRemoteSrc(src)) {
+      const normalized = normalizeRemoteSrc(src);
       const placeholder = doc.createElement('span');
       placeholder.className = 'kp-remote-image';
-      placeholder.setAttribute('data-kp-remote-src', src);
+      placeholder.setAttribute('data-kp-remote-src', normalized);
       placeholder.setAttribute('role', 'link');
       placeholder.setAttribute('tabindex', '0');
-      placeholder.textContent = `远程图片（点击在浏览器中打开）：${src}`;
+      placeholder.textContent = `远程图片（点击在浏览器中打开）：${remoteHostOf(normalized)}`;
       img.replaceWith(placeholder);
       continue;
     }

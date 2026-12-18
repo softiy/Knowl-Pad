@@ -21,17 +21,21 @@ describe('renderMarkdown（§7.2 管线）', () => {
     expect(html).not.toMatch(/script/i);
   });
 
-  it('远程图片不进入 DOM：只留占位符与 URL（SEC-08）', () => {
-    const html = renderMarkdown('![x](https://evil.example/a.png)');
+  it('远程图片不进入 DOM：占位只显示来源域名，data 源保留完整 URL 供系统浏览器打开（SEC-08 / D-56）', () => {
+    const html = renderMarkdown('![x](https://evil.example/a.png?track=1)');
     expect(html).not.toContain('<img');
-    expect(html).toContain('data-kp-remote-src="https://evil.example/a.png"');
-    expect(html).toContain('远程图片');
+    expect(html).toContain('data-kp-remote-src="https://evil.example/a.png?track=1"');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const host = doc.querySelector('[data-kp-remote-src]')?.textContent ?? '';
+    expect(host).toContain('evil.example');
+    expect(host, '占位文本不得显示路径/query').not.toContain('/a.png');
+    expect(host).not.toContain('track');
   });
 
-  it('协议相对地址同样按远程处理', () => {
+  it('协议相对地址归一化为 https（D-56；open_external 不接 //host）且仍不生成 <img>', () => {
     const html = renderMarkdown('![x](//cdn.example/a.png)');
     expect(html).not.toContain('<img');
-    expect(html).toContain('data-kp-remote-src="//cdn.example/a.png"');
+    expect(html).toContain('data-kp-remote-src="https://cdn.example/a.png"');
   });
 
   it('本地附件走 resolveAsset 并补 no-referrer 与 lazy', () => {

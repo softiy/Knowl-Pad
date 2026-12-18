@@ -24,6 +24,8 @@ export default defineConfig({
           groups: [
             { name: 'vendor-vue', test: /node_modules[\\/](vue|@vue|pinia|vue-router)[\\/]/ },
             { name: 'vendor-md', test: /node_modules[\\/](markdown-it|dompurify)[\\/]/ },
+            // M6 技术方案 §7.5：cytoscape + fcose 单独 vendor chunk，只在打开图谱时懒加载。
+            { name: 'vendor-graph', test: /node_modules[\\/](cytoscape|cytoscape-fcose|cose-base|layout-base)[\\/]/ },
           ],
         },
       },

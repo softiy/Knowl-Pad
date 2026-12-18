@@ -16,6 +16,7 @@ import { asKpError } from '@core/ipc/errors';
 import { clearRenderCache } from '@core/markdown/renderer';
 import { useEditorStore } from '@features/editor';
 import { useFileOpsStore, useFileTreeStore } from '@features/file-tree';
+import { useGraphStore } from '@features/graph';
 import { useLinksStore } from '@features/links';
 import { useSearchStore } from '@features/search';
 import { useSettingsStore } from '@features/settings';
@@ -34,6 +35,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const tags = useTagsStore();
   const links = useLinksStore();
   const fileTree = useFileTreeStore();
+  const graph = useGraphStore();
   const ops = useFileOpsStore();
   const settings = useSettingsStore();
   const vault = useVaultStore();
@@ -142,6 +144,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     globalRecovery.value = null;
     closePanels();
     editor.closeAll();
+    graph.close();
     links.reset();
     // 串目录（「文件不存在：归档 不是目录」）与串提示的根因：A 库的展开路径/隐藏开关/操作提示会留在
     // store 里，而 restoreState 是并集语义。两个 reset 由 file-tree 域提供（不写 vault_state）。
@@ -227,11 +230,21 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     await layout.toggleSidebar();
   }
 
+  /** FR-PALETTE-03 / FR-LAYOUT-02：打开知识图谱（全局）；Ribbon 再点一次时关闭。 */
+  async function openGraph(): Promise<void> {
+    await graph.openGlobal();
+  }
+
+  async function toggleGraph(): Promise<void> {
+    if (graph.visible) graph.close();
+    else await graph.openGlobal();
+  }
+
   return {
     switchError, globalRecovery, draggingWidth, rightDockPanel,
     closePanels, openSearch, toggleSearch, openTags, toggleTags, toggleRightDock,
     startSidebarResize, trackViewport, checkGlobalRecovery, dismissGlobalRecovery, applyVaultScope, switchVault,
     saveNote, saveAll, closeNote, toggleMode, newNote, quickOpen, refreshTree, toggleHidden,
-    openSettings, toggleTheme, toggleSidebar,
+    openSettings, toggleTheme, toggleSidebar, openGraph, toggleGraph,
   };
 });

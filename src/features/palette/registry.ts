@@ -33,6 +33,7 @@ export interface PaletteActions {
   toggleTheme(): void | Promise<void>;
   toggleSidebar(): void | Promise<void>;
   toggleRightPanel(): void | Promise<void>;
+  openGraph(): void | Promise<void>;
 }
 
 export type PaletteGroup = 'command';
@@ -100,6 +101,16 @@ export const COMMANDS: readonly PaletteCommand[] = [
     keywords: ['biaoqian', 'bq', 'tags'],
     keys: 'Mod+Shift+T',
     run: (a) => a.tags(),
+  },
+  {
+    id: 'palette.open-graph',
+    name: '打开知识图谱',
+    icon: '◈',
+    group: 'command',
+    keywords: ['tupu', 'tp', 'graph', 'knowledge'],
+    needs: vaultOnly,
+    reason: vaultReason,
+    run: (a) => a.openGraph(),
   },
   {
     id: 'palette.save-note',

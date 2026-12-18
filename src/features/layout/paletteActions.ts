@@ -44,5 +44,6 @@ export function createPaletteActions(workspace: WorkspaceStore, focus: PaletteFo
     toggleTheme: () => workspace.toggleTheme(),
     toggleSidebar: () => workspace.toggleSidebar(),
     toggleRightPanel: () => workspace.toggleRightDock(),
+    openGraph: () => workspace.openGraph(),
   };
 }

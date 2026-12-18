@@ -54,6 +54,7 @@ use commands::file::{file_list_dir, file_stat, file_tree, file_validate_name};
 use commands::file_write::{
     file_delete, file_move, file_rename, file_reveal, folder_create, note_create,
 };
+use commands::graph::{graph_full, graph_local};
 use commands::index::{index_cancel, index_rebuild, index_signature_get, index_stats};
 use commands::link::{
     link_ambiguous_list, link_backlinks, link_headings, link_orphan_list, link_outgoing,
@@ -218,6 +219,8 @@ fn main() {
             vault_relocate,
             index_status,
             link_backlinks,
+            graph_full,
+            graph_local,
             link_outgoing,
             link_dangling_list,
             link_ambiguous_list,
