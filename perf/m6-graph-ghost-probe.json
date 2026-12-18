@@ -1,6 +1,8 @@
 {
-  "date": "2026-12-18T04:55:58.511Z",
+  "date": "2026-12-18T04:57:16.326Z",
   "statsBefore": "节点 1 · 边 0",
+  "rafCountIdle": 165,
+  "rafCountAfterStop": 165,
   "statsAfterGhost": "节点 2 · 边 1",
   "ghost": {
     "n": 1,
