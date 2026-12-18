@@ -32,11 +32,15 @@ describe('wikilink 渲染（MD-WL-01/04/07/08；FR-EDITOR-02）', () => {
     expect(html).toContain('data-kp-anchor="标题"');
   });
 
-  it('`![[目标]]` 标成 embed（FR-EDITOR-29 是 P1：本轮只标形态，不渲染内容）', () => {
-    const html = renderMarkdown('嵌入 ![[图片.png]]');
-    expect(html).toContain('data-kp-link="图片.png"');
-    expect(html).toContain('data-kp-kind="embed"');
-    expect(html).not.toContain('<img');
+  it('M6：图片嵌入 ![[图片.png]] 产出真实 img（D-55）；非图片嵌入仍保持 data-kp-kind=embed', () => {
+    const image = renderMarkdown('嵌入 ![[图片.png|示意]]');
+    expect(image).toContain('<img class="kp-embed-image"');
+    expect(image).toContain('alt="示意"');
+    expect(image).not.toContain('data-kp-link="图片.png"');
+    const note = renderMarkdown('嵌入 ![[笔记#标题]]');
+    expect(note).toContain('data-kp-link="笔记"');
+    expect(note).toContain('data-kp-kind="embed"');
+    expect(note).not.toContain('<img');
   });
 
   it('被转义的 `\\[[x]]` 不算链接（MD-WL-08）', () => {

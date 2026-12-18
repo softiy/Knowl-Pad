@@ -9,7 +9,7 @@ import FindReplacePanel from './FindReplacePanel.vue';
 import { useFindPanel } from '../composables/useFindPanel';
 import { useEditorBufferSync } from '../composables/useEditorBufferSync';
 import { bindEditorShortcuts } from '../composables/useEditorShortcuts';
-import { createAttachmentInserter, listenNativeFileDrop } from '@features/attachments/useAttachmentInsert';
+import { createEditorAttachmentBridge } from '@features/attachments/useEditorAttachmentBridge';
 import EditorTabs from './EditorTabs.vue';
 import MarkdownView from './MarkdownView.vue';
 
@@ -34,13 +34,12 @@ const store = useEditorStore();
 const hostRef = ref<HTMLElement | null>(null);
 let adapter: KpEditorAdapter | null = null;
 let disposeShortcuts: (() => void) | null = null;
-let unlistenDrop: (() => void) | null = null;
-const attachmentError = ref<string | null>(null);
-const attachmentInserter = createAttachmentInserter({
-  getActiveNote: () => store.activeRelPath,
-  insertText: (text) => adapter?.insertText(text) ?? false,
-  onError: (message) => { attachmentError.value = message; },
-});
+const {
+  error: attachmentError, onPaste, onDropFiles, bindNativeDrop, dispose: disposeAttachmentBridge,
+} = createEditorAttachmentBridge(
+  () => store.activeRelPath,
+  (text) => adapter?.insertText(text) ?? false,
+);
 
 const active = computed(() => store.buffers.find((b) => b.relPath === store.activeRelPath) ?? null);
 const modes: { value: EditorMode; label: string }[] = [
@@ -74,10 +73,7 @@ onMounted(() => {
     },
     openFind,
   });
-  // M6：Tauri 原生拖放是桌面壳接收外部文件路径的唯一可用通道；jsdom 下静默降级。
-  void listenNativeFileDrop((paths) => { void attachmentInserter.insertPaths(paths); }).then((off) => {
-    if (adapter === null) off(); else unlistenDrop = off;
-  });
+  bindNativeDrop();
 });
 
 // 切换标签 / 「加载外部版本」时把缓冲区灌进内核（细节与 AC-EDITOR-06 的边界见组合式）。
@@ -91,48 +87,11 @@ useEditorBufferSync({
 onBeforeUnmount(() => {
   disposeShortcuts?.();
   disposeShortcuts = null;
-  unlistenDrop?.();
-  unlistenDrop = null;
+  disposeAttachmentBridge();
   adapter?.destroy();
   adapter = null;
 });
 
-/** Ctrl/Cmd+V 的剪贴板里若含图片文件，就走附件管线；纯文本粘贴不拦截。 */
-function clipboardImage(event: ClipboardEvent): File | null {
-  for (const item of Array.from(event.clipboardData?.items ?? [])) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
-      const file = item.getAsFile();
-      if (file !== null) return file;
-    }
-  }
-  return null;
-}
-
-function onPaste(event: ClipboardEvent): void {
-  const file = clipboardImage(event);
-  if (file === null) return;
-  event.preventDefault();
-  void attachmentInserter.insertClipboardImage(file);
-}
-
-/** 浏览器式 drop 的兜底：部分 WebView 会把 File.path 保留；无路径的图片才走无文件名粘贴。 */
-function onDropFiles(event: DragEvent): void {
-  const files = Array.from(event.dataTransfer?.files ?? []);
-  if (files.length === 0) return;
-  const paths = files
-    .map((file) => (file as File & { path?: string }).path)
-    .filter((path): path is string => typeof path === 'string' && path.length > 0);
-  if (paths.length > 0) {
-    event.preventDefault();
-    void attachmentInserter.insertPaths(paths);
-    return;
-  }
-  const first = files[0];
-  if (files.length === 1 && first && first.type.startsWith('image/')) {
-    event.preventDefault();
-    void attachmentInserter.insertClipboardImage(first);
-  }
-}
 
 function resolveConflict(choice: ConflictChoice): void {
   if (store.activeRelPath) void store.resolveConflict(store.activeRelPath, choice);
