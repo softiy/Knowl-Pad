@@ -40,6 +40,9 @@ vi.mock('@tanstack/vue-virtual', async () => {
 vi.mock('@core/ipc/commands', () => ({
   fileTree: vi.fn(),
   fileReveal: vi.fn(),
+  fileValidateName: vi.fn(),
+  fileMove: vi.fn(),
+  vaultCurrent: vi.fn(),
   preferenceGet: vi.fn(),
   preferenceSet: vi.fn(),
   vaultStateGet: vi.fn(),
@@ -77,8 +80,11 @@ vi.mock('@core/ipc/events', () => ({
 }));
 
 import {
+  fileMove,
   fileReveal,
   fileTree,
+  fileValidateName,
+  vaultCurrent,
   preferenceGet,
   preferenceSet,
   vaultStateGet,
@@ -88,6 +94,8 @@ import {
 import { FileTree, useFileOpsStore } from '@features/file-tree';
 
 const mTree = vi.mocked(fileTree);
+const mValidateName = vi.mocked(fileValidateName);
+const mMove = vi.mocked(fileMove);
 const vstate = (globalThis as unknown as { __treeVirtualState: { scrollTop: number; viewport: number } })
   .__treeVirtualState;
 
@@ -119,6 +127,7 @@ describe('FileTree 组件', () => {
     vi.resetAllMocks();
     vstate.scrollTop = 0;
     vi.mocked(preferenceGet).mockResolvedValue({ values: {} });
+    vi.mocked(vaultCurrent).mockResolvedValue({ caseInsensitiveFs: false } as Awaited<ReturnType<typeof vaultCurrent>>);
     vi.mocked(vaultStateGet).mockResolvedValue({ values: {} });
     vi.mocked(vaultStateSet).mockResolvedValue(undefined);
     vi.mocked(preferenceSet).mockResolvedValue(undefined);
@@ -219,6 +228,48 @@ describe('FileTree 组件', () => {
     expect(iconOf('data.txt')).toBe('📄');
   });
 
+  it('FR-FILE-26：把行拖到文件夹 → file_move(目标/名, cancel)，冲突走既有对话框', async () => {
+    mTree.mockResolvedValue([dir('docs'), note('a.md')]);
+    mValidateName.mockResolvedValue({ valid: true });
+    mMove.mockResolvedValue({ from: 'a.md', to: 'docs/a.md', newMtimeMs: 1 });
+    const wrapper = mountTree(); await flushPromises();
+    const rows = renderedRows(wrapper);
+    const source = rows.find((r) => r.find('.file-tree__name').text() === 'a.md')!;
+    const target = rows.find((r) => r.find('.file-tree__name').text() === 'docs')!;
+    const data = new Map<string, string>();
+    const dt = { getData: (k: string) => data.get(k) ?? '', setData: (k: string, v: string) => data.set(k, v), effectAllowed: 'all' };
+    await source.trigger('dragstart', { dataTransfer: dt });
+    await target.trigger('dragover', { dataTransfer: dt });
+    expect(target.classes()).toContain('file-tree__row--drop');
+    await target.trigger('drop', { dataTransfer: dt }); await flushPromises();
+    expect(mMove).toHaveBeenCalledWith('a.md', 'docs/a.md', 'cancel');
+    expect(ops.dialog).toBeNull();
+
+    mTree.mockResolvedValue([dir('docs'), note('a.md')]);
+    const w2 = mountTree(); await flushPromises();
+    mMove.mockRejectedValueOnce({ code: 'E_FILE_EXISTS', message: '同名文件已存在' });
+    const s2 = renderedRows(w2).find((r) => r.find('.file-tree__name').text() === 'a.md')!;
+    const t2 = renderedRows(w2).find((r) => r.find('.file-tree__name').text() === 'docs')!;
+    await s2.trigger('dragstart', { dataTransfer: dt }); await t2.trigger('dragover', { dataTransfer: dt });
+    await t2.trigger('drop', { dataTransfer: dt }); await flushPromises();
+    expect(ops.dialog?.mode).toBe('move'); expect(ops.dialog?.conflict).toBe(true);
+    expect(mMove.mock.calls.at(-1)?.[2]).toBe('cancel');
+  });
+
+  it('FR-FILE-26：拖到空白区 → 目标挪到 Vault 根（深路径取最后一段名）', async () => {
+    mTree.mockResolvedValue([dir('docs'), note('docs/a.md')]);
+    mValidateName.mockResolvedValue({ valid: true });
+    mMove.mockResolvedValue({ from: 'docs/a.md', to: 'a.md', newMtimeMs: 1 });
+    const wrapper = mountTree(); await flushPromises();
+    const source = renderedRows(wrapper).find((r) => r.find('.file-tree__name').text() === 'docs/a.md')!;
+    const data = new Map<string, string>();
+    const dt = { getData: (k: string) => data.get(k) ?? '', setData: (k: string, v: string) => data.set(k, v), effectAllowed: 'all' };
+    await source.trigger('dragstart', { dataTransfer: dt });
+    await wrapper.get('[data-testid="tree-scroll"]').trigger('drop', { dataTransfer: dt });
+    await flushPromises();
+    expect(mMove).toHaveBeenCalledWith('docs/a.md', 'a.md', 'cancel');
+  });
+
   it('FR-FILE-02：排序下拉存在，切到「修改时间」按 mtime 重排（文件夹仍优先）', async () => {
     mTree.mockResolvedValue([
       { relPath: 'a.md', name: 'a.md', isDir: false, kind: 'note', mtimeMs: 100 },
@@ -275,6 +326,7 @@ describe('FileTree 左栏布局与复制反馈（M5 冒烟 5.3/5.5 的回归）'
     vi.resetAllMocks();
     vstate.scrollTop = 0;
     vi.mocked(preferenceGet).mockResolvedValue({ values: {} });
+    vi.mocked(vaultCurrent).mockResolvedValue({ caseInsensitiveFs: false } as Awaited<ReturnType<typeof vaultCurrent>>);
     vi.mocked(vaultStateGet).mockResolvedValue({ values: {} });
     vi.mocked(vaultStateSet).mockResolvedValue(undefined);
     vi.mocked(preferenceSet).mockResolvedValue(undefined);
@@ -357,6 +409,7 @@ describe('FileTree 订阅 kp://fs/* 事件（M5 冒烟 5.3：运行期外部改�
     vi.resetAllMocks();
     vstate.scrollTop = 0;
     vi.mocked(preferenceGet).mockResolvedValue({ values: {} });
+    vi.mocked(vaultCurrent).mockResolvedValue({ caseInsensitiveFs: false } as Awaited<ReturnType<typeof vaultCurrent>>);
     vi.mocked(vaultStateGet).mockResolvedValue({ values: {} });
     vi.mocked(vaultStateSet).mockResolvedValue(undefined);
     vi.mocked(preferenceSet).mockResolvedValue(undefined);

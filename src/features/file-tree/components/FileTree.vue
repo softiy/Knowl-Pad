@@ -6,6 +6,7 @@ import { asKpError } from '@core/ipc/errors';
 import { useFileTreeStore } from '../stores/fileTree';
 import { useFileOpsStore } from '../stores/fileOps';
 import { useFileTreeFsSync } from '../composables/useFileTreeFsSync';
+import { useFileTreeDragMove } from '../composables/useFileTreeDragMove';
 import { wikilinkOf } from '../logic';
 import { attachmentTypeIcon } from '@features/attachments/logic';
 import {
@@ -36,6 +37,7 @@ const menu = ref<{ visible: boolean; x: number; y: number; row: TreeRow | null }
   y: 0,
   row: null,
 });
+const { dropDir, onDragStart, onDragEnd, onDragOverRow, onDropOnRow, onRootDrop } = useFileTreeDragMove();
 
 /** 虚拟滚动：行高固定 28px、上下各 10 行缓冲（技术方案 §7.3）。 */
 const virtualizer = useVirtualizer(
@@ -153,17 +155,23 @@ function iconOf(row: TreeRow): string {
       <UnreferencedAttachments />
     </div>
     <p v-if="store.error" class="file-tree__error">{{ store.error }}</p>
-    <div ref="scrollRef" class="file-tree__scroll" data-testid="tree-scroll">
+    <div ref="scrollRef" class="file-tree__scroll" data-testid="tree-scroll" @dragover.prevent @drop="onRootDrop">
       <div class="file-tree__spacer" :style="{ height: `${virtualizer.getTotalSize()}px` }">
         <div
           v-for="item in virtualRows"
           :key="item.index"
           class="file-tree__row"
+          :class="{ 'file-tree__row--drop': dropDir === store.rows[item.index].relPath }"
           data-testid="tree-row"
+          draggable="true"
           :title="store.rows[item.index].name"
           :style="{ transform: `translateY(${item.start}px)`, height: `${TREE_ROW_HEIGHT}px` }"
           @click="onRowClick(store.rows[item.index])"
           @contextmenu.prevent="onRowContextMenu($event, store.rows[item.index])"
+          @dragstart="onDragStart(store.rows[item.index], $event)"
+          @dragend="onDragEnd"
+          @dragover="onDragOverRow(store.rows[item.index], $event)"
+          @drop.stop="onDropOnRow(store.rows[item.index], $event)"
         >
           <span
             class="file-tree__indent"
@@ -202,6 +210,7 @@ function iconOf(row: TreeRow): string {
 .file-tree__spacer { position: relative; width: 100%; }
 .file-tree__row { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 4px; padding: 0 6px; cursor: default; white-space: nowrap; }
 .file-tree__row:hover { background: var(--kp-hover, #f2f2f2); }
+.file-tree__row--drop { outline: 2px solid var(--kp-accent, #3b82f6); outline-offset: -2px; }
 .file-tree__indent { flex: none; }
 .file-tree__name { overflow: hidden; text-overflow: ellipsis; }
 </style>
