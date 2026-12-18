@@ -41,6 +41,30 @@ fn index_warnings_are_replaceable_and_clearable() {
     assert!(state.index_warnings().is_empty(), "必须能清空");
 }
 
+/// DEBT-50：手动重建与自动对账共用的入口锁必须真正串行化，不能只写注释。
+#[test]
+fn index_run_gate_serializes_concurrent_workers() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let state = Arc::new(AppState::new());
+    let active = Arc::new(AtomicUsize::new(0));
+    let max = Arc::new(AtomicUsize::new(0));
+    let mut joins = Vec::new();
+    for _ in 0..4 {
+        let (s, a, m) = (Arc::clone(&state), Arc::clone(&active), Arc::clone(&max));
+        joins.push(std::thread::spawn(move || {
+            let _guard = s.lock_index_run();
+            let now = a.fetch_add(1, Ordering::SeqCst) + 1;
+            m.fetch_max(now, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(15));
+            a.fetch_sub(1, Ordering::SeqCst);
+        }));
+    }
+    for join in joins {
+        join.join().expect("worker 不应 panic");
+    }
+    assert_eq!(max.load(Ordering::SeqCst), 1, "任意时刻只允许一个索引入口");
+}
+
 #[test]
 fn global_db_handle_is_settable() {
     let state = AppState::new();

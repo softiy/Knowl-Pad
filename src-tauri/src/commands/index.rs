@@ -262,6 +262,8 @@ pub async fn index_rebuild(
     state: State<'_, AppState>,
     app: AppHandle,
 ) -> Result<IndexRebuildResult, KpError> {
+    // DEBT-50：启动自动对账也在跑时，手动重建在这里排队；不再与它在同一索引库上交错。
+    let _index_run = state.lock_index_run();
     let root = root_of(&state)?;
     let pool = state
         .index_db()

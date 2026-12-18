@@ -55,6 +55,8 @@ fn spawn_reconcile_and_watch(
         };
         // AC-REL-02：**对账完成前不得宣称就绪**（此前 Unchanged 在打开时就置 true，UI 会先显示「就绪」）。
         let state = app.state::<AppState>();
+        // DEBT-50：与手动 index_rebuild 共用串行锁；对账/重建不交错。
+        let _index_run = state.lock_index_run();
         let result = run_reconcile(&state, &pool, &root, progress);
         match result {
             Ok(outcome) => {
