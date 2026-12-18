@@ -25,6 +25,9 @@ mod link_rewrite_tests;
 #[cfg(test)]
 mod link_tests;
 mod link_text;
+pub mod link_unlinked;
+#[cfg(test)]
+mod link_unlinked_tests;
 mod link_view;
 pub mod note;
 pub mod paths;

@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue';
 import BacklinkPanel from './BacklinkPanel.vue';
 import RewriteConfirmDialog from './RewriteConfirmDialog.vue';
 import NoteContextPanel from './NoteContextPanel.vue';
+import UnlinkedMentionsPanel from './UnlinkedMentionsPanel.vue';
 import { useLinksStore } from '../stores/links';
 import { linkResolveAmbiguous } from '@core/ipc/linkCommands';
 import { asKpError } from '@core/ipc/errors';
@@ -21,7 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const links = useLinksStore();
-const tab = ref<'backlinks' | 'dangling' | 'ambiguous' | 'orphans' | 'outgoing' | 'tags' | 'properties'>('backlinks');
+const tab = ref<'backlinks' | 'dangling' | 'ambiguous' | 'orphans' | 'outgoing' | 'tags' | 'properties' | 'unlinked'>('backlinks');
 /** 每组歧义链接选择的目标（按目标名分组）。 */
 const chose = ref<Record<string, string>>({});
 const actionError = ref<string | null>(null);
@@ -90,6 +91,7 @@ onUnmounted(() => links.dispose());
       <button type="button" data-testid="links-tab-outgoing" @click="tab = 'outgoing'">出链</button>
       <button type="button" data-testid="links-tab-tags" @click="tab = 'tags'">标签</button>
       <button type="button" data-testid="links-tab-properties" @click="tab = 'properties'">属性</button>
+      <button type="button" data-testid="links-tab-unlinked" @click="tab = 'unlinked'">未提及</button>
     </nav>
 
     <p v-if="links.error" class="kp-links__error" data-testid="links-error">{{ links.error }}</p>
@@ -149,8 +151,11 @@ onUnmounted(() => links.dispose());
     <section v-else-if="tab === 'tags'" data-testid="links-note-tags">
       <NoteContextPanel :active-rel-path="activeRelPath ?? null" tab="tags" />
     </section>
-    <section v-else data-testid="links-properties">
+    <section v-else-if="tab === 'properties'" data-testid="links-properties">
       <NoteContextPanel :active-rel-path="activeRelPath ?? null" tab="properties" />
+    </section>
+    <section v-else data-testid="links-unlinked">
+      <UnlinkedMentionsPanel :active-rel-path="activeRelPath ?? null" @converted="links.refresh()" />
     </section>
 
     <details class="kp-links__rewrite">

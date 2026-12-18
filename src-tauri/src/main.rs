@@ -67,6 +67,7 @@ use commands::link_list::link_dangling_list;
 use commands::link_resolve::link_resolve_ambiguous;
 use commands::link_rewrite::{link_rewrite_apply, link_rewrite_preview};
 use commands::link_rewrite_store::link_rewrite_rollback;
+use commands::link_unlinked::{link_unlinked_convert_preview, link_unlinked_mentions};
 use commands::note::{note_read, note_write};
 use commands::search::{
     replace_in_file, search_fulltext, search_history_clear, search_history_get, search_in_file,
@@ -239,6 +240,8 @@ fn main() {
             link_rewrite_preview,
             link_rewrite_apply,
             link_rewrite_rollback,
+            link_unlinked_mentions,
+            link_unlinked_convert_preview,
             link_resolve_ambiguous,
             index_signature_get,
             index_stats,

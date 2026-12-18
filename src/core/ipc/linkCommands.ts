@@ -90,6 +90,21 @@ export const linkOrphanList = (): Promise<OrphanPage> => call<OrphanPage>('link_
 export const linkHeadings = (relPath: string): Promise<HeadingItem[]> =>
   call<HeadingItem[]>('link_headings', { relPath });
 
+/** FR-LINK-16：当前笔记的未链接提及（只读扫描；排除代码/已有链接/自身）。 */
+export interface UnlinkedMention {
+  relPath: string; line: number; col: number; matchedText: string; context: string;
+}
+export const linkUnlinkedMentions = (relPath: string): Promise<UnlinkedMention[]> =>
+  call<UnlinkedMention[]>('link_unlinked_mentions', { args: { relPath } });
+
+/** 把一处未链接提及变成 `[[引用|原文本]]` 的预览；确认后使用既有 `linkRewriteApply(previewId)`（备份/回滚同源）。 */
+export const linkUnlinkedConvertPreview = (
+  sourceRelPath: string, line: number, col: number, targetRelPath: string,
+): Promise<RewritePreview> =>
+  call<RewritePreview>('link_unlinked_convert_preview', {
+    args: { sourceRelPath, line, col, targetRelPath },
+  });
+
 /** 歧义消解：把某条链接改写为完整相对路径（FR-LINK-22）。 */
 export interface RewriteResult {
   operationId: string;
