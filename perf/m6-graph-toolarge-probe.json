@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-18T04:48:43.282Z",
+  "date": "2026-12-18T04:55:05.383Z",
   "notes": 20000,
   "tooLargeShown": true,
-  "tooLargeMs": 3958,
+  "tooLargeMs": 4060,
   "tooLargeText": "当前 20000 个节点，超过阈值 3000。请缩小范围后再渲染。\n\n使用局部图谱\n应用过滤器\n强制渲染",
   "buttons": {
     "localDisabled": true,
@@ -17,5 +17,21 @@
   "pathGlob": "n-0???.md",
   "localStats": "节点 5 · 边 7",
   "localMode": "true",
-  "hasLocalCanvas": true
+  "hasLocalCanvas": true,
+  "hover": {
+    "found": true,
+    "before": 0,
+    "dim": 5,
+    "hi": 7,
+    "after": 0,
+    "label": "n-0001.md",
+    "relPath": "n-0001.md"
+  },
+  "tabsBefore": [
+    "n-0000.md×"
+  ],
+  "tabsAfter": [
+    "n-0000.md×",
+    "n-0001.md×"
+  ]
 }
