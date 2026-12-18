@@ -15,6 +15,7 @@ const hoisted = vi.hoisted(() => {
   const listeners: Record<string, (event: { target: unknown }) => void> = {};
   const cy = {
     on: vi.fn((name: string, _selector: string, handler: (event: { target: unknown }) => void) => { listeners[name] = handler; }),
+    one: vi.fn(),
     removeListener: vi.fn((name: string) => { delete listeners[name]; }),
     batch: vi.fn((fn: () => void) => fn()),
     elements: vi.fn(() => chain('elements')),
@@ -43,6 +44,7 @@ describe('GraphCanvas（AC-GRAPH-02/04 的 cytoscape 生命周期与事件接线
   beforeEach(() => { hoisted.calls.length = 0; for (const k of Object.keys(hoisted.listeners)) delete hoisted.listeners[k]; vi.clearAllMocks(); });
   it('hover 高亮节点+closest 邻居、其余暗化；移出恢复；点击 note 打开、ghost 创建', () => {
     const w = mount(GraphCanvas, { props: { data: DATA, colorBy: 'folder' } });
+    expect(hoisted.cy.one).toHaveBeenCalledWith('layoutstop', expect.any(Function));
     const node = {
       isNode: () => true, data: () => ({ kind: 'note', relPath: 'A.md', label: 'A' }),
       closedNeighborhood: () => hoisted.chain('neighborhood'),
