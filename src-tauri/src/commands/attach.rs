@@ -52,9 +52,7 @@ pub(crate) fn attachment_paste_image_impl(
 pub(crate) fn attachment_unreferenced_list_impl(
     state: &AppState,
 ) -> Result<Vec<AttachmentUnreferencedItem>, KpError> {
-    let pool = state
-        .index_db()
-        .ok_or_else(|| KpError(AppError::VaultNotOpen))?;
+    let pool = state.index_db().ok_or(KpError(AppError::VaultNotOpen))?;
     let rows = crate::storage::attach_query::unreferenced_attachments(&pool).map_err(KpError)?;
     Ok(rows
         .into_iter()
@@ -74,9 +72,7 @@ pub(crate) fn attachment_search_by_name_impl(
     state: &AppState,
     query: &str,
 ) -> Result<Vec<AttachmentUnreferencedItem>, KpError> {
-    let pool = state
-        .index_db()
-        .ok_or_else(|| KpError(AppError::VaultNotOpen))?;
+    let pool = state.index_db().ok_or(KpError(AppError::VaultNotOpen))?;
     let rows =
         crate::storage::attach_query::search_attachments_by_name(&pool, query).map_err(KpError)?;
     Ok(rows
