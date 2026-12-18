@@ -64,6 +64,16 @@ export function attachmentEmbed(name: string): string {
   return `![[${name}]]`;
 }
 
+/** 附件在 Vault 里的 relPath ⇒ 从当前笔记所在目录出发的引用目标（三策略都可被 asset 解析）。 */
+export function relativeAttachmentPath(noteRelPath: string, attachmentRelPath: string): string {
+  const from = noteRelPath.replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1);
+  const to = attachmentRelPath.replace(/\\/g, '/').split('/').filter(Boolean);
+  let common = 0;
+  while (common < from.length && common < to.length && from[common] === to[common]) common += 1;
+  const relative = [...Array.from({ length: from.length - common }, () => '..'), ...to.slice(common)].join('/');
+  return relative || (to[to.length - 1] ?? attachmentRelPath);
+}
+
 export function isPasteExtension(ext: string): boolean {
   return PASTE_EXT.has(ext.toLowerCase());
 }

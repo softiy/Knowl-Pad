@@ -3,6 +3,8 @@
 //! `attachment_import` 的 source 是用户授权的外部路径（SEC-02 明示例外）；写入始终只落在
 //! Vault 内经 PathGuard 校验的 target_dir 下。
 
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -89,7 +91,23 @@ fn candidate_path(
     Ok((abs, rel))
 }
 
-/// 选一个**不存在**的目标并写入；已有同名时按 FR-ATTACH-05 追加 ` 1`、` 2`… ，绝不覆盖。
+/// 以 `create_new` 占位写入：同名并发时只有一个线程能成功，另一个必须继续找编号（FR-ATTACH-05）。
+fn create_new_file(abs: &Path, rel: &str, bytes: &[u8]) -> Result<bool, AppError> {
+    let mut file = match OpenOptions::new().write(true).create_new(true).open(abs) {
+        Ok(file) => file,
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        Err(err) => return Err(AppError::io_at(rel, &err)),
+    };
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    if let Err(err) = written {
+        drop(file);
+        let _ = std::fs::remove_file(abs);
+        return Err(AppError::io_at(rel, &err));
+    }
+    Ok(true)
+}
+
+/// 选一个**不存在**的目标并原子占位写入；已有同名时按 FR-ATTACH-05 追加 ` 1`、` 2`…，绝不覆盖。
 pub(crate) fn write_new_attachment(
     root: &Path,
     raw_dir: Option<&str>,
@@ -101,42 +119,32 @@ pub(crate) fn write_new_attachment(
     let dir_rel = normalize_target_dir(raw_dir)?;
     let _ = resolve_target_dir(root, raw_dir)?; // 确保目录存在并校验
     let guard = PathGuard::new(root)?;
-    let (mut abs, mut rel) = candidate_path(&guard, &dir_rel, name)?;
-    let mut renamed = false;
-    if abs.exists() {
-        if on_conflict == ConflictOn::Cancel {
+    let (stem, ext) = split_stem_ext(name);
+    for i in 0..=9999u32 {
+        let candidate = if i == 0 {
+            name.to_string()
+        } else if ext.is_empty() {
+            format!("{stem} {i}")
+        } else {
+            format!("{stem} {i}.{ext}")
+        };
+        let (abs, rel) = candidate_path(&guard, &dir_rel, &candidate)?;
+        if create_new_file(&abs, &rel, bytes)? {
+            let mtime_ms = note_io::mtime_ms(&abs)?;
+            let final_name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
+            return Ok(ImportResult {
+                rel_path: rel,
+                name: final_name,
+                size_bytes: bytes.len() as u64,
+                mtime_ms,
+                renamed: i > 0,
+            });
+        }
+        if i == 0 && on_conflict == ConflictOn::Cancel {
             return Err(AppError::FileExists(rel));
         }
-        let (stem, ext) = split_stem_ext(name);
-        renamed = true;
-        let mut found = None;
-        for i in 1..=9999u32 {
-            let candidate = if ext.is_empty() {
-                format!("{stem} {i}")
-            } else {
-                format!("{stem} {i}.{ext}")
-            };
-            let (cand_abs, cand_rel) = candidate_path(&guard, &dir_rel, &candidate)?;
-            if !cand_abs.exists() {
-                found = Some((cand_abs, cand_rel));
-                break;
-            }
-        }
-        let (some_abs, some_rel) =
-            found.ok_or_else(|| AppError::FileExists(format!("{rel} 的可选名称已用尽")))?;
-        abs = some_abs;
-        rel = some_rel;
     }
-    note_io::atomic_write(&abs, bytes)?;
-    let mtime_ms = note_io::mtime_ms(&abs)?;
-    let final_name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
-    Ok(ImportResult {
-        rel_path: rel,
-        name: final_name,
-        size_bytes: bytes.len() as u64,
-        mtime_ms,
-        renamed,
-    })
+    Err(AppError::FileExists(format!("{name} 的可选名称已用尽")))
 }
 
 pub(crate) fn import_source(

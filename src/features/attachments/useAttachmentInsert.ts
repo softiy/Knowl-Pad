@@ -3,6 +3,7 @@ import { attachmentImport, attachmentPasteImage, type ImportResult } from '@core
 import { asKpError } from '@core/ipc/errors';
 import {
   attachmentEmbed, attachmentTargetDir, bytesToBase64, extensionOf, isPasteExtension, mimeImageExtension,
+  relativeAttachmentPath,
 } from './logic';
 import { loadAttachmentSettings } from './settings';
 
@@ -19,9 +20,10 @@ export function createAttachmentInserter(ports: AttachmentInsertPorts) {
     return false;
   }
 
-  function insertResult(result: ImportResult): boolean {
-    if (!ports.insertText(attachmentEmbed(result.name))) {
-      ports.onError(`无法在光标处插入附件引用：${attachmentEmbed(result.name)}`);
+  function insertResult(result: ImportResult, noteRelPath: string): boolean {
+    const target = relativeAttachmentPath(noteRelPath, result.relPath);
+    if (!ports.insertText(attachmentEmbed(target))) {
+      ports.onError(`无法在光标处插入附件引用：${attachmentEmbed(target)}`);
       return false;
     }
     return true;
@@ -37,7 +39,7 @@ export function createAttachmentInserter(ports: AttachmentInsertPorts) {
       const dir = attachmentTargetDir(settings.policy, settings.dir, note);
       for (const path of paths) {
         const result = await attachmentImport(path, dir, 'renameNew');
-        if (!insertResult(result)) return false;
+        if (!insertResult(result, note)) return false;
       }
       return true;
     } catch (err) { return fail(err); }
@@ -55,7 +57,7 @@ export function createAttachmentInserter(ports: AttachmentInsertPorts) {
       const dir = attachmentTargetDir(settings.policy, settings.dir, note);
       const bytes = await file.arrayBuffer();
       const result = await attachmentPasteImage(bytesToBase64(bytes), ext, dir);
-      return insertResult(result);
+      return insertResult(result, note);
     } catch (err) { return fail(err); }
   }
 

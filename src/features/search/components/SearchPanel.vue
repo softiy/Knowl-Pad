@@ -33,12 +33,18 @@ function onMode(event: Event): void {
   store.setMatchMode((event.target as HTMLSelectElement).value as 'all' | 'any');
 }
 
+/** 用户以 Enter/点击正式打开一条结果后才确认查询历史（避免防抖中间词灌满历史）。 */
+function openResult(relPath: string, line: number, range?: { start: number; end: number }): void {
+  void store.recordCurrentSearch();
+  emit('open', relPath, line, range);
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'ArrowDown') store.moveSelection(1);
   else if (event.key === 'ArrowUp') store.moveSelection(-1);
   else if (event.key === 'Enter') {
     const item = store.selectedItem();
-    if (item) emit('open', item.relPath, store.hitLineFor(item), store.hitRangeFor(item));
+    if (item) openResult(item.relPath, store.hitLineFor(item), store.hitRangeFor(item));
   } else if (event.key === 'Escape') emit('close');
   else return;
   event.preventDefault();
@@ -114,7 +120,7 @@ defineExpose({ focusInput });
         :item="item"
         :expanded="store.expanded.includes(item.relPath)"
         :selected="i === store.selected"
-        @open="(relPath, line, range) => emit('open', relPath, line, range)"
+        @open="openResult"
         @toggle="(relPath) => store.toggleExpand(relPath)"
       />
     </ul>

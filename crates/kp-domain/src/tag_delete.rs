@@ -34,7 +34,8 @@ fn token_matches(text: &str, target: &str) -> bool {
 
 fn byte_range_to_lines(content: &str, start: usize, end: usize) -> (usize, usize) {
     let line_of = |offset: usize| content[..offset.min(content.len())].matches('\n').count();
-    (line_of(start), line_of(end))
+    // `range.end` 含闭合行换行；inclusive 的 last 应是闭合行号，不能扫到正文第一行。
+    (line_of(start), line_of(end.saturating_sub(1)))
 }
 
 /// 删除 tags 字段中的匹配项：支持 `[a, b]`、单值与块状 `- a` 三种写法（同 rename）。
@@ -62,6 +63,7 @@ fn delete_frontmatter_lines(
             in_block_list = false;
         }
         if let Some(rest) = trimmed.strip_prefix("tags:") {
+            let head_ws = &rest[..rest.len() - rest.trim_start().len()];
             let value = rest.trim();
             if value.is_empty() {
                 in_block_list = true;
@@ -81,9 +83,9 @@ fn delete_frontmatter_lines(
                     hits += removed;
                     let indent = &line[..line.len() - line.trim_start().len()];
                     let tail = if bracketed {
-                        format!("tags:[{}]", kept.join(","))
+                        format!("tags:{head_ws}[{}]", kept.join(","))
                     } else {
-                        "tags: []".to_string()
+                        format!("tags:{head_ws}[]")
                     };
                     lines[index] = format!("{indent}{tail}");
                 }
@@ -173,10 +175,14 @@ mod tests {
     #[test]
     fn deletes_frontmatter_flow_block_and_scalar_shapes() {
         let flow = delete_tags("---\ntags: [old, 其他, old/子]\n---\n正文\n", "old");
-        assert_eq!(flow.new_content, "---\ntags:[ 其他]\n---\n正文\n");
+        assert_eq!(flow.new_content, "---\ntags: [ 其他]\n---\n正文\n");
         assert_eq!(flow.hits, 2);
-        let block = delete_tags("---\ntags:\n  - old\n  - 其他\n---\n", "old");
-        assert_eq!(block.new_content, "---\ntags:\n\n  - 其他\n---\n");
+        let reparsed = md_parse::frontmatter::scan(&flow.new_content)
+            .data
+            .expect("frontmatter 仍应可解析");
+        assert_eq!(reparsed.tags, vec!["其他"]);
+        let block = delete_tags("---\ntags:\n  - old\n  - 其他\n---\n- old\n", "old");
+        assert_eq!(block.new_content, "---\ntags:\n\n  - 其他\n---\n- old\n");
         let scalar = delete_tags("---\ntags: old\n---\n", "old");
         assert_eq!(scalar.new_content, "---\ntags: []\n---\n");
     }

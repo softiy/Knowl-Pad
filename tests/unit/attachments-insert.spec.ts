@@ -30,12 +30,13 @@ describe('createAttachmentInserter（M6 附件插入）', () => {
     expect(onError).toHaveBeenCalledWith(null);
   });
 
-  it('vaultRoot 策略把可配置目录传下去；无打开笔记直接报错且不调用 IPC', async () => {
+  it('vaultRoot 策略把可配置目录传下去；嵌套笔记的引用按当前笔记目录相对寻址；无打开笔记直接报错且不调用 IPC', async () => {
     hoisted.load.mockResolvedValue({ policy: 'vaultRoot', dir: 'assets' });
-    hoisted.imp.mockResolvedValue(result('x.png'));
-    const { ports: p } = ports();
+    hoisted.imp.mockResolvedValue({ ...result('x.png'), relPath: 'assets/x.png' });
+    const { ports: p, inserted } = ports();
     await createAttachmentInserter(p).insertPaths(['C:/x.png']);
     expect(hoisted.imp).toHaveBeenCalledWith('C:/x.png', 'assets', 'renameNew');
+    expect(inserted).toEqual(['![[../assets/x.png]]']);
     const none = ports({ active: null });
     expect(await createAttachmentInserter(none.ports).insertPaths(['C:/x.png'])).toBe(false);
     expect(hoisted.imp).toHaveBeenCalledTimes(1);
@@ -56,12 +57,12 @@ describe('createAttachmentInserter（M6 附件插入）', () => {
 
   it('insertClipboardImage：按 MIME 规范扩展名并把 base64 交给 attachmentPasteImage', async () => {
     hoisted.load.mockResolvedValue({ policy: 'noteAssets', dir: 'attachments' });
-    hoisted.paste.mockResolvedValue(result('Pasted image 1.png'));
+    hoisted.paste.mockResolvedValue({ ...result('Pasted image 1.png'), relPath: 'notes/a.assets/Pasted image 1.png' });
     const p = ports();
     const file = { name: 'clip.png', type: 'image/png', arrayBuffer: async () => new TextEncoder().encode('hello').buffer } as File;
     expect(await createAttachmentInserter(p.ports).insertClipboardImage(file)).toBe(true);
     expect(hoisted.paste).toHaveBeenCalledWith('aGVsbG8=', 'png', 'notes/a.assets');
-    expect(p.inserted).toEqual(['![[Pasted image 1.png]]']);
+    expect(p.inserted).toEqual(['![[a.assets/Pasted image 1.png]]']);
     const svg = { name: 'x.svg', type: 'image/svg+xml', arrayBuffer: async () => new ArrayBuffer(0) } as File;
     expect(await createAttachmentInserter(p.ports).insertClipboardImage(svg)).toBe(false);
     expect(hoisted.paste).toHaveBeenCalledTimes(1);

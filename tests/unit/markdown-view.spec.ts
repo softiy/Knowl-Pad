@@ -244,4 +244,10 @@ describe('MarkdownView：链接状态与点击语义（FR-EDITOR-25 / FR-EDITOR-
     expect(attachments.open).toHaveBeenCalledWith('docs/manual.pdf');
     expect(external.openExternal).not.toHaveBeenCalled();
   });
+
+  it('FR-ATTACH-07：嵌套笔记里的相对 PDF 嵌入按当前笔记目录解析成 Vault 相对路径再打开', async () => {
+    const wrapper = await mountWith('![[../assets/manual.pdf]]', 'notes/sub/a.md');
+    await wrapper.find('[data-kp-embed-pdf]').trigger('click');
+    expect(attachments.open).toHaveBeenCalledWith('notes/assets/manual.pdf');
+  });
 });

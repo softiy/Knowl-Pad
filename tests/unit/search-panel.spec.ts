@@ -221,13 +221,16 @@ describe('搜索面板（FR-SEARCH-01~11）', () => {
     expect(hoisted.fulltext.mock.calls[1]?.[2]).toMatchObject({ offset: 2 });
   });
 
-  it('键盘：↓ 移动选中项、Enter 打开（FR-SEARCH-07 的键盘通路）', async () => {
+  it('键盘：↓ 移动选中项、Enter 打开（FR-SEARCH-07 的键盘通路）；打开才确认搜索历史', async () => {
     const wrapper = mount(SearchPanel);
     await typeInto(wrapper, 'beta');
+    expect(hoisted.fulltext.mock.calls[0]?.[1]).toMatchObject({ recordHistory: false });
     const input = wrapper.find('[data-testid="search-input"]');
     await input.trigger('keydown', { key: 'ArrowDown' });
     await input.trigger('keydown', { key: 'Enter' });
+    await flushPromises();
     expect(wrapper.emitted('open')?.[0]).toEqual(['notes/other.md', 2, { start: 0, end: 4 }]);
+    expect(hoisted.fulltext.mock.calls.some((c) => (c[1] as { recordHistory?: boolean }).recordHistory === true)).toBe(true);
   });
 
   it('Esc ⇒ emit close；关闭按钮同理', async () => {

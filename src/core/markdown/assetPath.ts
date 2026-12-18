@@ -71,6 +71,24 @@ function noteDirSegments(noteRelPath: string): string[] | null {
 }
 
 /**
+ * 当前笔记里的相对 src（含 `..`）⇒ Vault 相对路径；远程/绝对/越界返回 null。
+ * PDF 的 `attachment_open` 需要 Vault 相对路径，故与 asset URL 共用这一条路径归一。
+ */
+export function resolveVaultRelativePath(noteRelPath: string, src: string): string | null {
+  const raw = src.trim();
+  if (!raw) return null;
+  if (isRemoteOrProtocol(raw)) return null;
+  const decoded = decodePath(raw);
+  if (decoded === '' || hasControlChars(decoded)) return null;
+  if (isRemoteOrProtocol(decoded) || decoded.startsWith('/')) return null;
+  const base = noteDirSegments(noteRelPath);
+  if (base === null) return null;
+  const segments = joinSegments(base, decoded);
+  if (segments === null || segments.length === 0) return null;
+  return segments.join('/');
+}
+
+/**
  * 解析阅读态本地图片的 src 为**绝对路径**（交给 asset 协议读取）。
  *
  * @param vaultRoot 当前 Vault 的绝对根目录（来自 `vault_current`，如 `C:\\Users\\me\\vault`）
@@ -80,18 +98,10 @@ function noteDirSegments(noteRelPath: string): string[] | null {
  */
 export function resolveAssetSrc(vaultRoot: string, noteRelPath: string, src: string): string | null {
   const root = vaultRoot.trim();
-  const raw = src.trim();
-  if (!root || !raw) return null;
-  // 先看原文再看解码后：`https%3A%2F%2F...` 解码后是协议 URL，也不能当本地路径
-  if (isRemoteOrProtocol(raw)) return null;
-  const decoded = decodePath(raw);
-  if (decoded === '' || hasControlChars(decoded)) return null;
-  if (isRemoteOrProtocol(decoded) || decoded.startsWith('/')) return null;
-
-  const base = noteDirSegments(noteRelPath);
-  if (base === null) return null;
-  const segments = joinSegments(base, decoded);
-  if (segments === null || segments.length === 0) return null;
+  if (!root) return null;
+  const relative = resolveVaultRelativePath(noteRelPath, src);
+  if (relative === null) return null;
+  const segments = relative.split('/');
 
   // 分隔符跟随 Vault 根（Windows 用 `\\`，其余用 `/`）：Windows 的 convertFileSrc 会把
   // 反斜杠编码成 %5C，asset 协议按平台语义还原；混用分隔符虽然多数能读，但没必要赌。

@@ -167,11 +167,14 @@ describe('搜索 store：入口开关与派生（FR-SEARCH-01/40）', () => {
     expect(hoisted.fulltext).toHaveBeenCalledTimes(2);
   });
 
-  it('FR-SEARCH-10：首屏搜索带 recordHistory=true 并刷新历史；openPanel 读历史；clear 清空', async () => {
+  it('FR-SEARCH-10：防抖/排序查询默认不写历史；确认一次查询才写；openPanel 读历史；clear 清空', async () => {
     hoisted.fulltext.mockResolvedValue(emptyPage);
     hoisted.historyGet.mockResolvedValue(['alpha']);
     const s = useSearchStore();
     s.query = 'alpha'; await s.runFulltext(0); await flushPromises();
+    expect(hoisted.fulltext.mock.calls.at(-1)?.[1]).toMatchObject({ recordHistory: false });
+    expect(s.history).toEqual([]);
+    await s.recordCurrentSearch(); await flushPromises();
     expect(hoisted.fulltext.mock.calls.at(-1)?.[1]).toMatchObject({ recordHistory: true });
     expect(s.history).toEqual(['alpha']);
     await s.clearHistory();
