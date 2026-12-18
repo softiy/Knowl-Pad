@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attachmentEmbed, attachmentTargetDir, attachmentType, attachmentTypeIcon, bytesToBase64, extensionOf, isPasteExtension,
-  mimeImageExtension, normalizeAttachmentDir, normalizeAttachmentPolicy,
+  mimeImageExtension, normalizeAttachmentDir, normalizeAttachmentPolicy, relativeAttachmentPath,
 } from '@features/attachments/logic';
 
 describe('附件类型/存储策略（FR-ATTACH-01/02、D-58）', () => {
@@ -43,5 +43,12 @@ describe('附件类型/存储策略（FR-ATTACH-01/02、D-58）', () => {
     const bytes = new TextEncoder().encode('hello').buffer;
     expect(bytesToBase64(bytes)).toBe('aGVsbG8=');
     expect(attachmentEmbed('diagram 1.png')).toBe('![[diagram 1.png]]');
+  });
+  it('relativeAttachmentPath：同目录/跨目录/向上，与 asset 解析后的 Vault 相对路径一致', async () => {
+    expect(relativeAttachmentPath('notes/a.md', 'notes/a.assets/x.png')).toBe('a.assets/x.png');
+    expect(relativeAttachmentPath('notes/a.md', 'assets/x.png')).toBe('../assets/x.png');
+    expect(relativeAttachmentPath('a.md', 'notes/a.assets/x.png')).toBe('notes/a.assets/x.png');
+    const { resolveAssetSrc } = await import('@core/markdown/assetPath');
+    expect(resolveAssetSrc('C:/vault', 'notes/a.md', relativeAttachmentPath('notes/a.md', 'assets/x.png'))).toBe('C:/vault/assets/x.png');
   });
 });

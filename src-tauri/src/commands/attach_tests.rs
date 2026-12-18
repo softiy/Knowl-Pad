@@ -2,7 +2,7 @@
 //! 主证据：AC-ATTACH-02（同名自动编号、逐字节不覆盖）、附件导入/粘贴的路径与内容负例、未引用清单。
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Barrier};
 
 use base64::Engine as _;
 
@@ -250,4 +250,54 @@ fn attachments_commands_report_vault_not_open() {
     assert_eq!(err.0.code(), "E_VAULT_NOT_OPEN");
     let err = attachment_unreferenced_list_impl(&state).expect_err("无 vault");
     assert_eq!(err.0.code(), "E_VAULT_NOT_OPEN");
+}
+
+/// FR-ATTACH-05：两个线程同时导入同名附件，必须一个拿原名、一个拿 1 号，内容均完整且无覆盖。
+#[test]
+fn concurrent_same_name_imports_create_new_and_never_overwrite_each_other() {
+    let vault = tempfile::tempdir().expect("临时目录");
+    let root = vault.path().to_path_buf();
+    for round in 0..8 {
+        let dir = format!("race{round}");
+        let barrier = Barrier::new(2);
+        let results = std::thread::scope(|scope| {
+            let h1 = scope.spawn(|| {
+                barrier.wait();
+                crate::commands::attach_fs::write_new_attachment(
+                    &root,
+                    Some(&dir),
+                    "same.png",
+                    b"CONTENT-A",
+                    crate::commands::attach_fs::ConflictOn::RenameNew,
+                )
+            });
+            let h2 = scope.spawn(|| {
+                barrier.wait();
+                crate::commands::attach_fs::write_new_attachment(
+                    &root,
+                    Some(&dir),
+                    "same.png",
+                    b"CONTENT-B",
+                    crate::commands::attach_fs::ConflictOn::RenameNew,
+                )
+            });
+            [
+                h1.join().expect("join").expect("one"),
+                h2.join().expect("join").expect("two"),
+            ]
+        });
+        let mut names: Vec<_> = results.iter().map(|r| r.name.clone()).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            vec!["same 1.png".to_string(), "same.png".to_string()],
+            "round {round}: names={names:?}"
+        );
+        let mut contents: Vec<Vec<u8>> = results
+            .iter()
+            .map(|r| std::fs::read(root.join(&r.rel_path)).expect("读结果"))
+            .collect();
+        contents.sort();
+        assert_eq!(contents, vec![b"CONTENT-A".to_vec(), b"CONTENT-B".to_vec()]);
+    }
 }

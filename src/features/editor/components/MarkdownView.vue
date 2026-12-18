@@ -4,6 +4,7 @@ import { renderMarkdown } from '@core/markdown/renderer';
 import { applyLinkStatus, dstRelPathOf, loadLinkStatus, type LinkStatusIndex } from '@core/markdown/linkStatus';
 import { openExternal } from '@core/ipc/externalCommands';
 import { attachmentOpen } from '@core/ipc/attachCommands';
+import { resolveVaultRelativePath } from '@core/markdown/assetPath';
 import { asKpError } from '@core/ipc/errors';
 import KpSafeHtml from '@shared/components/KpSafeHtml.vue';
 
@@ -135,8 +136,9 @@ function handleActivate(event: Event): void {
   const pdf = target?.closest('[data-kp-embed-pdf]');
   if (pdf) {
     const relPath = pdf.getAttribute('data-kp-embed-pdf') ?? '';
-    if (relPath) {
-      void attachmentOpen(relPath).catch((err: unknown) => {
+    const vaultRelative = relPath ? resolveVaultRelativePath(props.relPath ?? '', relPath) : null;
+    if (vaultRelative) {
+      void attachmentOpen(vaultRelative).catch((err: unknown) => {
         console.warn(`打开 PDF 附件失败：${asKpError(err).message}`);
       });
     }

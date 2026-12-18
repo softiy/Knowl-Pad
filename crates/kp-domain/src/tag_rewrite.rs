@@ -134,7 +134,8 @@ pub fn rewrite_tags(content: &str, from_norm: &str, to: &str) -> TagRewriteOutco
 /// 把字节偏移换算成 0 基的行号区间（frontmatter 块的字节范围 → 行范围）。
 fn byte_range_to_lines(content: &str, start: usize, end: usize) -> (usize, usize) {
     let line_of = |offset: usize| content[..offset.min(content.len())].matches('\n').count();
-    (line_of(start), line_of(end))
+    // `range.end` 含闭合行换行；inclusive 的 last 应是闭合行号，不能扫到正文第一行。
+    (line_of(start), line_of(end.saturating_sub(1)))
 }
 
 /// 在 frontmatter 块的行区间里改写 tags 键的值，返回改动**处数**。

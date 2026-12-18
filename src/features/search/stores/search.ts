@@ -89,7 +89,7 @@ export const useSearchStore = defineStore('search', () => {
     else expanded.value.push(relPath);
   }
 
-  async function runFulltext(offset: number): Promise<void> {
+  async function runFulltext(offset: number, recordHistory = false): Promise<void> {
     const q = query.value.trim();
     const id = fulltextGuard.next();
     if (!q) {
@@ -104,7 +104,7 @@ export const useSearchStore = defineStore('search', () => {
     try {
       const page = await searchFulltext(
         q,
-        { sort: sort.value, matchMode: matchMode.value, recordHistory: offset === 0 },
+        { sort: sort.value, matchMode: matchMode.value, recordHistory: recordHistory && offset === 0 },
         { offset, limit: PAGE_SIZE },
       );
       if (!fulltextGuard.isCurrent(id)) return; // 过期响应：整包丢弃（FR-SEARCH-08）
@@ -112,7 +112,7 @@ export const useSearchStore = defineStore('search', () => {
       total.value = page.total;
       searched.value = true;
       selected.value = results.value.length > 0 ? 0 : -1;
-      if (offset === 0) void refreshHistory();
+      if (recordHistory && offset === 0) void refreshHistory();
     } catch (err) {
       if (!fulltextGuard.isCurrent(id)) return;
       error.value = classifySearchError(err);
@@ -185,6 +185,17 @@ export const useSearchStore = defineStore('search', () => {
     quickSelected.value = nextIndex(quickSelected.value, quickItems.value.length, delta);
   }
 
+  /** 用户真正确认了一次查询（Enter/点击结果/复用历史）时才记：防抖中间态和排序切换不能灌满历史。 */
+  async function recordCurrentSearch(): Promise<void> {
+    const q = query.value.trim(); if (!q) return;
+    try {
+      await searchFulltext(q, { sort: sort.value, matchMode: matchMode.value, recordHistory: true }, { offset: 0, limit: 1 });
+      await refreshHistory();
+    } catch (err) {
+      console.warn('记录搜索历史失败', asKpError(err).message);
+    }
+  }
+
   async function refreshHistory(): Promise<void> {
     try { history.value = await searchHistoryGet(); historyError.value = null; }
     catch (err) { historyError.value = asKpError(err).message; }
@@ -229,7 +240,7 @@ export const useSearchStore = defineStore('search', () => {
     searched, error, expanded, selected, quickQuery, quickItems, quickSelected,
     isEmpty, hasMore,
     hitLineFor, hitRangeFor, snippetsOf, toggleExpand, setQuery, setSort, setMatchMode,
-    loadMore, moveSelection, runFulltext, setQuickQuery, moveQuickSelection,
+    loadMore, moveSelection, runFulltext, recordCurrentSearch, setQuickQuery, moveQuickSelection,
     openPanel, closePanel, openQuickOpen, closeQuickOpen, runQuick,
     selectedItem, selectedQuick, history, historyError, refreshHistory, clearHistory,
   };
