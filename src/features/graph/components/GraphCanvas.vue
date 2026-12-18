@@ -78,16 +78,20 @@ function runLayout(): void {
   cy.one('layoutstop', () => {
     requestAnimationFrame(() => performance.mark('kp-graph:layoutstop'));
   });
+  performance.mark('kp-graph:layout-start');
   cy.layout(LAYOUT).run();
+  performance.mark('kp-graph:layout-return');
 }
 
 function mountGraph(): void {
   if (container.value === null) return;
+  performance.mark('kp-graph:mount-start');
   cy = cytoscape({
     container: container.value,
     elements: buildGraphElements(props.data, props.colorBy) as unknown as ElementDefinition[],
     style: STYLES, layout: { name: 'preset' }, minZoom: 0.1, maxZoom: 3, wheelSensitivity: 0.2,
   });
+  performance.mark('kp-graph:cy-created');
   cy.on('mouseover', 'node', onOver);
   cy.on('mouseout', 'node', onOut);
   cy.on('tap', 'node', onClick);
