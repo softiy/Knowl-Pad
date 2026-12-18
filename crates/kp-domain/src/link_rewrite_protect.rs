@@ -12,7 +12,8 @@ pub fn protected_ranges(content: &str) -> Vec<(usize, usize)> {
 
     // frontmatter：只在文件开头
     if content.starts_with("---") {
-        let mut idx = 3usize;
+        // idx 从 0 开始（与 split_inclusive 的行长累计一致）；旧值 3 会把 frontmatter 后前 3 个字节误当受保护。
+        let mut idx = 0usize;
         let mut first = true;
         for line in content.split_inclusive('\n') {
             idx += line.len();
