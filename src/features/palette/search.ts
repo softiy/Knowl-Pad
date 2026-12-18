@@ -7,7 +7,7 @@
 import Fuse, { type IFuseOptions } from 'fuse.js';
 import type { PaletteCommand } from './registry';
 
-/** 空查询时默认展示的条数（FR-PALETTE-04 的 N 取 12；可展开是 P1，未做）。 */
+/** 每组默认展示的条数（FR-PALETTE-04 的 N 取 12；展开由 store 的 expanded 处理）。 */
 export const PAGE_SIZE = 12;
 
 const OPTIONS: IFuseOptions<PaletteCommand> = {

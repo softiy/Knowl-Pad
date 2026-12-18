@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import {
   COMMANDS,
   EDITOR_REASON,
@@ -13,6 +13,15 @@ import {
   type PaletteContext,
 } from '@features/palette';
 import CommandPalette from '@features/palette/components/CommandPalette.vue';
+
+const pref = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
+vi.mock('@core/ipc/commands', () => ({ preferenceGet: pref.get }));
+vi.mock('@core/ipc/preferences', () => ({ schedulePreferenceSet: pref.set }));
+
+beforeEach(() => {
+  pref.get.mockReset().mockResolvedValue({ values: {} });
+  pref.set.mockReset();
+});
 
 const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
   hasActiveNote: false,
@@ -148,6 +157,35 @@ describe('命令面板状态机（FR-PALETTE-06/07）', () => {
     expect(ok).toBe(false);
     expect(actions.saveNote).not.toHaveBeenCalled();
     expect(store.error).toBe(EDITOR_REASON);
+  });
+
+  it('FR-PALETTE-04：默认每组最多 12 条，可展开全部且保留分组标题', async () => {
+    const store = usePaletteStore();
+    store.open();
+    expect(store.results).toHaveLength(12);
+    expect(store.canExpand).toBe(true);
+    store.expand();
+    expect(store.results).toHaveLength(COMMANDS.length);
+    await store.setQuery('baocun');
+    expect(store.canExpand).toBe(false);
+    const wrapper = mount(CommandPalette);
+    expect(wrapper.get('[data-testid="palette-group"]').text()).toBe('命令');
+    wrapper.unmount();
+  });
+
+  it('FR-PALETTE-09：读全局偏好里的最近使用并加权；成功执行后写回', async () => {
+    pref.get.mockResolvedValue({ values: { 'palette.recent': ['palette.search'] } });
+    const actions = stubActions();
+    const store = usePaletteStore();
+    store.configure(actions);
+    store.open(ctx());
+    await flushPromises();
+    expect(store.results[0]?.id).toBe('palette.search');
+    store.setQuery('baocunquanbu');
+    await store.execute();
+    expect(pref.set).toHaveBeenCalledWith({ 'palette.recent': ['palette.save-all', 'palette.search'] });
+    store.open(ctx());
+    expect(store.results[0]?.id).toBe('palette.save-all');
   });
 
   it('上下移动是环形的', () => {

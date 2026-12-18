@@ -14,7 +14,8 @@ import {
   type PaletteCommand,
   type PaletteContext,
 } from './registry';
-import { PAGE_SIZE, createCommandIndex } from './search';
+import { createCommandIndex } from './search';
+import { createPaletteRecency, createPaletteViews } from './recent';
 
 export const usePaletteStore = defineStore('palette', () => {
   const isOpen = ref(false);
@@ -24,16 +25,9 @@ export const usePaletteStore = defineStore('palette', () => {
   const context = ref<PaletteContext>({ hasActiveNote: false, hasVault: false, mode: 'edit', includeHidden: false });
   let actions: PaletteActions | null = null;
   const index = createCommandIndex(COMMANDS);
-
-  /** 过滤后的候选（含不可用项：置灰 + 原因，见 FR-PALETTE-08 的展示口径）。 */
-  const results = computed<PaletteCommand[]>(() => {
-    const trimmed = query.value.trim();
-    if (trimmed === '') return COMMANDS.slice(0, PAGE_SIZE);
-    return index
-      .search(trimmed)
-      .slice(0, PAGE_SIZE)
-      .map((hit) => hit.item);
-  });
+  /** FR-PALETTE-09：第一次 open 时异步取；按最近顺序加权，和 Fuse 原生分数相同时最近用过的在前。 */
+  const recency = createPaletteRecency();
+  const { results, canExpand, expand, reset: resetExpanded } = createPaletteViews(query, index, recency);
 
   const activeCommand = computed<PaletteCommand | null>(() => results.value[activeIndex.value] ?? null);
 
@@ -46,7 +40,9 @@ export const usePaletteStore = defineStore('palette', () => {
     isOpen.value = true;
     query.value = '';
     activeIndex.value = 0;
+    resetExpanded();
     error.value = null;
+    void recency.hydrate();
   }
 
   function close(): void {
@@ -57,6 +53,7 @@ export const usePaletteStore = defineStore('palette', () => {
   function setQuery(value: string): void {
     query.value = value;
     activeIndex.value = 0;
+    resetExpanded();
   }
 
   function move(delta: number): void {
@@ -83,6 +80,7 @@ export const usePaletteStore = defineStore('palette', () => {
     }
     try {
       await command.run(actions);
+      recency.record(command.id);
       close();
       return true;
     } catch (err) {
@@ -98,6 +96,8 @@ export const usePaletteStore = defineStore('palette', () => {
     error,
     context,
     results,
+    canExpand,
+    expand,
     activeCommand,
     configure,
     open,
