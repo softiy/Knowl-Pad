@@ -1,8 +1,9 @@
 {
-  "date": "2026-12-18T05:04:53.997Z",
+  "date": "2026-12-18T05:09:19.979Z",
   "statsBefore": "节点 1 · 边 0",
-  "rafCountIdle": 167,
-  "rafCountAfterStop": 166,
+  "rafCountIdle": 166,
+  "rafCountAfterStop": 167,
+  "rafAfterClose": 0,
   "interactions": {
     "zoom0": 3,
     "zoom1": 2.864977758064308,
