@@ -58,18 +58,19 @@ pub fn ambiguous_rows(pool: &DbPool) -> Result<Vec<AmbiguousRow>, AppError> {
     pool.with_reader(|conn| {
         let mut stmt = conn
             .prepare(
-                // 一并取回各条的 link.id：面板要逐条"指定目标"，而 link_resolve_ambiguous 收的是 link_id
-                "SELECT target_ref, COUNT(*), group_concat(id) FROM link WHERE status = 'ambiguous' \
-                 GROUP BY target_ref ORDER BY target_ref",
+                // 一并取回各条的 link.id：面板要逐条"指定目标"，而 link_resolve_ambiguous 收的是 link_id。
+                // 同时取 DEBT-26 的候选 JSON（多行 '|' 分隔）；空数组时回退旧查询以兼容测试夹具。
+                "SELECT target_ref, COUNT(*), group_concat(id), group_concat(ambiguous_candidates, '|') FROM link \
+                 WHERE status = 'ambiguous' GROUP BY target_ref ORDER BY target_ref",
             )
             .map_err(|e| AppError::db_with("准备歧义查询失败", &e))?;
-        let groups: Vec<(String, i64, Option<String>)> = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        let groups: Vec<(String, i64, Option<String>, Option<String>)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .map_err(|e| AppError::db_with("执行歧义查询失败", &e))?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| AppError::db_with("读取歧义结果失败", &e))?;
         let mut out = Vec::new();
-        for (target_ref, ref_count, ids) in groups {
+        for (target_ref, ref_count, ids, stored_json) in groups {
             // 候选 = 与 target_ref 的最后一段（去 .md）大小写不敏感同名的笔记（FR-LINK-02 ②）
             let stem = target_ref
                 .rsplit('/')
@@ -82,11 +83,22 @@ pub fn ambiguous_rows(pool: &DbPool) -> Result<Vec<AmbiguousRow>, AppError> {
                      ORDER BY rel_path",
                 )
                 .map_err(|e| AppError::db_with("准备候选查询失败", &e))?;
-            let candidates: Vec<String> = cstmt
+            let mut candidates: Vec<String> = cstmt
                 .query_map(rusqlite::params![stem], |r| r.get::<_, String>(0))
                 .map_err(|e| AppError::db_with("执行候选查询失败", &e))?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| AppError::db_with("读取候选结果失败", &e))?;
+            drop(cstmt);
+            // DEBT-26：优先用索引期落库的候选 file.id；候选为空（旧夹具）才走上面的旧查询回退。
+            let mut stored_ids: Vec<i64> = stored_json.as_deref().unwrap_or_default()
+                .split('|').filter_map(|s| serde_json::from_str::<Vec<i64>>(s).ok()).flatten().collect();
+            stored_ids.sort_unstable(); stored_ids.dedup();
+            if !stored_ids.is_empty() {
+                let mut pstmt = conn.prepare("SELECT rel_path FROM file WHERE id = ?1")
+                    .map_err(|e| AppError::db_with("准备歧义候选路径查询", &e))?;
+                candidates = stored_ids.iter().filter_map(|id| pstmt.query_row([id], |r| r.get::<_, String>(0)).ok()).collect();
+                candidates.sort();
+            }
             // group_concat 返回逗号分隔；解析失败（理论上不会）时给空列表而不是 panic
             let link_ids: Vec<i64> = ids
                 .unwrap_or_default()

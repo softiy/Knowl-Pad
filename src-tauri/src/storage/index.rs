@@ -16,7 +16,9 @@ use std::path::Path;
 /// 旧库因此被判为过期并**整体丢弃重建**（§4.4 的文件级原子切换）；**不做也不该做 ALTER TABLE 增量迁移**：
 /// 索引是纯派生数据（PRD MIG-01），重建即恢复。判据见 `index_tests::file_tag_source_and_explicit_columns_exist`
 /// 与 `commands::tag_tests` 的 `include_children` 矩阵。
-pub const SCHEMA_VERSION: u32 = 2;
+/// **2026-12-18（M6）：2 → 3** —— `link.ambiguous_candidates`（JSON file.id 数组，DEBT-26）：
+/// 歧义候选随关系数据面落库，`link_ambiguous_list` 优先读该列；重建/增量裁决写回。
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// 解析器版本：**PRD §3.1 的任一 MD-* 解析规则（wikilink / tag / heading / frontmatter / block_id）
 /// 语义一变，就必须递增它** —— 它是 `IndexSignature` 的一部分，递增即让既有索引失效并重建

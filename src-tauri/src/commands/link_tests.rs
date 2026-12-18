@@ -113,6 +113,57 @@ fn ambiguous_lists_candidates_and_link_ids() {
 }
 
 #[test]
+fn debt_26_ambiguous_candidates_are_persisted_and_list_prefers_them() {
+    let (_d, state) = fixture(&[
+        ("f1/note.md", "# 一\n"),
+        ("f2/note.md", "# 二\n"),
+        ("src.md", "见 [[note]]\n"),
+    ]);
+    let pool = state.index_db().expect("pool");
+    let stored: String = pool
+        .with_reader(|conn| {
+            conn.query_row(
+                "SELECT ambiguous_candidates FROM link WHERE status = 'ambiguous'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| kp_domain::error::AppError::db_with("读候选列", &e))
+        })
+        .expect("存了候选 JSON");
+    let ids: Vec<i64> = serde_json::from_str(&stored).expect("JSON ids");
+    let mut paths: Vec<String> = Vec::new();
+    for id in &ids {
+        paths.push(
+            pool.with_reader(|conn| {
+                conn.query_row("SELECT rel_path FROM file WHERE id=?1", [id], |r| r.get(0))
+                    .map_err(|e| kp_domain::error::AppError::db_with("读候选路径", &e))
+            })
+            .expect("path"),
+        );
+    }
+    assert_eq!(
+        paths,
+        vec!["f1/note.md".to_string(), "f2/note.md".to_string()]
+    );
+    let only_first = serde_json::to_string(&vec![ids[0]]).expect("json");
+    pool.with_writer(move |conn| {
+        conn.execute(
+            "UPDATE link SET ambiguous_candidates=?1 WHERE status='ambiguous'",
+            [&only_first],
+        )
+        .map(|_| ())
+        .map_err(|e| kp_domain::error::AppError::db_with("改候选列", &e))
+    })
+    .expect("改");
+    let page = link_ambiguous_list_impl(&state).expect("清单");
+    assert_eq!(
+        page.items[0].candidates,
+        vec!["f1/note.md".to_string()],
+        "查询必须优先读已存储候选而不是重新按 stem 全量计算"
+    );
+}
+
+#[test]
 fn orphans_list_notes_without_links() {
     let (_d, state) = fixture(&[("solo.md", "没人引用我\n"), ("A.md", "# 甲\n")]);
     let page = link_orphan_list_impl(&state).expect("孤立清单");
