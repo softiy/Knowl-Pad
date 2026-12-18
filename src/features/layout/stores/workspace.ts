@@ -251,7 +251,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   // FR-LAYOUT-05：标签集合/激活项变化后防抖写 vault_state；scope 切换期间（sessionReady=false）绝不写。
   watch(
-    () => [editor.buffers.map((b) => b.relPath), editor.activeRelPath] as const,
+    () => [editor.buffers.map((b) => b.relPath), editor.activeRelPath, editor.scrollTops] as const,
     () => {
       if (!sessionReady) return;
       if (sessionTimer !== null) clearTimeout(sessionTimer);

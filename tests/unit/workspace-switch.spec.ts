@@ -55,6 +55,7 @@ const editorMock = vi.hoisted(() => ({
   closeAll: vi.fn(),
   openNoteInNewTab: vi.fn(async () => {}),
   activate: vi.fn(),
+  setScrollTops: vi.fn(),
 }));
 vi.mock('@features/editor', async () => {
   return {

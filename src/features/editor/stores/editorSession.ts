@@ -3,16 +3,23 @@
 import { vaultStateGet, vaultStateSet } from '@core/ipc/commands';
 
 export const EDITOR_SESSION_KEY = 'ui.editorSession';
-export interface EditorSessionSnapshot { tabs: string[]; active: string | null }
+export interface EditorSessionSnapshot {
+  tabs: string[];
+  active: string | null;
+  /** 按 relPath 记录的 CodeMirror 滚动位置（px）；旧存储没有此字段时按 {} 处理。 */
+  scroll: Record<string, number>;
+}
 export interface EditorSessionEditor {
   readonly buffers: readonly { relPath: string }[];
   readonly activeRelPath: string | null;
+  readonly scrollTops?: Readonly<Record<string, number>>;
   openNoteInNewTab(relPath: string): Promise<void>;
   activate(relPath: string): void;
+  setScrollTops(map: Record<string, number>): void;
 }
 
-const EMPTY: EditorSessionSnapshot = { tabs: [], active: null };
-export function emptyEditorSession(): EditorSessionSnapshot { return { tabs: [], active: null }; }
+const EMPTY: EditorSessionSnapshot = { tabs: [], active: null, scroll: {} };
+export function emptyEditorSession(): EditorSessionSnapshot { return { tabs: [], active: null, scroll: {} }; }
 
 /** 接收旧版本/坏数据：只保留非空、去重、上限 100 个 tab；active 必须仍存在。 */
 export function parseEditorSession(raw: unknown): EditorSessionSnapshot {
@@ -24,11 +31,23 @@ export function parseEditorSession(raw: unknown): EditorSessionSnapshot {
     ? [...new Set(obj.tabs.filter((t): t is string => typeof t === 'string' && t.length > 0))].slice(0, 100)
     : [];
   const active = typeof obj.active === 'string' && tabs.includes(obj.active) ? obj.active : null;
-  return { tabs, active };
+  const rawScroll = (obj as { scroll?: unknown }).scroll;
+  const scroll: Record<string, number> = {};
+  if (typeof rawScroll === 'object' && rawScroll !== null) {
+    for (const [key, value] of Object.entries(rawScroll as Record<string, unknown>)) {
+      if (tabs.includes(key) && typeof value === 'number' && Number.isFinite(value) && value >= 0) scroll[key] = Math.round(value);
+    }
+  }
+  return { tabs, active, scroll };
 }
 
 export function snapshotEditorSession(editor: EditorSessionEditor): EditorSessionSnapshot {
-  return { tabs: editor.buffers.map((b) => b.relPath), active: editor.activeRelPath };
+  const tabs = editor.buffers.map((b) => b.relPath);
+  const scroll: Record<string, number> = {};
+  for (const [relPath, top] of Object.entries(editor.scrollTops ?? {})) {
+    if (tabs.includes(relPath) && Number.isFinite(top) && top >= 0) scroll[relPath] = Math.round(top);
+  }
+  return { tabs, active: editor.activeRelPath, scroll };
 }
 
 export async function loadEditorSession(): Promise<EditorSessionSnapshot> {
@@ -61,4 +80,5 @@ export async function restoreEditorSession(
   const active = session.active;
   if (active !== null && editor.buffers.some((b) => b.relPath === active)) editor.activate(active);
   else if (editor.buffers.length > 0) editor.activate(editor.buffers[editor.buffers.length - 1].relPath);
+  editor.setScrollTops(session.scroll);
 }

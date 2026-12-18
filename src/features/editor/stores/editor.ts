@@ -58,6 +58,7 @@ export interface EditorBuffer {
 export const MTIME_UNKNOWN = -1;
 
 import { AUTOSAVE_DEFAULT_MS } from './editor_settings';
+import { createEditorScrollMemory } from './editorScrollMemory';
 
 function toBuffer(relPath: string, content: string, mtimeMs: number): EditorBuffer {
   return {
@@ -101,8 +102,7 @@ const pendingReveal = ref<RevealRequest | null>(null);
   const mode = ref<EditorMode>('edit');
   const autosaveDelayMs = ref(AUTOSAVE_DEFAULT_MS);
   /** 每个缓冲区的自动保存定时器（关闭/卸载时必须清掉，ED-01 的同源约束） */
-  const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
+  const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>(); const scroll = createEditorScrollMemory();
   function find(relPath: string): EditorBuffer | undefined {
     return buffers.value.find((b) => b.relPath === relPath);
   }
@@ -144,7 +144,7 @@ const pendingReveal = ref<RevealRequest | null>(null);
 
   /** 关闭标签（脏内容由调用方先确认；这里只负责清定时器与移除）。 */
   function closeNote(relPath: string): void {
-    cancelAutosave(relPath);
+    cancelAutosave(relPath); scroll.forgetScroll(relPath);
     buffers.value = buffers.value.filter((b) => b.relPath !== relPath);
     if (activeRelPath.value === relPath) {
       activeRelPath.value = buffers.value.at(-1)?.relPath ?? null;
@@ -223,7 +223,7 @@ const pendingReveal = ref<RevealRequest | null>(null);
     const buffer = find(oldRelPath);
     if (!buffer) return;
     cancelAutosave(oldRelPath);
-    buffer.relPath = newRelPath;
+    buffer.relPath = newRelPath; scroll.moveScroll(oldRelPath, newRelPath);
     // 重命名后磁盘 mtime 变化，基线置空由下次保存刷新（内容与 dirty 状态保持不变）
     buffer.mtimeMs = MTIME_UNKNOWN;
     if (activeRelPath.value === oldRelPath) activeRelPath.value = newRelPath;
@@ -242,14 +242,14 @@ const pendingReveal = ref<RevealRequest | null>(null);
     for (const buffer of buffers.value) {
       if (buffer.relPath === oldRelPath) {
         cancelAutosave(buffer.relPath);
-        buffer.relPath = newRelPath;
+        buffer.relPath = newRelPath; scroll.moveScroll(oldRelPath, newRelPath);
         buffer.mtimeMs = MTIME_UNKNOWN;
         if (activeRelPath.value === oldRelPath) activeRelPath.value = newRelPath;
         changed += 1;
       } else if (buffer.relPath.startsWith(prefix)) {
         const rest = buffer.relPath.slice(prefix.length);
         const next = `${newRelPath}/${rest}`;
-        cancelAutosave(buffer.relPath);
+        cancelAutosave(buffer.relPath); scroll.moveScroll(buffer.relPath, next);
         if (activeRelPath.value === buffer.relPath) activeRelPath.value = next;
         buffer.relPath = next;
         buffer.mtimeMs = MTIME_UNKNOWN;
@@ -331,7 +331,7 @@ const pendingReveal = ref<RevealRequest | null>(null);
   function closeAll(): void {
     for (const buffer of buffers.value) cancelAutosave(buffer.relPath);
     buffers.value = [];
-    activeRelPath.value = null;
+    activeRelPath.value = null; scroll.clearScrolls();
   }
 
   /**
@@ -359,7 +359,7 @@ const pendingReveal = ref<RevealRequest | null>(null);
     reveal,
     clearReveal,
     buffers,
-    activeRelPath,
+    activeRelPath, ...scroll,
     openError,
     mode,
     autosaveDelayMs,
