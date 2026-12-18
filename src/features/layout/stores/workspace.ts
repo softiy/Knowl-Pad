@@ -9,12 +9,13 @@
  * ② 切 Vault 的作用域切换 —— 清空所有跨库状态后再恢复新库的持久化布局；
  * ③ 命令面板执行体 —— 失败必须抛（7.5：面板保持打开并显示红字）。
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { systemInfo } from '@core/ipc/commands';
 import { asKpError } from '@core/ipc/errors';
 import { clearRenderCache } from '@core/markdown/renderer';
 import { useEditorStore } from '@features/editor';
+import { restoreEditorSession, saveEditorSession, snapshotEditorSession } from '@features/editor/stores/editorSession';
 import { useFileOpsStore, useFileTreeStore } from '@features/file-tree';
 import { useGraphStore } from '@features/graph';
 import { useLinksStore } from '@features/links';
@@ -48,6 +49,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const draggingWidth = ref<number | null>(null);
   /** 切 Vault 请求序号：只接受最后一次，快速来回切换时旧响应不得覆盖新库（9.6）。 */
   let scopeSeq = 0;
+  /** FR-LAYOUT-05：仅在本库布局/标签恢复完成后才允许写会话（防止 closeAll 的中间空态串到新库）。 */
+  let sessionReady = false;
+  let sessionTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** 当前可见的右栏面板（互斥由下面的 open* 函数保证，这里是唯一的渲染依据）。 */
   const rightDockPanel = computed<RightDockPanel>(() => {
@@ -139,6 +143,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    */
   async function applyVaultScope(vaultId: number | null): Promise<void> {
     const seq = ++scopeSeq;
+    sessionReady = false;
+    if (sessionTimer !== null) { clearTimeout(sessionTimer); sessionTimer = null; }
     layout.reset();
     switchError.value = null;
     globalRecovery.value = null;
@@ -157,6 +163,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     await settings.loadVaultScope(); // 同一次调用里按新库 restoreState 文件树（见布局组件的注入）
     if (seq !== scopeSeq) return;
     layout.applyViewport(window.innerWidth);
+    await restoreEditorSession(editor, () => seq === scopeSeq);
+    if (seq !== scopeSeq) return;
+    sessionReady = true;
     // 反链面板若本来就开着（A→B 直接切换时它不会重新挂载），悬空/孤立清单必须按新库重查。
     if (layout.rightPanel === 'links') void links.refresh();
   }
@@ -239,6 +248,20 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (graph.visible) graph.close();
     else await graph.openGlobal();
   }
+
+  // FR-LAYOUT-05：标签集合/激活项变化后防抖写 vault_state；scope 切换期间（sessionReady=false）绝不写。
+  watch(
+    () => [editor.buffers.map((b) => b.relPath), editor.activeRelPath] as const,
+    () => {
+      if (!sessionReady) return;
+      if (sessionTimer !== null) clearTimeout(sessionTimer);
+      sessionTimer = setTimeout(() => {
+        sessionTimer = null;
+        if (sessionReady) void saveEditorSession(snapshotEditorSession(editor));
+      }, 200);
+    },
+    { flush: 'post' },
+  );
 
   return {
     switchError, globalRecovery, draggingWidth, rightDockPanel,
