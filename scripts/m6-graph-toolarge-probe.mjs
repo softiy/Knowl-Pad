@@ -40,6 +40,16 @@ try{
   await ev(`document.querySelector('[data-testid="graph-apply-filters"]')?.click()`);
   await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="graph-stats"]') && document.querySelector('[data-testid="graph-stats"]').textContent.includes('节点 1000')`),30000,'filtered data');
   const filteredStats=await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`);
-  const report={date:new Date().toISOString(),notes,tooLargeShown:true,tooLargeMs:Date.now()-t0,tooLargeText:tooText,buttons,confirmShown,cancelled,filterFocused,filteredStats,pathGlob:'n-0???.md'};
+  const press=async(key,code,vk,mods=0)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk,modifiers:mods});await send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk,modifiers:mods})};
+  await press('o','KeyO',79,2); await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="quick-open"]')`),5000,'quick open'); await sleep(200);
+  await send('Input.insertText',{text:'n-0000'}); await sleep(700); await press('Enter','Enter',13);
+  await waitFor(async()=>await ev(`!document.querySelector('[data-testid="graph-mode-local"]')?.disabled`),8000,'local enabled after opening note');
+  await ev(`document.querySelector('[data-testid="graph-mode-local"]').click()`);
+  await waitFor(async()=>await ev(`document.querySelector('[data-testid="graph-mode-local"]')?.getAttribute('aria-pressed')==='true' && !!document.querySelector('[data-testid="graph-stats"]') && !document.querySelector('[data-testid="graph-stats"]').textContent.includes('1000')`),15000,'local graph stats');
+  await sleep(500);
+  const localStats=await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`);
+  const localMode=await ev(`document.querySelector('[data-testid="graph-mode-local"]')?.getAttribute('aria-pressed')??''`);
+  const hasLocalCanvas=await ev(`!!document.querySelector('[data-testid="graph-canvas"]')`);
+  const report={date:new Date().toISOString(),notes,tooLargeShown:true,tooLargeMs:Date.now()-t0,tooLargeText:tooText,buttons,confirmShown,cancelled,filterFocused,filteredStats,pathGlob:'n-0???.md',localStats,localMode,hasLocalCanvas};
   console.log(JSON.stringify(report,null,2)); if(jsonOut)writeFileSync(path.resolve(jsonOut),JSON.stringify(report,null,2)+'\n');
 }catch(err){console.error('PROBE_FAILED: '+(err instanceof Error?err.message:String(err)));process.exitCode=1}finally{try{ws?.close()}catch{/* closed */} if(child?.pid){try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'})}catch{/*exited*/}} if(root)console.error('isolated root: '+root)}
