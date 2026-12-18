@@ -271,7 +271,7 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
             @open="onOpen"
             @close="tags.closePanel()"
           />
-          <LinksPanel v-else :active-rel-path="editor.activeRelPath ?? null" @open="onOpenLink" />
+          <LinksPanel v-else :active-rel-path="editor.activeRelPath ?? null" @open="onOpenLink" @create="onCreateFromLink" />
         </div>
       </template>
       <VaultList v-else />

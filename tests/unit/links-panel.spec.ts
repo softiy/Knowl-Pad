@@ -125,6 +125,8 @@ describe('链接面板：其余页签与边界', () => {
     expect(item.text()).toContain('missing');
     expect(item.text()).toContain('被 4 处引用');
     expect(item.text()).toContain('2 篇');
+    await w.get('[data-testid="dangling-create"]').trigger('click');
+    expect(w.emitted('create')?.[0]).toEqual(['missing']);
   });
 
   it('孤立页签点击即打开该笔记（FR-LINK-21 / FR-LINK-13）', async () => {
