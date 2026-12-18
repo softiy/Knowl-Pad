@@ -53,6 +53,8 @@ const editorMock = vi.hoisted(() => ({
   saveAll: vi.fn(async () => {}),
   hasUnsaved: vi.fn(() => false),
   closeAll: vi.fn(),
+  openNoteInNewTab: vi.fn(async () => {}),
+  activate: vi.fn(),
 }));
 vi.mock('@features/editor', async () => {
   return {
@@ -251,6 +253,17 @@ describe('工作区：启动即恢复布局（9.5）', () => {
     expect(vi.mocked(commands.vaultStateGet)).toHaveBeenCalledWith([
       'ui.sidebarCollapsed', 'ui.sidebarWidth', 'ui.rightPanel',
     ]);
+    wrapper.unmount();
+  });
+
+  it('FR-LAYOUT-05：applyVaultScope 读取 ui.editorSession 并逐条恢复标签', async () => {
+    const commands = await import('@core/ipc/commands');
+    vi.mocked(commands.vaultStateGet).mockResolvedValue({
+      values: { 'ui.editorSession': { tabs: ['a.md', 'b.md'], active: 'b.md' } },
+    });
+    const wrapper = await mountWorkspace();
+    expect(editorMock.openNoteInNewTab).toHaveBeenCalledWith('a.md');
+    expect(editorMock.openNoteInNewTab).toHaveBeenCalledWith('b.md');
     wrapper.unmount();
   });
 
