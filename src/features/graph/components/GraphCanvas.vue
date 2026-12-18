@@ -74,6 +74,10 @@ function onClick(event: EventObject): void {
 
 function runLayout(): void {
   if (cy === null) return;
+  // NFR-PERF-12 的终点钩子：layoutstop → 下一帧（可见渲染）打一个 performance.mark，供 CDP 采样读取。
+  cy.one('layoutstop', () => {
+    requestAnimationFrame(() => performance.mark('kp-graph:layoutstop'));
+  });
   cy.layout(LAYOUT).run();
 }
 
@@ -82,11 +86,12 @@ function mountGraph(): void {
   cy = cytoscape({
     container: container.value,
     elements: buildGraphElements(props.data, props.colorBy) as unknown as ElementDefinition[],
-    style: STYLES, layout: LAYOUT, minZoom: 0.1, maxZoom: 3, wheelSensitivity: 0.2,
+    style: STYLES, layout: { name: 'preset' }, minZoom: 0.1, maxZoom: 3, wheelSensitivity: 0.2,
   });
   cy.on('mouseover', 'node', onOver);
   cy.on('mouseout', 'node', onOut);
   cy.on('tap', 'node', onClick);
+  runLayout();
 }
 
 function rebuildData(): void {
