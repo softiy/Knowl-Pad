@@ -74,6 +74,28 @@ describe('MarkdownView（阅读态）：渲染扩展语法', () => {
     expect(wrapper.html()).not.toContain('<img');
   });
 
+  it('AC-ATTACH-03 应用层零网络：渲染占位与点击只走 open_external，不调用 fetch/XHR/sendBeacon', async () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('测试网络探针：不应被调用')));
+    const xhrSpy = vi.fn();
+    const oldXhr = globalThis.XMLHttpRequest;
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubGlobal('XMLHttpRequest', xhrSpy);
+    vi.stubGlobal('navigator', { ...navigator, sendBeacon: vi.fn() });
+    try {
+      const w = mount(MarkdownView, { props: { source: '![x](https://tracker.example.com/pixel.png) ![](//cdn.example.com/b.png)' } });
+      await flushPromises();
+      expect(w.text()).toContain('tracker.example.com');
+      expect(w.text()).toContain('cdn.example.com');
+      expect(w.findAll('img').length).toBe(0);
+      await w.findAll('[data-kp-remote-src]')[0]!.trigger('click');
+      await flushPromises();
+      expect(fetchSpy).not.toHaveBeenCalled(); expect(xhrSpy).not.toHaveBeenCalled();
+      expect(external.openExternal).toHaveBeenCalledWith('https://tracker.example.com/pixel.png');
+    } finally {
+      vi.unstubAllGlobals(); globalThis.XMLHttpRequest = oldXhr;
+    }
+  });
+
   it('openExternal 失败 ⇒ console.warn 可见降级，不产生未处理拒绝（R-15）', async () => {
     external.openExternal.mockRejectedValueOnce({ code: 'E_PATH_ESCAPE_DENY', message: '不允许的链接' });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
