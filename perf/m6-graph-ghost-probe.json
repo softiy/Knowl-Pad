@@ -1,8 +1,31 @@
 {
-  "date": "2026-12-18T04:57:16.326Z",
+  "date": "2026-12-18T05:04:15.057Z",
   "statsBefore": "节点 1 · 边 0",
   "rafCountIdle": 165,
   "rafCountAfterStop": 165,
+  "interactions": {
+    "zoom0": 3,
+    "zoom1": 2.864977758064308,
+    "zoomChanged": true,
+    "pan0": {
+      "x": 353.9849970708347,
+      "y": 250.16035587097107
+    },
+    "pan1": {
+      "x": 353.9849970708347,
+      "y": 250.16035587097107
+    },
+    "panChanged": false,
+    "dragBefore": {
+      "x": 54,
+      "y": 8
+    },
+    "dragAfter": {
+      "x": 69.70692822076349,
+      "y": 18.471285480508996
+    },
+    "dragChanged": true
+  },
   "statsAfterGhost": "节点 2 · 边 1",
   "ghost": {
     "n": 1,
