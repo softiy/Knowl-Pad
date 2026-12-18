@@ -176,6 +176,22 @@ function applyImagePolicy(html: string, resolveAsset?: RenderOptions['resolveAss
   return doc.body.innerHTML;
 }
 
+/** 从 Markdown 正文（不含 frontmatter）抽 `kp_tag` token 的原文标签名；不重新实现规则，直接读解析结果。 */
+export function extractBodyTags(source: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const token of md.parse(stripFrontmatter(source), {})) {
+    for (const child of token.children ?? []) {
+      if (child.type !== 'kp_tag') continue;
+      const meta = child.meta as { tag?: unknown } | null;
+      const tag = typeof meta?.tag === 'string' ? meta.tag : '';
+      const key = tag.toLowerCase();
+      if (tag && !seen.has(key)) { seen.add(key); out.push(tag); }
+    }
+  }
+  return out;
+}
+
 /** 渲染一篇 Markdown 为**可安全插入 DOM** 的 HTML（同一内容命中缓存时直接复用）。 */
 export function renderMarkdown(source: string, options: RenderOptions = {}): string {
   const key = `${options.cacheScope ?? ''}\u0000${contentHash(source)}`;

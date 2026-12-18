@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import BacklinkPanel from './BacklinkPanel.vue';
 import RewriteConfirmDialog from './RewriteConfirmDialog.vue';
+import NoteContextPanel from './NoteContextPanel.vue';
 import { useLinksStore } from '../stores/links';
 import { linkResolveAmbiguous } from '@core/ipc/linkCommands';
 import { asKpError } from '@core/ipc/errors';
@@ -16,7 +17,7 @@ const props = defineProps<{ activeRelPath?: string | null }>();
 const emit = defineEmits<{ (e: 'open', payload: { relPath: string; line: number }): void }>();
 
 const links = useLinksStore();
-const tab = ref<'backlinks' | 'dangling' | 'ambiguous' | 'orphans'>('backlinks');
+const tab = ref<'backlinks' | 'dangling' | 'ambiguous' | 'orphans' | 'outgoing' | 'tags' | 'properties'>('backlinks');
 /** 每组歧义链接选择的目标（按目标名分组）。 */
 const chose = ref<Record<string, string>>({});
 const actionError = ref<string | null>(null);
@@ -82,6 +83,9 @@ onUnmounted(() => links.dispose());
       <button type="button" data-testid="links-tab-orphans" @click="tab = 'orphans'">
         孤立 {{ links.totals.orphans }}
       </button>
+      <button type="button" data-testid="links-tab-outgoing" @click="tab = 'outgoing'">出链</button>
+      <button type="button" data-testid="links-tab-tags" @click="tab = 'tags'">标签</button>
+      <button type="button" data-testid="links-tab-properties" @click="tab = 'properties'">属性</button>
     </nav>
 
     <p v-if="links.error" class="kp-links__error" data-testid="links-error">{{ links.error }}</p>
@@ -125,13 +129,23 @@ onUnmounted(() => links.dispose());
       </ul>
     </section>
 
-    <section v-else data-testid="links-orphans">
+    <section v-else-if="tab === 'orphans'" data-testid="links-orphans">
       <p v-if="links.orphans.length === 0" class="kp-links__hint">没有被孤立的笔记</p>
       <ul>
         <li v-for="o in links.orphans" :key="o" data-testid="orphan-item">
           <button type="button" @click="emit('open', { relPath: o, line: 1 })">{{ o }}</button>
         </li>
       </ul>
+    </section>
+
+    <section v-else-if="tab === 'outgoing'" data-testid="links-outgoing">
+      <NoteContextPanel :active-rel-path="activeRelPath ?? null" tab="outgoing" @open="emit('open', $event)" />
+    </section>
+    <section v-else-if="tab === 'tags'" data-testid="links-note-tags">
+      <NoteContextPanel :active-rel-path="activeRelPath ?? null" tab="tags" />
+    </section>
+    <section v-else data-testid="links-properties">
+      <NoteContextPanel :active-rel-path="activeRelPath ?? null" tab="properties" />
     </section>
 
     <details class="kp-links__rewrite">
