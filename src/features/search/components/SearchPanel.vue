@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SORT_OPTIONS, EMPTY_HINTS, type SearchSort } from '../logic';
+import { SORT_OPTIONS, EMPTY_HINTS, appliedFilterChips, type SearchSort } from '../logic';
 import { useSearchStore } from '../stores/search';
 import SearchResultItem from './SearchResultItem.vue';
 
@@ -19,6 +19,7 @@ const emit = defineEmits<{
 const input = ref<HTMLInputElement | null>(null);
 
 const errorKind = computed(() => store.error?.kind ?? null);
+const appliedFilters = computed(() => appliedFilterChips(store.query));
 
 function onInput(event: Event): void {
   store.setQuery((event.target as HTMLInputElement).value);
@@ -45,6 +46,11 @@ function onKeydown(event: KeyboardEvent): void {
 
 function focusInput(): void {
   input.value?.focus();
+}
+
+async function onClearHistory(): Promise<void> {
+  if (!window.confirm('清空全部搜索历史？')) return;
+  await store.clearHistory();
 }
 
 defineExpose({ focusInput });
@@ -83,6 +89,17 @@ defineExpose({ focusInput });
         <option value="any">任一词（OR）</option>
       </select>
       <button type="button" data-testid="search-close" @click="emit('close')">关闭</button>
+    </div>
+
+    <div v-if="appliedFilters.length > 0" class="kp-search__applied" data-testid="search-applied-filters">
+      <span>已应用过滤：</span><span v-for="f in appliedFilters" :key="f.key + f.label" class="kp-search__chip">{{ f.label }}</span>
+    </div>
+
+    <div v-if="store.history.length > 0 || store.historyError" class="kp-search__history" data-testid="search-history">
+      <span v-if="store.history.length > 0">最近搜索：</span>
+      <button v-for="item in store.history" :key="item" type="button" data-testid="search-history-item" @click="store.setQuery(item); focusInput()">{{ item }}</button>
+      <button v-if="store.history.length > 0" type="button" data-testid="search-history-clear" @click="onClearHistory">清空历史</button>
+      <span v-if="store.historyError" role="alert">{{ store.historyError }}</span>
     </div>
 
     <p v-if="store.error" class="kp-search__error" :data-kind="errorKind" data-testid="search-error">
@@ -135,4 +152,8 @@ defineExpose({ focusInput });
 .kp-search__hint, .kp-search__total { margin: 6px 8px; font-size: 12px; color: #666; }
 .kp-search__empty { margin: 8px; font-size: 12px; color: #666; }
 .kp-search__empty ul { margin: 4px 0 0; padding-left: 18px; }
+.kp-search__history { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; font-size: 12px; border-bottom: 1px solid var(--kp-border, #eee); }
+.kp-search__applied { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; font-size: 12px; color: var(--kp-muted); }
+.kp-search__chip { border: 1px solid var(--kp-border, #ddd); border-radius: 3px; padding: 0 4px; }
+.kp-search__history button { font-size: 11px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

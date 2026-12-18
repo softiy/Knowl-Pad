@@ -4,10 +4,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import { KpError, E_SEARCH_SYNTAX, E_SEARCH_TOO_BROAD } from '@core/ipc/errors';
 import type { SearchResultPage } from '@core/ipc/searchCommands';
 
-const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn(), historyGet: vi.fn(), historyClear: vi.fn() }));
 vi.mock('@core/ipc/searchCommands', () => ({
   searchFulltext: hoisted.fulltext,
   searchQuickOpen: hoisted.quick,
+  searchHistoryGet: hoisted.historyGet,
+  searchHistoryClear: hoisted.historyClear,
 }));
 
 import SearchPanel from '@features/search/components/SearchPanel.vue';
@@ -59,8 +61,8 @@ describe('搜索面板（FR-SEARCH-01~11）', () => {
     setActivePinia(createPinia());
     vi.useFakeTimers();
     hoisted.fulltext.mockReset();
-    hoisted.quick.mockReset();
-    hoisted.fulltext.mockResolvedValue(page());
+    hoisted.quick.mockReset(); hoisted.historyGet.mockReset(); hoisted.historyClear.mockReset();
+    hoisted.fulltext.mockResolvedValue(page()); hoisted.historyGet.mockResolvedValue([]); hoisted.historyClear.mockResolvedValue(undefined);
   });
 
   it('输入**防抖 200ms**：不到窗口不发请求，到窗口只发一次', async () => {
@@ -233,6 +235,26 @@ describe('搜索面板（FR-SEARCH-01~11）', () => {
     await wrapper.find('[data-testid="search-input"]').trigger('keydown', { key: 'Escape' });
     await wrapper.find('[data-testid="search-close"]').trigger('click');
     expect(wrapper.emitted('close')).toHaveLength(2);
+  });
+
+  it('FR-SEARCH-10：历史条目一键复用；清空先确认并调用 search_history_clear', async () => {
+    hoisted.historyGet.mockResolvedValue(['alpha', 'beta']);
+    const store = useSearchStore(); store.openPanel(); await flushPromises();
+    window.confirm = vi.fn(() => true);
+    const wrapper = mount(SearchPanel); await flushPromises();
+    expect(wrapper.findAll('[data-testid="search-history-item"]')).toHaveLength(2);
+    await wrapper.findAll('[data-testid="search-history-item"]')[1]!.trigger('click');
+    expect((wrapper.find('[data-testid="search-input"]').element as HTMLInputElement).value).toBe('beta');
+    await wrapper.get('[data-testid="search-history-clear"]').trigger('click'); await flushPromises();
+    expect(hoisted.historyClear).toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="search-history"]').exists()).toBe(false);
+  });
+
+  it('AC-SEARCH-02：输入带过滤语法时，UI 显示已应用的过滤条件（解释性文本）', async () => {
+    const wrapper = mount(SearchPanel);
+    await wrapper.find('[data-testid="search-input"]').setValue('tag:#工作/2026 -草稿');
+    expect(wrapper.get('[data-testid="search-applied-filters"]').text()).toContain('tag:#工作/2026');
+    expect(wrapper.get('[data-testid="search-applied-filters"]').text()).toContain('排除「草稿」');
   });
 
   it('暴露 focusInput 供快捷键聚焦', async () => {

@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { SearchResultPage } from '@core/ipc/searchCommands';
 
-const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn(), historyGet: vi.fn(), historyClear: vi.fn() }));
 vi.mock('@core/ipc/searchCommands', () => ({
   searchFulltext: hoisted.fulltext,
   searchQuickOpen: hoisted.quick,
+  searchHistoryGet: hoisted.historyGet,
+  searchHistoryClear: hoisted.historyClear,
 }));
 
 import { useSearchStore } from '@features/search/stores/search';
@@ -34,8 +36,8 @@ describe('搜索 store：入口开关与派生（FR-SEARCH-01/40）', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     hoisted.fulltext.mockReset();
-    hoisted.quick.mockReset();
-    hoisted.quick.mockResolvedValue([]);
+    hoisted.quick.mockReset(); hoisted.historyGet.mockReset(); hoisted.historyClear.mockReset();
+    hoisted.quick.mockResolvedValue([]); hoisted.historyGet.mockResolvedValue([]); hoisted.historyClear.mockResolvedValue(undefined);
   });
 
   it('打开面板/快速打开是**互斥**的两块界面', () => {
@@ -163,5 +165,18 @@ describe('搜索 store：入口开关与派生（FR-SEARCH-01/40）', () => {
     await flushPromises();
     expect(s.results).toHaveLength(2); // 追加而不是覆盖
     expect(hoisted.fulltext).toHaveBeenCalledTimes(2);
+  });
+
+  it('FR-SEARCH-10：首屏搜索带 recordHistory=true 并刷新历史；openPanel 读历史；clear 清空', async () => {
+    hoisted.fulltext.mockResolvedValue(emptyPage);
+    hoisted.historyGet.mockResolvedValue(['alpha']);
+    const s = useSearchStore();
+    s.query = 'alpha'; await s.runFulltext(0); await flushPromises();
+    expect(hoisted.fulltext.mock.calls.at(-1)?.[1]).toMatchObject({ recordHistory: true });
+    expect(s.history).toEqual(['alpha']);
+    await s.clearHistory();
+    expect(hoisted.historyClear).toHaveBeenCalled(); expect(s.history).toEqual([]);
+    s.openPanel(); await flushPromises();
+    expect(hoisted.historyGet).toHaveBeenCalled();
   });
 });

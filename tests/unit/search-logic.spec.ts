@@ -5,6 +5,7 @@ import {
   EMPTY_HINTS,
   SEARCH_DEBOUNCE_MS,
   SORT_OPTIONS,
+  appliedFilterChips,
   classifySearchError,
   createLatestGuard,
   formatMtime,
@@ -146,5 +147,13 @@ describe('搜索：常量', () => {
     expect(SORT_OPTIONS.map((o) => o.value)).toEqual(['relevance', 'mtime', 'name', 'path']); // FR-SEARCH-06
     expect(SORT_OPTIONS[0]?.label).toBe('相关度');
     expect(EMPTY_HINTS.length).toBeGreaterThan(0); // FR-SEARCH-11
+  });
+});
+
+describe('AC-SEARCH-02：已应用过滤条件（UI 解释）', () => {
+  it('tag:/path:/file:/line: 与 -排除项 都会被解释；引号内关键词不算过滤器', () => {
+    const chips = appliedFilterChips('tag:#工作/2026 "季度报告" -草稿 path:notes/');
+    expect(chips.map((c) => c.label)).toEqual(['tag:#工作/2026', 'path:notes/', '排除「草稿」']);
+    expect(appliedFilterChips('"tag:不是过滤"')).toEqual([]);
   });
 });
