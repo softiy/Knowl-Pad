@@ -8,6 +8,7 @@ import ConflictDialog from './ConflictDialog.vue';
 import FindReplacePanel from './FindReplacePanel.vue';
 import { useFindPanel } from '../composables/useFindPanel';
 import { useEditorBufferSync } from '../composables/useEditorBufferSync';
+import { useEditorScrollMemory } from '../composables/useEditorScrollMemory';
 import { bindEditorShortcuts } from '../composables/useEditorShortcuts';
 import { createEditorAttachmentBridge } from '@features/attachments/useEditorAttachmentBridge';
 import EditorTabs from './EditorTabs.vue';
@@ -74,6 +75,12 @@ onMounted(() => {
     openFind,
   });
   bindNativeDrop();
+});
+
+// FR-LAYOUT-05：必须先于 useEditorBufferSync 注册（保存旧滚位后再换内容）。
+useEditorScrollMemory({
+  host: hostRef, relPath: () => store.activeRelPath,
+  scrollTopFor: store.scrollTopFor, rememberScroll: store.rememberScroll,
 });
 
 // 切换标签 / 「加载外部版本」时把缓冲区灌进内核（细节与 AC-EDITOR-06 的边界见组合式）。
