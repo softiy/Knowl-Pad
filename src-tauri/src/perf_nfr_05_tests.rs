@@ -99,3 +99,18 @@ fn d25_nfr_perf_05_quick_open_20000() {
 fn d25_nfr_perf_05_quick_open_100000() {
     run_tier(100000, 100);
 }
+
+/// AC-SEARCH-06：5 万文件 Vault、3 字符输入，后端命令段中位必须 ≤50ms。前端渲染段和真机未见证。
+/// `#[ignore]`：写 5 万文件与全量索引很重，显式 `--ignored` 执行；release 才有判定意义。
+#[test]
+#[ignore = "50k 文件要真写盘与全量索引；显式 --ignored 执行"]
+fn ac_search_06_quick_open_50k_three_chars_within_50ms() {
+    let (guard, root) = vault(50_000);
+    let (db_guard, state) = state_for(&root);
+    let (cold_ms, ms) = cold_and_median_ms(&state, "not");
+    println!(
+        "AC-SEARCH-06 tier=50000 query=not ms={ms} cold_ms={cold_ms} budget_ms=50 scope=backend"
+    );
+    assert!(ms <= 50, "50k 三字符快速打开中位 {ms}ms 超过 50ms");
+    let _ = (&guard, &db_guard);
+}

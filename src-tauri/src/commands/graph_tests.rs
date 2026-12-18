@@ -358,7 +358,10 @@ fn ac_vault_05_20k_default_graph_degrades_filter_and_local_still_work() {
             panic!("20000 篇默认应降级，却直接渲染了 {} 节点", d.node_count)
         }
     };
-    assert_eq!(too_large.node_count, 20002, "提示里要含当前节点数（20000 bulk + 2 focus）");
+    assert_eq!(
+        too_large.node_count, 20002,
+        "提示里要含当前节点数（20000 bulk + 2 focus）"
+    );
     assert_eq!(too_large.threshold, 3000, "提示里要含默认阈值");
     assert!(too_large.too_large);
 
