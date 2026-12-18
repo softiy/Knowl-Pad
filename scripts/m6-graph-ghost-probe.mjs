@@ -52,6 +52,9 @@ try{ root=mkdtempSync(path.join(os.tmpdir(),'kp-m6-ghost-')); const appExe=path.
   await waitFor(async()=>await ev(`!!document.querySelector('[data-testid="fileops-dialog"]')`),5000,'create dialog');
   const name=await ev(`document.querySelector('[data-testid="fileops-name"]')?.value??''`);
   const dialog=await ev(`document.querySelector('[data-testid="fileops-dialog"]')?.innerText??''`);
-  const report={date:new Date().toISOString(),statsBefore:before,rafCountIdle,rafCountAfterStop,interactions,statsAfterGhost:await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`),ghost,fileopsName:name,dialogHasCreate:/新建|create|missing/i.test(dialog)};
+  const statsAfterGhost=await ev(`document.querySelector('[data-testid="graph-stats"]')?.textContent??''`);
+  await ev(`document.querySelector('[data-testid="fileops-cancel"]')?.click()`); await ev(`document.querySelector('[data-testid="graph-close"]')?.click()`); await waitFor(async()=>await ev(`!document.querySelector('[data-testid="graph-canvas"]')`),5000,'graph closed'); await sleep(300);
+  await ev(`window.__rafCount=0`); await sleep(1000); const rafAfterClose=await ev(`window.__rafCount`);
+  const report={date:new Date().toISOString(),statsBefore:before,rafCountIdle,rafCountAfterStop,rafAfterClose,interactions,statsAfterGhost,ghost,fileopsName:name,dialogHasCreate:/新建|create|missing/i.test(dialog)};
   console.log(JSON.stringify(report,null,2)); if(jsonOut)writeFileSync(path.resolve(jsonOut),JSON.stringify(report,null,2)+'\n');
 }catch(err){console.error('PROBE_FAILED: '+(err instanceof Error?err.message:String(err)));process.exitCode=1}finally{try{ws?.close()}catch{/* closed */} if(child?.pid){try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'})}catch{/* exited */}} if(root)console.error('isolated root: '+root)}
