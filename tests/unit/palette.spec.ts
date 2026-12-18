@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import {
   COMMANDS,
   EDITOR_REASON,
+  EDITOR_FOCUS_REASON,
   detectPaletteFocus,
   disabledReason,
   isEnabled,
@@ -106,6 +107,10 @@ describe('命令注册表（FR-PALETTE-02/03/05）', () => {
     expect(isEnabled(save, off)).toBe(false);
     expect(disabledReason(save, off)).toBe(EDITOR_REASON);
     expect(isEnabled(COMMANDS.find((c) => c.id === 'palette.open-graph')!, off)).toBe(true);
+    const filetree = ctx({ focus: 'filetree', hasActiveNote: true });
+    expect(isEnabled(save, filetree)).toBe(false);
+    expect(disabledReason(save, filetree)).toBe(EDITOR_FOCUS_REASON);
+    expect(isEnabled(save, ctx({ focus: 'editor', hasActiveNote: true }))).toBe(true);
   });
 
   it('M6：图谱视图已存在 ⇒ 注册真实的「打开知识图谱」命令，并服从 Vault 上下文（FR-PALETTE-03 / D-50）', () => {

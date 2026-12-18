@@ -54,10 +54,11 @@ export interface PaletteCommand {
 }
 
 export const EDITOR_REASON = '当前无打开的笔记';
+export const EDITOR_FOCUS_REASON = '当前焦点不在编辑器';
 export const VAULT_REASON = '尚未打开 Vault';
 
-const editorOnly = (ctx: PaletteContext): boolean => ctx.hasActiveNote;
-const editorReason = (): string => EDITOR_REASON;
+const editorOnly = (ctx: PaletteContext): boolean => ctx.hasActiveNote && ctx.focus === 'editor';
+const editorReason = (ctx: PaletteContext): string => (ctx.hasActiveNote ? EDITOR_FOCUS_REASON : EDITOR_REASON);
 const vaultOnly = (ctx: PaletteContext): boolean => ctx.hasVault;
 const vaultReason = (): string => VAULT_REASON;
 
