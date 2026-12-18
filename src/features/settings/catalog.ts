@@ -16,12 +16,13 @@ export interface SettingItem {
   label: string;
   defaultText: string;
   scope: SettingScope;
-  wired?: 'theme' | 'autosaveDelayMs' | 'editorFontSize' | 'zoomPercent' | 'showHidden';
+  wired?: 'theme' | 'autosaveDelayMs' | 'editorFontSize' | 'zoomPercent' | 'showHidden'
+    | 'graphHops' | 'graphThreshold' | 'graphColorBy' | 'graphShowOrphans' | 'graphShowDangling';
   info?: SettingInfo;
 }
 
 export const SETTING_CATEGORIES: readonly string[] = [
-  '编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私', '关于',
+  '编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '关于',
 ];
 
 export const SETTING_ITEMS: readonly SettingItem[] = [
@@ -50,11 +51,11 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
   { id: 'search.sort', category: '搜索', label: '结果默认排序', defaultText: '相关度', scope: 'global' },
   { id: 'search.snippetLines', category: '搜索', label: '片段上下文行数', defaultText: '2', scope: 'global' },
 
-  { id: 'graph.hops', category: '图谱', label: '局部图谱跳数', defaultText: '2', scope: 'global' },
-  { id: 'graph.nodeThreshold', category: '图谱', label: '节点数降级阈值', defaultText: '3000', scope: 'global' },
-  { id: 'graph.colorBy', category: '图谱', label: '节点着色依据', defaultText: '文件夹', scope: 'global' },
-  { id: 'graph.showOrphans', category: '图谱', label: '显示孤立节点', defaultText: '开', scope: 'global' },
-  { id: 'graph.showDangling', category: '图谱', label: '显示悬空链接幽灵节点', defaultText: '关', scope: 'global' },
+  { id: 'graph.hops', category: '图谱', label: '局部图谱跳数', defaultText: '2', scope: 'global', wired: 'graphHops' },
+  { id: 'graph.nodeThreshold', category: '图谱', label: '节点数降级阈值', defaultText: '3000', scope: 'global', wired: 'graphThreshold' },
+  { id: 'graph.colorBy', category: '图谱', label: '节点着色依据', defaultText: '文件夹', scope: 'global', wired: 'graphColorBy' },
+  { id: 'graph.showOrphans', category: '图谱', label: '显示孤立节点', defaultText: '开', scope: 'global', wired: 'graphShowOrphans' },
+  { id: 'graph.showDangling', category: '图谱', label: '显示悬空链接幽灵节点', defaultText: '关', scope: 'global', wired: 'graphShowDangling' },
 
   { id: 'trash.expireDays', category: '回收站', label: '自动过期天数', defaultText: '30', scope: 'global' },
   { id: 'trash.autoExpire', category: '回收站', label: '启用自动过期清理', defaultText: '开', scope: 'global' },
@@ -65,8 +66,6 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
 
   { id: 'index.threads', category: '索引', label: '索引线程数', defaultText: 'CPU 核数 - 1', scope: 'global' },
   { id: 'index.maxFileSize', category: '索引', label: '单文件大小上限（超出跳过并警告）', defaultText: '5MB', scope: 'global' },
-
-  { id: 'privacy.remoteImages', category: '隐私', label: '远程图片自动加载', defaultText: '关', scope: 'global' },
 
   // FR-SET-01 的「关于」分类（2026-12-16 收尾补齐）：只读信息，不用「默认值（未接入）」伪装成设置项。
   { id: 'about.version', category: '关于', label: '版本', defaultText: '0.1.0', scope: 'global', info: 'version' },

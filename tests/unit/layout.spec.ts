@@ -137,12 +137,11 @@ describe('布局状态（FR-LAYOUT-01/03/04/05）', () => {
 });
 
 describe('Ribbon（FR-LAYOUT-02：只放真实入口）', () => {
-  it('包含文件树/搜索/标签/右侧面板/设置 5 个按钮，且不造图谱/回收站', () => {
+  it('包含文件树/搜索/标签/图谱/右侧面板/设置 6 个真实入口；回收站仍属 M7 不造', () => {
     const wrapper = mount(Ribbon, { props: { collapsed: false, rightPanelVisible: true } });
-    for (const id of ['ribbon-files', 'ribbon-search', 'ribbon-tags', 'ribbon-right', 'ribbon-settings']) {
+    for (const id of ['ribbon-files', 'ribbon-search', 'ribbon-tags', 'ribbon-graph', 'ribbon-right', 'ribbon-settings']) {
       expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true);
     }
-    expect(wrapper.find('[data-testid="ribbon-graph"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ribbon-trash"]').exists()).toBe(false);
   });
 
@@ -151,11 +150,13 @@ describe('Ribbon（FR-LAYOUT-02：只放真实入口）', () => {
     await wrapper.get('[data-testid="ribbon-files"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-search"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-tags"]').trigger('click');
+    await wrapper.get('[data-testid="ribbon-graph"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-right"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-settings"]').trigger('click');
     expect(wrapper.emitted('toggleSidebar')).toHaveLength(1);
     expect(wrapper.emitted('search')).toHaveLength(1);
     expect(wrapper.emitted('tags')).toHaveLength(1);
+    expect(wrapper.emitted('graph')).toHaveLength(1);
     expect(wrapper.emitted('toggleRight')).toHaveLength(1);
     expect(wrapper.emitted('settings')).toHaveLength(1);
   });
@@ -170,9 +171,9 @@ describe('Ribbon（FR-LAYOUT-02：只放真实入口）', () => {
   });
 });
 
-describe('命令面板布局命令（共 16 条）', () => {
+describe('命令面板布局命令（共 17 条）', () => {
   it('「切换左侧栏」「切换右侧面板」可搜到，执行体调用注入的方法', async () => {
-    expect(COMMANDS).toHaveLength(16);
+    expect(COMMANDS).toHaveLength(17);
     expect(searchCommands('cebianlan', COMMANDS)[0]?.name).toBe('切换左侧栏（折叠/展开）');
     expect(searchCommands('ycmb', COMMANDS)[0]?.name).toBe('切换右侧面板');
     const calls: string[] = [];

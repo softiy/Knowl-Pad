@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { vaultStateGet, vaultStateSet } from '@core/ipc/commands';
 import { assetUrlFor } from '@core/ipc/assetCommands';
 import { bindShortcuts } from '@core/shortcut';
 import { useVaultStore } from '@features/vault';
 import { EditorView, useEditorStore } from '@features/editor';
+import { useGraphStore } from '@features/graph';
 import { FileOpsDialog, FileTree, useFileOpsStore, useFileTreeStore, type MenuAction } from '@features/file-tree';
 import { LinksPanel } from '@features/links';
 import { QuickOpen, SearchPanel, useSearchStore } from '@features/search';
@@ -16,6 +17,9 @@ import {
 } from '@features/layout';
 import VaultList from '@features/vault/components/VaultList.vue';
 import StatusBar from './StatusBar.vue';
+
+// PERF-03：图谱是路由级懒加载 chunk；cytoscape/fcose 只在首次打开时加载。
+const GraphView = defineAsyncComponent(() => import('@features/graph/components/GraphView.vue'));
 
 /**
  * 工作区布局（技术方案 §2.2 的 `app/layout`）：Ribbon + 左文件树 + 中编辑器 + 右单一 dock + 状态栏。
@@ -29,6 +33,7 @@ const search = useSearchStore();
 const tags = useTagsStore();
 const palette = usePaletteStore();
 const fileTree = useFileTreeStore();
+const graph = useGraphStore();
 const ops = useFileOpsStore();
 const settings = useSettingsStore();
 const layout = useLayoutStore();
@@ -103,6 +108,16 @@ onUnmounted(() => {
 
 function onOpen(relPath: string): void {
   void editor.openNote(relPath);
+}
+
+/** 图谱节点点击：关图谱 → 既有打开笔记通路；幽灵节点复用既有新建对话框（FR-GRAPH-02/07）。 */
+function onGraphOpenNote(relPath: string): void {
+  graph.close();
+  void editor.openNote(relPath);
+}
+
+function onGraphCreateNote(label: string): void {
+  ops.createFromLink(label);
 }
 
 /** 点击反链/孤立项：打开来源笔记（FR-LINK-13 的第一半；滚动定位与高亮见遗留项）。 */
@@ -201,9 +216,11 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         :right-panel-visible="layout.rightPanel === 'links'"
         :search-open="search.panelOpen"
         :tags-open="tags.panelOpen"
+        :graph-open="graph.visible"
         @toggle-sidebar="workspace.toggleSidebar()"
         @search="workspace.toggleSearch()"
         @tags="workspace.toggleTags()"
+        @graph="workspace.toggleGraph()"
         @settings="settings.open()"
         @toggle-right="workspace.toggleRightDock()"
       />
@@ -226,10 +243,17 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         />
         <section class="kp-workspace__main">
           <EditorView
+            v-show="!graph.visible"
             :open-link="onOpenWikiLink"
             :open-tag="onOpenTag"
             :create-note="onCreateFromLink"
             :resolve-asset="resolveAsset"
+          />
+          <GraphView
+            v-if="graph.visible"
+            :active-rel-path="editor.activeRelPath ?? null"
+            @open-note="onGraphOpenNote"
+            @create-note="onGraphCreateNote"
           />
         </section>
         <!-- 单一右栏 dock：搜索 / 标签 / 反链同一时刻最多一个（9.6 的并排与重叠问题） -->

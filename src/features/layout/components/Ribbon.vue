@@ -13,11 +13,14 @@ const props = defineProps<{
   searchOpen?: boolean;
   /** 标签面板当前是否打开。 */
   tagsOpen?: boolean;
+  /** 图谱视图当前是否可见（FR-LAYOUT-02 的图谱入口）。 */
+  graphOpen?: boolean;
 }>();
 const emit = defineEmits<{
   toggleSidebar: [];
   search: [];
   tags: [];
+  graph: [];
   settings: [];
   toggleRight: [];
 }>();
@@ -28,6 +31,7 @@ const emit = defineEmits<{
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-files" :aria-pressed="!props.collapsed" title="文件树（折叠/展开左侧栏）" @click="emit('toggleSidebar')">▤</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-search" :aria-pressed="props.searchOpen === true" title="搜索（Mod+Shift+F；再点一次关闭）" @click="emit('search')">⌕</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-tags" :aria-pressed="props.tagsOpen === true" title="标签（Mod+Shift+T；再点一次关闭）" @click="emit('tags')">＃</button>
+    <button type="button" class="kp-ribbon__btn" data-testid="ribbon-graph" :aria-pressed="props.graphOpen === true" title="知识图谱（再点一次关闭）" @click="emit('graph')">◈</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-right" :aria-pressed="props.rightPanelVisible" title="右侧面板（反链；再点一次关闭）" @click="emit('toggleRight')">▥</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-settings" title="设置" @click="emit('settings')">⚙</button>
   </nav>

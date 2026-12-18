@@ -17,6 +17,8 @@ import {
   PREF_FONT_SIZE, PREF_ZOOM, persistTheme, watchSystemTheme, type ThemeMode, ZOOM_MAX, ZOOM_MIN,
 } from '@core/theme';
 import { AUTOSAVE_DEFAULT_MS, clampAutosaveDelay, persistAutosaveDelay, readAutosaveDelay } from '@features/editor/stores/editor_settings';
+import { GRAPH_PREF_KEYS } from '@features/graph/logic';
+import { createGraphPrefs } from './graphPrefs';
 
 /**
  * 自动保存防抖的读写注入。
@@ -51,34 +53,40 @@ function clampStored(current: number, raw: unknown, min: number, max: number): n
   return typeof raw === 'number' ? Math.min(max, Math.max(min, Math.round(raw))) : current;
 }
 
+/** Vault 作用域设置（AC-SET-02）：读/写由布局层注入；store 不认识 vault_state。 */
+function createVaultScopeState() {
+  const showHidden = ref(false);
+  let vaultScope: { read(): Promise<boolean>; write(value: boolean): Promise<void> } | null = null;
+  function configureVaultScope(deps: { read(): Promise<boolean>; write(value: boolean): Promise<void> }): void {
+    vaultScope = deps;
+  }
+  async function loadVaultScope(): Promise<void> {
+    showHidden.value = vaultScope === null ? false : await vaultScope.read();
+  }
+  /** 写 Vault 级设置：走注入的 vault_state 通路（不能写 preference，否则会串 Vault）。 */
+  async function setShowHidden(next: boolean): Promise<void> {
+    showHidden.value = next;
+    if (vaultScope !== null) await vaultScope.write(next);
+  }
+  return { showHidden, configureVaultScope, loadVaultScope, setShowHidden };
+}
+
 export const useSettingsStore = defineStore('settings', () => {
   const isOpen = ref(false);
   const theme = ref<ThemeMode>(DEFAULT_THEME);
   const fontSize = ref(16);
   const zoom = ref(100);
+  // M6 图谱设置（D-59）：只读偏好映射到真实控件；图打开时由 graph store 读取并生效。
+  const {
+    graphHops, graphThreshold, graphColorBy, graphShowOrphans, graphShowDangling, applySaved, setGraphHops,
+    setGraphThreshold, setGraphColorBy, setGraphShowOrphans, setGraphShowDangling,
+  } = createGraphPrefs();
   /** 未接线时的回退值；接线后对外展示值以编辑器 store 为准（见 autosaveDelayMs）。 */
   const autosaveFallbackMs = ref(AUTOSAVE_DEFAULT_MS);
   const autosaveScope = shallowRef<AutosaveScope | null>(null);
   /** system 模式系统配色监听的注册/注销入口（init 与 setTheme 共用；幂等）。 */
   const systemThemeSync = createSystemThemeSync(() => theme.value === 'system');
-  /** Vault 级设置（AC-SET-02）：由布局层注入「读/写当前 Vault 的 ui.showHiddenFiles」，store 不认识 vault_state。 */
-  const showHidden = ref(false);
-  let vaultScope: { read(): Promise<boolean>; write(value: boolean): Promise<void> } | null = null;
-
-  function configureVaultScope(deps: { read(): Promise<boolean>; write(value: boolean): Promise<void> }): void {
-    vaultScope = deps;
-  }
-
-  /** 读取当前 Vault 的作用域设置（切 Vault 后必须重新调用；不缓存跨 Vault 的值）。 */
-  async function loadVaultScope(): Promise<void> {
-    showHidden.value = vaultScope === null ? false : await vaultScope.read();
-  }
-
-  /** 写 Vault 级设置：走注入的 vault_state 通路（**不能**写 preference，否则会串 Vault）。 */
-  async function setShowHidden(next: boolean): Promise<void> {
-    showHidden.value = next;
-    if (vaultScope !== null) await vaultScope.write(next);
-  }
+  const { showHidden, configureVaultScope, loadVaultScope, setShowHidden } = createVaultScopeState();
 
   function open(): void { isOpen.value = true; }
   function close(): void { isOpen.value = false; }
@@ -88,10 +96,11 @@ export const useSettingsStore = defineStore('settings', () => {
     applyTheme(theme.value);
     systemThemeSync.sync();
     try {
-      const stored = await preferenceGet([PREF_FONT_SIZE, PREF_ZOOM]);
+      const stored = await preferenceGet([PREF_FONT_SIZE, PREF_ZOOM, ...GRAPH_PREF_KEYS]);
       fontSize.value = clampStored(fontSize.value, stored.values[PREF_FONT_SIZE], FONT_SIZE_MIN, FONT_SIZE_MAX);
       zoom.value = clampStored(zoom.value, stored.values[PREF_ZOOM], ZOOM_MIN, ZOOM_MAX);
       applyEditorAppearance({ fontSize: fontSize.value, zoom: zoom.value });
+      applySaved(stored.values);
     } catch (err) {
       console.warn('外观设置读取失败，使用默认值', asKpError(err).message);
     }
@@ -146,9 +155,12 @@ export const useSettingsStore = defineStore('settings', () => {
     else persistAutosaveDelay(next);
   }
 
+
   return {
     isOpen, theme, fontSize, zoom, autosaveDelayMs, showHidden,
+    graphHops, graphThreshold, graphColorBy, graphShowOrphans, graphShowDangling,
     configureVaultScope, configureAutosave, loadVaultScope, setShowHidden,
     open, close, init, setTheme, toggleTheme, setFontSize, setZoom, setAutosaveDelay,
+    setGraphHops, setGraphThreshold, setGraphColorBy, setGraphShowOrphans, setGraphShowDangling,
   };
 });

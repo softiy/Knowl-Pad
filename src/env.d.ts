@@ -17,3 +17,10 @@ interface ImportMeta {
 
 /** 样式副作用导入（Vite 负责打包，TS 只需知道它存在）。 */
 declare module '*.css';
+
+/** cytoscape-fcose 2.2.0 没有随包类型；扩展签名与 cytoscape.Ext 相同。 */
+declare module 'cytoscape-fcose' {
+  import type { Ext } from 'cytoscape';
+  const ext: Ext;
+  export default ext;
+}

@@ -14,7 +14,10 @@ import { systemInfo, type SystemInfo } from '@core/ipc/commands';
 import { asKpError } from '@core/ipc/errors';
 
 const settings = useSettingsStore();
-const { isOpen, theme, fontSize, zoom, autosaveDelayMs, showHidden } = storeToRefs(settings);
+const {
+  isOpen, theme, fontSize, zoom, autosaveDelayMs, showHidden,
+  graphHops, graphThreshold, graphColorBy, graphShowOrphans, graphShowDangling,
+} = storeToRefs(settings);
 
 /** 「关于」只读信息：打开面板时取一次 system_info；失败回退 catalog 默认文本（不阻塞设置页）。 */
 const system = ref<SystemInfo | null>(null);
@@ -52,6 +55,14 @@ function onShowHidden(event: Event): void {
 function onAutosave(event: Event): void {
   settings.setAutosaveDelay(Number((event.target as HTMLInputElement).value));
 }
+function onGraphHops(event: Event): void { settings.setGraphHops(Number((event.target as HTMLInputElement).value)); }
+function onGraphThreshold(event: Event): void { settings.setGraphThreshold(Number((event.target as HTMLInputElement).value)); }
+function onGraphColorBy(event: Event): void {
+  const v = (event.target as HTMLSelectElement).value;
+  settings.setGraphColorBy(v === 'tag' || v === 'orphan' ? v : 'folder');
+}
+function onGraphShowOrphans(event: Event): void { settings.setGraphShowOrphans((event.target as HTMLInputElement).checked); }
+function onGraphShowDangling(event: Event): void { settings.setGraphShowDangling((event.target as HTMLInputElement).checked); }
 </script>
 
 <template>
@@ -93,6 +104,23 @@ function onAutosave(event: Event): void {
             <template v-else-if="item.wired === 'autosaveDelayMs'">
               <input class="kp-settings__control" data-testid="settings-autosave" type="number" min="500" max="5000" step="100" :value="autosaveDelayMs" @change="onAutosave">
               <span class="kp-settings__unit">ms</span>
+            </template>
+            <template v-else-if="item.wired === 'graphHops'">
+              <input class="kp-settings__control" data-testid="settings-graph-hops" type="number" min="1" max="6" :value="graphHops" @change="onGraphHops">
+            </template>
+            <template v-else-if="item.wired === 'graphThreshold'">
+              <input class="kp-settings__control" data-testid="settings-graph-threshold" type="number" min="1" max="100000" :value="graphThreshold" @change="onGraphThreshold">
+            </template>
+            <template v-else-if="item.wired === 'graphColorBy'">
+              <select class="kp-settings__control" data-testid="settings-graph-color" :value="graphColorBy" @change="onGraphColorBy">
+                <option value="folder">文件夹</option><option value="tag">标签</option><option value="orphan">是否孤立</option>
+              </select>
+            </template>
+            <template v-else-if="item.wired === 'graphShowOrphans'">
+              <input class="kp-settings__control" data-testid="settings-graph-show-orphans" type="checkbox" :checked="graphShowOrphans" @change="onGraphShowOrphans">
+            </template>
+            <template v-else-if="item.wired === 'graphShowDangling'">
+              <input class="kp-settings__control" data-testid="settings-graph-show-dangling" type="checkbox" :checked="graphShowDangling" @change="onGraphShowDangling">
             </template>
             <template v-else>
               <span class="kp-settings__default" :data-testid="`setting-default-${item.id}`">默认值：{{ item.defaultText }}</span>

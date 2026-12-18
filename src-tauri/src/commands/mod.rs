@@ -1,6 +1,12 @@
 pub mod file;
 pub mod file_index_view;
 pub mod file_write;
+pub mod graph;
+mod graph_build;
+mod graph_filters;
+#[cfg(test)]
+mod graph_tests;
+mod graph_view;
 pub mod index;
 #[cfg(test)]
 mod index_tests;

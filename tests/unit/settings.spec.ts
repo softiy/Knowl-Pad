@@ -78,8 +78,9 @@ afterEach(() => {
 });
 
 describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => {
-  it('十个分类齐全（含「关于」；PRD FR-SET-01 + §4.11.3 并集，D-52 登记）', () => {
-    expect(SETTING_CATEGORIES).toEqual(['编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '隐私', '关于']);
+  it('九个分类齐全（含「关于」；M6 D-56 删除隐私设置后移除「隐私」分类）', () => {
+    expect(SETTING_CATEGORIES).toEqual(['编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '关于']);
+    expect(SETTING_ITEMS.some((i) => i.id === 'privacy.remoteImages')).toBe(false);
   });
 
   it('每一项都有默认值与作用域；主题默认「跟随系统」、字号默认 16px', () => {
@@ -92,9 +93,10 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(theme.defaultText).toBe('跟随系统');
     const font = SETTING_ITEMS.find((i) => i.id === 'appearance.editorFontSize')!;
     expect(font.defaultText).toBe('16px');
-    // 本轮真正接上的四项
+    // M5 接线 5 项 + M6 图谱 5 项（D-59）
     expect(SETTING_ITEMS.filter((i) => i.wired !== undefined).map((i) => i.wired)).toEqual([
       'autosaveDelayMs', 'theme', 'editorFontSize', 'zoomPercent', 'showHidden',
+      'graphHops', 'graphThreshold', 'graphColorBy', 'graphShowOrphans', 'graphShowDangling',
     ]);
   });
 
@@ -256,7 +258,10 @@ describe('AC-SET-02：Vault 级设置隔离（vault_state，不是 preference）
     expect(item.wired).toBe('showHidden');
     // 全局项不得被标成 vault（反之亦然）
     for (const global of SETTING_ITEMS.filter((i) => i.scope === 'global')) {
-      expect(['theme', 'autosaveDelayMs', 'editorFontSize', 'zoomPercent', undefined]).toContain(global.wired);
+      expect([
+        'theme', 'autosaveDelayMs', 'editorFontSize', 'zoomPercent', 'graphHops', 'graphThreshold',
+        'graphColorBy', 'graphShowOrphans', 'graphShowDangling', undefined,
+      ]).toContain(global.wired);
     }
   });
 
