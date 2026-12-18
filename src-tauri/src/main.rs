@@ -51,7 +51,8 @@ mod quick_open_cache_tests;
 mod state;
 mod storage;
 use commands::attach::{
-    attachment_import, attachment_open, attachment_paste_image, attachment_unreferenced_list,
+    attachment_import, attachment_open, attachment_paste_image, attachment_search_by_name,
+    attachment_unreferenced_list,
 };
 use commands::file::{file_list_dir, file_stat, file_tree, file_validate_name};
 use commands::file_write::{
@@ -214,6 +215,7 @@ fn main() {
             attachment_import,
             attachment_open,
             attachment_paste_image,
+            attachment_search_by_name,
             attachment_unreferenced_list,
             note_read,
             note_write,

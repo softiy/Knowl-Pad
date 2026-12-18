@@ -1581,7 +1581,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **66** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **67** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1597,7 +1597,7 @@ interface KpError {
 | `vault_relocate` ⚠️ | `{ vault_id, new_abs_path }` | `VaultInfo` | 路径失效后重新定位 |
 | `vault_pin` ⚠️ | `{ vault_id, pinned }` | `null` | 置顶 / 取消置顶（FR-VAULT-07；**勘误 D-10 补齐**，M2 落地） |
 
-#### 5.3.2 文件域（16）
+#### 5.3.2 文件域（17）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
@@ -1616,6 +1616,7 @@ interface KpError {
 | `attachment_import` ⚠️ | `{ source, target_dir?, on_conflict? }` | `ImportResult` | 导入外部文件为附件（`source` 是用户授权的 Vault 外绝对路径，属 SEC-02 的明示例外） |
 | `attachment_paste_image` ⚠️ | `{ bytes_b64, ext, target_dir? }` | `ImportResult` | 剪贴板图片落盘 |
 | `attachment_unreferenced_list` | — | `AttachmentUnreferencedItem[]` | 未被任何笔记链接的附件清单（FR-ATTACH-09；M6 补，见 D-58） |
+| `attachment_search_by_name` | `{ query }` | `AttachmentUnreferencedItem[]` | 仅按附件**文件名**做大小写不敏感子串搜索（FR-ATTACH-12；M6 补，见 D-64）；最多 50 条，不读正文、不写 note_fts |
 | `attachment_open` | `{ rel_path }` | `null` | 用系统默认程序打开 Vault 内附件（FR-ATTACH-07 的 PDF 出口；M6-5 补，见 D-62）；应用自身不发网络请求 |
 
 
@@ -1914,7 +1915,7 @@ interface KpError {
 | `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
-> **统计核对**：9 + 16 + 4 + 6 + 9 + 6 + 5 + 5 + 6 = **66** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
+> **统计核对**：9 + 17 + 4 + 6 + 9 + 6 + 5 + 5 + 6 = **67** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
 
 ### 5.4 事件清单
 
@@ -2333,7 +2334,7 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 66 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 67 个 Command 至少 1 个正向 + 1 个错误用例 |
 | **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |
@@ -2544,6 +2545,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-61 | **M6 跨里程碑与残留边界（M6-Q7）**：FR-ATTACH-09 要“批量删除进回收站”，完整回收站归 M7；AC-GRAPH-02 的幽灵点击需要创建流程，`FR-LINK-20` 后半在 M5 计划改指 M6 但 PRD §9.1.1 仍是待落位；FR-ATTACH-12 的“仅文件名可被搜索到”与当前搜索查询只限 `kind='note'`、快开刻意排除附件冲突。 | **裁定（2026-12-18，M6 批次 0）**：① FR-ATTACH-09 在 M6 做检测/列表/批量入口并调用既有 `file_delete` 软删除，M7 负责回收站完整语义与回归；② 将 `FR-LINK-20` 后半正式归 M6，与幽灵节点、既有 `FR-FILE-14` 创建通路共用一个流程，不再留在“待落位”；③ FR-ATTACH-12 前半（不进 FTS）继续守住，文件名入口归 M6-4 先实现（不改 `note_fts`、不把附件当作全文命中；文件树过滤不冒充全局搜索）；具体入口在 M6-4 计划中定并回写，未实现前该 FR 不得记 ✅。 | `FR-ATTACH-09`、`FR-LINK-20`、`FR-ATTACH-12`、`AC-GRAPH-02`、M6-Q7 |
 | D-62 | **FR-ATTACH-07 需要一个本地 PDF 的打开出口（M6-5 实施时发现）**：§5.3.2 只有 `attachment_import` / `attachment_paste_image` / 新补的 `attachment_unreferenced_list`，没有将 Vault 内附件交系统默认程序的命令；`open_external` 只收 http/https/mailto，不能传本地相对路径。 | **裁定（2026-12-18，M6 批次 5）**：补只读语义命令 `attachment_open { rel_path } → null`（经 PathGuard 校验、只允许存在文件；Rust 侧调 opener，应用自身不请求网络），不新增权限；§5.3.2 文件域 15→16、命令总数 64→65，写操作仍 26。M6 的 PDF 出口采用系统默认程序；`![[x.pdf]]` 阅读态显示可点击的打开条目（非内嵌查看器）。 | `FR-ATTACH-07`、`§5.3.2`、`attachment_open`、D-58 |
 | D-63 | **FR-TAG-11 的 preview 契约缺失（M6-Q4 遗留）**：§5.3.6 只有 `tag_delete_apply`，没有删除标签的 preview 命令/返回契约；M6 实施发现必须复用 RewritePreview 与一次性 preview_id 才可做到可审阅、可回滚。 | **裁定（2026-12-18，M6）**：新增 `tag_delete_preview { tag_norm } → RewritePreview`，`tag_delete_apply { tag_norm, preview_id } → RewriteResult`；预览一次性、陈旧检测、全有或全无沿用链接改写骨架。删除范围 = `tag_norm` 及 `/` 层级子孙的标签文本（正文 **及** frontmatter，按 MD-TAG 规则解析，不碰相似名如 `oldname` 与代码块）。无标签 E_FILE_NOT_FOUND、非法键 E_INVALID_FILENAME、预览过期 E_PREVIEW_EXPIRED。§5.3.6 标签域 5→6、命令总数 65→66（`tag_delete_apply` 原已列入，写操作仍 26）。 | FR-TAG-11、§5.3.6 |
+| D-64 | **FR-ATTACH-12 的「仅文件名可被搜索」入口未落（M6 遗留）**：D-61 要求在 M6-4 定入口并回写；附件不进 note_fts 已守住，但搜索面板没有附件名入口。 | **裁定（2026-12-18，M6）**：新增只读命令 `attachment_search_by_name { query } → AttachmentUnreferencedItem[]`（只查 `file.name` 大小写不敏感子串、最多 50 条、LIKE 元字符转义、deleted=0、排除 note）；SearchPanel 增加独立“附件文件名命中”区，点击走 `attachment_open`，不与笔记全文结果混算，也不写 note_fts。§5.3.2 文件域 16→17、命令总数 66→67，写操作仍 26。 | FR-ATTACH-12、§5.3.2 |
 ---
 
 ## 附录 A：技术栈风险与降级预案

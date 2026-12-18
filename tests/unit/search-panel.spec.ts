@@ -4,13 +4,14 @@ import { createPinia, setActivePinia } from 'pinia';
 import { KpError, E_SEARCH_SYNTAX, E_SEARCH_TOO_BROAD } from '@core/ipc/errors';
 import type { SearchResultPage } from '@core/ipc/searchCommands';
 
-const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn(), historyGet: vi.fn(), historyClear: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ fulltext: vi.fn(), quick: vi.fn(), historyGet: vi.fn(), historyClear: vi.fn(), attachSearch: vi.fn(), attachmentOpen: vi.fn() }));
 vi.mock('@core/ipc/searchCommands', () => ({
   searchFulltext: hoisted.fulltext,
   searchQuickOpen: hoisted.quick,
   searchHistoryGet: hoisted.historyGet,
   searchHistoryClear: hoisted.historyClear,
 }));
+vi.mock('@core/ipc/attachCommands', () => ({ attachmentSearchByName: hoisted.attachSearch, attachmentOpen: hoisted.attachmentOpen }));
 
 import SearchPanel from '@features/search/components/SearchPanel.vue';
 import { useSearchStore } from '@features/search/stores/search';
@@ -61,8 +62,8 @@ describe('搜索面板（FR-SEARCH-01~11）', () => {
     setActivePinia(createPinia());
     vi.useFakeTimers();
     hoisted.fulltext.mockReset();
-    hoisted.quick.mockReset(); hoisted.historyGet.mockReset(); hoisted.historyClear.mockReset();
-    hoisted.fulltext.mockResolvedValue(page()); hoisted.historyGet.mockResolvedValue([]); hoisted.historyClear.mockResolvedValue(undefined);
+    hoisted.quick.mockReset(); hoisted.historyGet.mockReset(); hoisted.historyClear.mockReset(); hoisted.attachSearch.mockReset(); hoisted.attachmentOpen.mockReset();
+    hoisted.fulltext.mockResolvedValue(page()); hoisted.historyGet.mockResolvedValue([]); hoisted.historyClear.mockResolvedValue(undefined); hoisted.attachSearch.mockResolvedValue([]); hoisted.attachmentOpen.mockResolvedValue(undefined);
   });
 
   it('输入**防抖 200ms**：不到窗口不发请求，到窗口只发一次', async () => {
@@ -258,6 +259,22 @@ describe('搜索面板（FR-SEARCH-01~11）', () => {
     await wrapper.find('[data-testid="search-input"]').setValue('tag:#工作/2026 -草稿');
     expect(wrapper.get('[data-testid="search-applied-filters"]').text()).toContain('tag:#工作/2026');
     expect(wrapper.get('[data-testid="search-applied-filters"]').text()).toContain('排除「草稿」');
+  });
+
+  it('FR-ATTACH-12：查询后单独列出附件文件名命中；点击走 attachmentOpen（不进笔记全文结果）', async () => {
+    hoisted.attachSearch.mockResolvedValue([
+      { relPath: 'assets/design-notes.pdf', name: 'design-notes.pdf', ext: 'pdf', kind: 'attachment', sizeBytes: 1, mtimeMs: 1 },
+    ]);
+    const wrapper = mount(SearchPanel);
+    await typeInto(wrapper, 'design');
+    expect(hoisted.attachSearch).toHaveBeenCalledWith('design');
+    expect(wrapper.get('[data-testid="attachment-name-results"]').text()).toContain('design-notes.pdf');
+    await wrapper.get('[data-testid="attachment-name-hit"] button').trigger('click');
+    await flushPromises();
+    expect(hoisted.attachmentOpen).toHaveBeenCalledWith('assets/design-notes.pdf');
+    expect(wrapper.emitted('open')).toBeUndefined();
+    expect(hoisted.fulltext.mock.calls.some((c) => c[0] === 'design')).toBe(true);
+    wrapper.unmount();
   });
 
   it('暴露 focusInput 供快捷键聚焦', async () => {

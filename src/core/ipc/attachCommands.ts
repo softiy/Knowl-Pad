@@ -40,6 +40,10 @@ export const attachmentPasteImage = (
 export const attachmentOpen = (relPath: string): Promise<void> =>
   callVoid('attachment_open', { args: { relPath } });
 
+/** FR-ATTACH-12：全局搜索的附件文件名入口。只匹配 name（大小写不敏感），不读正文，不进 note_fts。 */
+export const attachmentSearchByName = (query: string): Promise<AttachmentUnreferencedItem[]> =>
+  call<AttachmentUnreferencedItem[]>('attachment_search_by_name', { args: { query } });
+
 /** FR-ATTACH-09：未被任何非 ambiguous 链接引用的非笔记文件清单（按 relPath 升序）。 */
 export const attachmentUnreferencedList = (): Promise<AttachmentUnreferencedItem[]> =>
   call<AttachmentUnreferencedItem[]>('attachment_unreferenced_list');

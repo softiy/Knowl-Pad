@@ -5,8 +5,8 @@ use tauri::State;
 
 use crate::commands::attach_fs::{self, ConflictOn};
 use crate::commands::attach_view::{
-    AttachmentImportArgs, AttachmentOpenArgs, AttachmentPasteImageArgs, AttachmentUnreferencedItem,
-    ImportResult,
+    AttachmentImportArgs, AttachmentOpenArgs, AttachmentPasteImageArgs, AttachmentSearchArgs,
+    AttachmentUnreferencedItem, ImportResult,
 };
 use crate::commands::paths::root_of;
 use crate::error_wrapper::KpError;
@@ -67,6 +67,37 @@ pub(crate) fn attachment_unreferenced_list_impl(
             mtime_ms: r.mtime_ms,
         })
         .collect())
+}
+
+/// FR-ATTACH-12：全局搜索的附件文件名入口（只搜 name 列，不读正文、不进 note_fts）。
+pub(crate) fn attachment_search_by_name_impl(
+    state: &AppState,
+    query: &str,
+) -> Result<Vec<AttachmentUnreferencedItem>, KpError> {
+    let pool = state
+        .index_db()
+        .ok_or_else(|| KpError(AppError::VaultNotOpen))?;
+    let rows =
+        crate::storage::attach_query::search_attachments_by_name(&pool, query).map_err(KpError)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| AttachmentUnreferencedItem {
+            rel_path: r.rel_path,
+            name: r.name,
+            ext: r.ext,
+            kind: r.kind,
+            size_bytes: r.size_bytes,
+            mtime_ms: r.mtime_ms,
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn attachment_search_by_name(
+    state: State<'_, AppState>,
+    args: AttachmentSearchArgs,
+) -> Result<Vec<AttachmentUnreferencedItem>, KpError> {
+    attachment_search_by_name_impl(&state, &args.query)
 }
 
 #[tauri::command]
