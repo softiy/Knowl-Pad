@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { GraphData, GraphTooLarge } from '@core/ipc/graphCommands';
 
+const canvasMock = vi.hoisted(() => ({ centerNode: vi.fn(() => true), fitGraph: vi.fn() }));
+
 vi.mock('@features/graph/components/GraphCanvas.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
@@ -10,7 +12,7 @@ vi.mock('@features/graph/components/GraphCanvas.vue', async () => {
       name: 'GraphCanvasStub',
       props: { data: { type: Object, required: true }, colorBy: { type: String, required: true } },
       emits: ['openNote', 'createNote'],
-      setup(_, { expose }) { expose({ centerNode: () => true, fitGraph: () => {} }); return () => h('div', { 'data-testid': 'graph-canvas-stub' }); },
+      setup(_, { expose }) { expose({ centerNode: canvasMock.centerNode, fitGraph: canvasMock.fitGraph }); return () => h('div', { 'data-testid': 'graph-canvas-stub' }); },
     }),
   };
 });
@@ -33,7 +35,7 @@ function showGlobal() {
 }
 
 describe('GraphView（M6-2/3 UI 接线）', () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => { setActivePinia(createPinia()); canvasMock.centerNode.mockClear(); });
 
   it('数据态显示节点/边计数、画布、图例，并向父层转发节点点击/幽灵创建事件', async () => {
     showGlobal();
@@ -44,6 +46,19 @@ describe('GraphView（M6-2/3 UI 接线）', () => {
     canvas.vm.$emit('openNote', 'A.md'); canvas.vm.$emit('createNote', 'missing');
     expect(w.emitted('openNote')?.[0]).toEqual(['A.md']);
     expect(w.emitted('createNote')?.[0]).toEqual(['missing']);
+    w.unmount();
+  });
+
+  it('FR-GRAPH-08：图谱内名称搜索调用 canvas.centerNode（含未命中提示），不误调全文搜索', async () => {
+    showGlobal();
+    const w = mount(GraphView, { props: { activeRelPath: null } });
+    await w.get('[data-testid="graph-node-search"]').setValue('B.md');
+    await w.get('[data-testid="graph-node-search-go"]').trigger('click');
+    expect(canvasMock.centerNode).toHaveBeenCalledWith('B.md');
+    canvasMock.centerNode.mockReturnValueOnce(false);
+    await w.get('[data-testid="graph-node-search-go"]').trigger('click');
+    expect(w.find('[data-testid="graph-search-miss"]').exists()).toBe(true);
+    expect(w.emitted('openNote')).toBeUndefined();
     w.unmount();
   });
 
