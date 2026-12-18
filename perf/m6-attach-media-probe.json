@@ -1,17 +1,17 @@
 {
-  "date": "2026-12-18T05:05:42.663Z",
+  "date": "2026-12-18T05:06:37.377Z",
   "dom": {
     "audio": [
       {
         "controls": true,
-        "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m6-media-5oI7si%5Cvault%5Ca.wav",
+        "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m6-media-8yZ3wy%5Cvault%5Ca.wav",
         "readyState": 4
       }
     ],
     "video": [
       {
         "controls": true,
-        "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m6-media-5oI7si%5Cvault%5Ca.mp4"
+        "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m6-media-8yZ3wy%5Cvault%5Ca.mp4"
       }
     ],
     "pdf": [
@@ -20,5 +20,10 @@
         "src": "a.pdf"
       }
     ]
+  },
+  "pdfClicked": true,
+  "pdfAfter": {
+    "attachmentError": "",
+    "stillDoc": true
   }
 }
