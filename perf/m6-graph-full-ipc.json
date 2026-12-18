@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-18T05:17:37.479Z",
+  "profile": "debug diagnostic (NOT NFR-12 verdict)",
+  "mode": "hot same page",
+  "notes": 3000,
+  "iterations": 1,
+  "stats": "节点 3000 · 边 6000",
+  "p95Ms": 1180.8,
+  "medianMs": 1180.8,
+  "minMs": 1180.8,
+  "maxMs": 1180.8,
+  "phasesMs": {
+    "statsAtMs": 1182.199999999255,
+    "canvasAtMs": 1182.199999999255
+  },
+  "samplesMs": [
+    1180.8
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 18236
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 18753
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 18753
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 19189
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 19318
+    }
+  ],
+  "graphFullIpc": {
+    "count": 30,
+    "p95Ms": 88.4,
+    "medianMs": 85.4,
+    "minMs": 80.5,
+    "maxMs": 89.7,
+    "budgetMs": 500,
+    "samplesMs": [
+      87.7,
+      86.9,
+      86.8,
+      80.5,
+      86.1,
+      85.5,
+      84.5,
+      87.7,
+      87.7,
+      84,
+      87.4,
+      82.7,
+      81.1,
+      84.2,
+      84.1,
+      84.5,
+      84.4,
+      83.3,
+      84.2,
+      85.4,
+      85.6,
+      87.6,
+      83.6,
+      89.7,
+      85.9,
+      86.1,
+      85.1,
+      88.4,
+      81.2,
+      81.9
+    ]
+  }
+}
