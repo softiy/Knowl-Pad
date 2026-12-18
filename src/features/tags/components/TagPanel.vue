@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import TagNotesList from './TagNotesList.vue';
 import TagRenameDialog from './TagRenameDialog.vue';
+import TagDeleteDialog from './TagDeleteDialog.vue';
 import TagTree from './TagTree.vue';
 import { useTagsStore } from '../stores/tags';
 import { TAG_SORT_OPTIONS, type TagSortMode } from '../logic';
@@ -144,6 +145,11 @@ defineExpose({ focusFilter });
         :from-tag="store.selectedNode?.norm"
         @renamed="store.reloadActive()"
       />
+    </details>
+
+    <details v-if="store.selectedNode" class="kp-tags__rename" data-testid="tag-delete-entry">
+      <summary>删除标签…</summary>
+      <TagDeleteDialog :key="store.selectedNode.norm" :tag-norm="store.selectedNode.norm" @deleted="store.reloadActive()" />
     </details>
   </aside>
 </template>

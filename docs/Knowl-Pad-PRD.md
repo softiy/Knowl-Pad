@@ -1581,7 +1581,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **65** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **66** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1811,7 +1811,7 @@ interface KpError {
 - **`graph_full { filters?, limit? }`**：`filters` 缺省 `{}`；`limit` 缺省 3000、夹紧 `1..=100000`，也就是本次降级阈值。过滤后的 `nodeCount`（含 ghost）> `limit` ⇒ 只返回 `GraphTooLarge { tooLarge:true, nodeCount, threshold:limit }`，不得构建大数组；否则返回 `GraphData`。列表顺序按 id 升序（数值型按数值）。强制渲染由 UI 显式传入足够大的 `limit` 并先警告确认。
 - **`graph_local { rel_path, depth?, filters? }`**：中心必须是非 deleted 的 note，否则 `E_FILE_NOT_FOUND`；`depth` 缺省 2、夹紧 `1..=6`。以中心为起点沿 resolved 笔记链接（无向）做 N 跳，**中心始终保留**，其它节点须满足 filters；ghost 仅当 `showDangling=true` 由可见节点发出的 dangling 链接生成；返回 `GraphData`（不设 `GraphTooLarge`）。
 
-#### 5.3.6 标签域（5）
+#### 5.3.6 标签域（6）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
@@ -1819,6 +1819,7 @@ interface KpError {
 | `tag_notes` | `{ tag_norm, include_children }` | `TaggedNote[]` | 某标签下的笔记 |
 | `tag_suggest` | `{ prefix, limit }` | `TagSuggestion[]` | 标签补全 |
 | `tag_rename_preview` | `{ from_tag, to_tag }` | `RewritePreview` | 重命名预览 |
+| `tag_delete_preview` | `{ tag_norm }` | `RewritePreview` | 删除标签预览（FR-TAG-11；M6 勘误 D-63） |
 | `tag_delete_apply` ⚠️ | `{ tag_norm, preview_id }` | `RewriteResult` | 删除标签（FR-TAG-11） |
 
 #### 5.3.6.1 标签域返回结构（权威定义）
@@ -1857,6 +1858,8 @@ interface KpError {
 | `TagSuggestArgs`（`tag_suggest` 入参） | `prefix`、`limit?` | `prefix` 必填（空串 = 列全部候选，按 `refCount` 降序）；`limit` **缺省 20**，夹紧到 `1..=100`（口径同搜索域的 `QuickOpenArgs`）。**本轮不实现**（见 §5.3.6.1 的 `TagSuggestion` 行） |
 | `TagRenamePreviewArgs`（`tag_rename_preview` 入参） | `from_tag`、`to_tag` | 两项必填。`from_tag` 为**现存标签的规范键**；`to_tag` 为**目标名称**（允许大小写与 `/` 层级）。非法嵌套或循环按 FR-TAG-08 **拒绝**（不静默改写） |
 | `TagRenameApplyArgs`（`tag_rename_apply` 入参） | `from_tag`、`to_tag`、`preview_id` | 三项必填；`preview_id` 来自 `tag_rename_preview` 的返回，**一次性消费**，过期或已用 ⇒ `E_PREVIEW_EXPIRED`（PRD §5.2） |
+| `TagDeletePreviewArgs`（`tag_delete_preview` 入参） | `tag_norm` | 必填；标签规范键（小写；经 trim 后规范）。匹配该标签及其 `/` 层级子孙；不存在的标签 ⇒ `E_FILE_NOT_FOUND`，非法键 ⇒ `E_INVALID_FILENAME` |
+| `TagDeleteApplyArgs`（`tag_delete_apply` 入参） | `tag_norm`、`preview_id` | 两项必填；`preview_id` 来自 `tag_delete_preview`，一次性消费；与预览的 `tag_norm` 不一致 ⇒ `E_REWRITE_FAILED` 并中止（磁盘零改动） |
 
 > **`RewritePreview` 的复用口径（2026-10-15 裁定）**：`tag_rename_preview` **复用链接域的同一形状**（`RewritePreview`：`previewId`/`fileCount`/`spanCount`/`edits[]`/`skipped`），**不叉新类型、不加字段** ——
 > 这样两步确认 UI 与回滚流程能对齐。其中 `edits[].occurrences[]` 在本域的语义是「**该文件中标签出现的位置**（正文行或 frontmatter 行）」，
@@ -1911,7 +1914,7 @@ interface KpError {
 | `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
-> **统计核对**：9 + 16 + 4 + 6 + 9 + 5 + 5 + 5 + 6 = **65** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
+> **统计核对**：9 + 16 + 4 + 6 + 9 + 6 + 5 + 5 + 6 = **66** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
 
 ### 5.4 事件清单
 
@@ -2330,7 +2333,7 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 65 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 66 个 Command 至少 1 个正向 + 1 个错误用例 |
 | **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |
@@ -2540,6 +2543,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-60 | **NFR-PERF-12 度量口径与懒加载 chunk（M6-Q6）**：§6.1.4 无 NFR-12，`perf/d25-budgets.json` 无条目；技术方案 §7.5 要求懒加载单 chunk <200KB，而 cytoscape+fcose 体积未实测。 | **裁定（2026-12-18，M6 批次 0）**：§6.1.4 增 NFR-PERF-12 行 —— 起点=触发打开全局图谱（发 `graph_full`），终点=`layoutstop` 且节点/边可见渲染；含 IPC/图谱组装/布局，冷开另含首次懒加载 chunk；release 端到端 ≥30 次取 P95，冷开为判定（同时记热开）；预算不变（标准 ≤3000 节点 <1s、大库 <2s、压力库只验降级）。先做 bundle spike，>200KB 须业主重新裁定预算或方案，不得静默放宽。 | `§6.1.4`、`NFR-PERF-12`、技术方案 §7.5、M6-Q6 |
 | D-61 | **M6 跨里程碑与残留边界（M6-Q7）**：FR-ATTACH-09 要“批量删除进回收站”，完整回收站归 M7；AC-GRAPH-02 的幽灵点击需要创建流程，`FR-LINK-20` 后半在 M5 计划改指 M6 但 PRD §9.1.1 仍是待落位；FR-ATTACH-12 的“仅文件名可被搜索到”与当前搜索查询只限 `kind='note'`、快开刻意排除附件冲突。 | **裁定（2026-12-18，M6 批次 0）**：① FR-ATTACH-09 在 M6 做检测/列表/批量入口并调用既有 `file_delete` 软删除，M7 负责回收站完整语义与回归；② 将 `FR-LINK-20` 后半正式归 M6，与幽灵节点、既有 `FR-FILE-14` 创建通路共用一个流程，不再留在“待落位”；③ FR-ATTACH-12 前半（不进 FTS）继续守住，文件名入口归 M6-4 先实现（不改 `note_fts`、不把附件当作全文命中；文件树过滤不冒充全局搜索）；具体入口在 M6-4 计划中定并回写，未实现前该 FR 不得记 ✅。 | `FR-ATTACH-09`、`FR-LINK-20`、`FR-ATTACH-12`、`AC-GRAPH-02`、M6-Q7 |
 | D-62 | **FR-ATTACH-07 需要一个本地 PDF 的打开出口（M6-5 实施时发现）**：§5.3.2 只有 `attachment_import` / `attachment_paste_image` / 新补的 `attachment_unreferenced_list`，没有将 Vault 内附件交系统默认程序的命令；`open_external` 只收 http/https/mailto，不能传本地相对路径。 | **裁定（2026-12-18，M6 批次 5）**：补只读语义命令 `attachment_open { rel_path } → null`（经 PathGuard 校验、只允许存在文件；Rust 侧调 opener，应用自身不请求网络），不新增权限；§5.3.2 文件域 15→16、命令总数 64→65，写操作仍 26。M6 的 PDF 出口采用系统默认程序；`![[x.pdf]]` 阅读态显示可点击的打开条目（非内嵌查看器）。 | `FR-ATTACH-07`、`§5.3.2`、`attachment_open`、D-58 |
+| D-63 | **FR-TAG-11 的 preview 契约缺失（M6-Q4 遗留）**：§5.3.6 只有 `tag_delete_apply`，没有删除标签的 preview 命令/返回契约；M6 实施发现必须复用 RewritePreview 与一次性 preview_id 才可做到可审阅、可回滚。 | **裁定（2026-12-18，M6）**：新增 `tag_delete_preview { tag_norm } → RewritePreview`，`tag_delete_apply { tag_norm, preview_id } → RewriteResult`；预览一次性、陈旧检测、全有或全无沿用链接改写骨架。删除范围 = `tag_norm` 及 `/` 层级子孙的标签文本（正文 **及** frontmatter，按 MD-TAG 规则解析，不碰相似名如 `oldname` 与代码块）。无标签 E_FILE_NOT_FOUND、非法键 E_INVALID_FILENAME、预览过期 E_PREVIEW_EXPIRED。§5.3.6 标签域 5→6、命令总数 65→66（`tag_delete_apply` 原已列入，写操作仍 26）。 | FR-TAG-11、§5.3.6 |
 ---
 
 ## 附录 A：技术栈风险与降级预案

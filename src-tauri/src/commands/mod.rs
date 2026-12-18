@@ -41,6 +41,9 @@ mod search_view;
 pub mod settings;
 pub mod system;
 pub mod tag;
+pub mod tag_delete;
+#[cfg(test)]
+mod tag_delete_tests;
 pub mod tag_rewrite;
 #[cfg(test)]
 mod tag_rewrite_tests;

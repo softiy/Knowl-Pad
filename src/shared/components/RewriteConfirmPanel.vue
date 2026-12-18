@@ -68,6 +68,8 @@ const props = withDefaults(defineProps<{
   onRollback?: ((outcome: T) => Promise<void>) | undefined;
   /** 按钮文案（域不同：链接域"批量改写"、标签域"重命名标签"）。 */
   actionLabel?: string;
+  /** 源输入的初值（标签删除使用当前选中标签；为空保持既有行为）。 */
+  defaultFrom?: string;
 }>(), {
   askFrom: true,
   askTo: true,
@@ -79,6 +81,7 @@ const props = withDefaults(defineProps<{
   toLabel: '改成',
   canApply: true,
   actionLabel: '批量改写',
+  defaultFrom: '',
   classifyApplyError: undefined,
   onApply: undefined,
   onRollback: undefined,
@@ -97,7 +100,7 @@ function defaultClassifyApplyError(err: unknown): 'expired' | 'other' {
   return code === 'E_PREVIEW_EXPIRED' ? 'expired' : 'other';
 }
 
-const from = ref('');
+const from = ref(props.defaultFrom);
 const to = ref('');
 /** 预览结果**原样**持有：本组件不认识它的形状，只负责"有预览才能确认"。 */
 const preview = ref<unknown>(null);
@@ -204,14 +207,14 @@ function describe(err: unknown): string {
       <label v-if="props.askFrom">
         <input v-model="from" data-testid="rewrite-from" :placeholder="props.fromPlaceholder ?? 'A'">
       </label>
-      <span class="kp-rewrite__arrow">→</span>
+      <span v-if="props.askTo" class="kp-rewrite__arrow">→</span>
       <label v-if="props.askTo">
         {{ props.toLabel }}
         <input v-model="to" data-testid="rewrite-to" :placeholder="props.toPlaceholder ?? 'B'">
       </label>
       <button
         type="button"
-        :disabled="busy || !from || !to"
+        :disabled="busy || !from || (props.askTo && !to)"
         data-testid="rewrite-preview"
         @click="runPreview"
       >

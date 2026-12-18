@@ -79,3 +79,11 @@ export const tagRenameApply = (
   previewId: string,
 ): Promise<RewriteResult> =>
   call<RewriteResult>('tag_rename_apply', { args: { fromTag, toTag, previewId } });
+
+/** FR-TAG-11：删除标签预览（只读；会删包含全部子孙的标准写入）。 */
+export const tagDeletePreview = (tagNorm: string): Promise<RewritePreview> =>
+  call<RewritePreview>('tag_delete_preview', { args: { tagNorm } });
+
+/** FR-TAG-11：执行删除标签（一次性消费 previewId，全有或全无）。 */
+export const tagDeleteApply = (tagNorm: string, previewId: string): Promise<RewriteResult> =>
+  call<RewriteResult>('tag_delete_apply', { args: { tagNorm, previewId } });
