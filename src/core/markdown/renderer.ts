@@ -123,7 +123,7 @@ function remoteHostOf(src: string): string {
  * 因此不存在把 `javascript:` 之类带出去的可能。
  */
 function applyImagePolicy(html: string, resolveAsset?: RenderOptions['resolveAsset']): string {
-  if (!html.includes('<img')) {
+  if (!html.includes('<img') && !html.includes('<audio') && !html.includes('<video')) {
     return html;
   }
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -155,6 +155,23 @@ function applyImagePolicy(html: string, resolveAsset?: RenderOptions['resolveAss
     }
     img.setAttribute('referrerpolicy', 'no-referrer');
     img.setAttribute('loading', 'lazy');
+  }
+  // M6 FR-ATTACH-08：本地音视频经同一 asset 解析器；远程/内联媒体永不让应用自动加载。
+  for (const el of Array.from(doc.querySelectorAll('audio[src], video[src], source[src]'))) {
+    const src = el.getAttribute('src') ?? '';
+    if (/^data:/i.test(src)) {
+      el.removeAttribute('src');
+      el.setAttribute('data-kp-blocked', 'inline');
+      continue;
+    }
+    if (isRemoteSrc(src)) {
+      el.removeAttribute('src');
+      el.setAttribute('data-kp-blocked', 'remote');
+      continue;
+    }
+    const resolved = resolveAsset?.(src);
+    if (resolved) el.setAttribute('src', resolved);
+    el.setAttribute('referrerpolicy', 'no-referrer');
   }
   return doc.body.innerHTML;
 }

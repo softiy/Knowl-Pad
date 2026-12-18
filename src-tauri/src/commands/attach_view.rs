@@ -24,6 +24,12 @@ pub struct AttachmentImportArgs {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AttachmentOpenArgs {
+    pub rel_path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AttachmentPasteImageArgs {
     pub bytes_b64: String,
     pub ext: String,

@@ -13,12 +13,15 @@ vi.mock('@core/ipc/linkCommands', () => ({ linkOutgoing: hoisted.outgoing }));
 /** 远程图片占位符的"打开"必须走系统浏览器（E2 / SEC-08）：替身掉 IPC 封装，断言调用。 */
 const external = vi.hoisted(() => ({ openExternal: vi.fn() }));
 vi.mock('@core/ipc/externalCommands', () => ({ openExternal: external.openExternal }));
+const attachments = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('@core/ipc/attachCommands', () => ({ attachmentOpen: attachments.open }));
 
 import { MarkdownView } from '@features/editor';
 import type { OutgoingLink } from '@core/ipc/linkCommands';
 
 beforeEach(() => {
   external.openExternal.mockReset().mockResolvedValue(undefined);
+  attachments.open.mockReset().mockResolvedValue(undefined);
 });
 
 function link(over: Partial<OutgoingLink> & { targetRef: string; status: string }): OutgoingLink {
@@ -209,5 +212,14 @@ describe('MarkdownView：链接状态与点击语义（FR-EDITOR-25 / FR-EDITOR-
     expect((wrapper.find('[data-testid="image-lightbox"] img').element as HTMLImageElement).style.transform).toContain('1.25');
     await wrapper.find('[data-testid="image-close"]').trigger('click');
     expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(false);
+  });
+
+  it('M6：PDF 嵌入入口点击 → attachment_open(relPath)，不是打开远程链接', async () => {
+    const wrapper = await mountWith('![[docs/manual.pdf|手册]]');
+    const pdf = wrapper.find('[data-kp-embed-pdf]');
+    expect(pdf.exists()).toBe(true);
+    await pdf.trigger('click');
+    expect(attachments.open).toHaveBeenCalledWith('docs/manual.pdf');
+    expect(external.openExternal).not.toHaveBeenCalled();
   });
 });

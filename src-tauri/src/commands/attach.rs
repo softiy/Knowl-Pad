@@ -5,7 +5,8 @@ use tauri::State;
 
 use crate::commands::attach_fs::{self, ConflictOn};
 use crate::commands::attach_view::{
-    AttachmentImportArgs, AttachmentPasteImageArgs, AttachmentUnreferencedItem, ImportResult,
+    AttachmentImportArgs, AttachmentOpenArgs, AttachmentPasteImageArgs, AttachmentUnreferencedItem,
+    ImportResult,
 };
 use crate::commands::paths::root_of;
 use crate::error_wrapper::KpError;
@@ -74,6 +75,33 @@ pub async fn attachment_import(
     args: AttachmentImportArgs,
 ) -> Result<ImportResult, KpError> {
     attachment_import_impl(&state, args)
+}
+
+/// FR-ATTACH-07：PDF 等附件交系统默认程序打开。只允许 Vault 内存在的文件，并只传路径给系统 API
+/// （应用进程自身不发网络请求；SEC-08 / SEC-05 的最小权限路径）。
+pub(crate) fn attachment_open_impl(state: &AppState, rel_path: &str) -> Result<(), KpError> {
+    let root = root_of(state)?;
+    let guard = kp_domain::path_guard::PathGuard::new(&root).map_err(KpError)?;
+    let abs = guard.resolve(rel_path).map_err(KpError)?;
+    if !abs.is_file() {
+        return Err(KpError(AppError::FileNotFound(rel_path.to_string())));
+    }
+    tauri_plugin_opener::open_path(&abs, None::<&str>).map_err(|err| {
+        tracing::warn!(error = %err, "用系统默认程序打开附件失败");
+        KpError(AppError::IoFailure(
+            "无法用系统默认程序打开该附件".to_string(),
+        ))
+    })?;
+    tracing::info!(action = "attachment_open", rel_path = %rel_path, "已交系统默认程序打开附件");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn attachment_open(
+    state: State<'_, AppState>,
+    args: AttachmentOpenArgs,
+) -> Result<(), KpError> {
+    attachment_open_impl(&state, &args.rel_path)
 }
 
 #[tauri::command]

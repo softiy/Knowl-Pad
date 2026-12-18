@@ -1,6 +1,6 @@
 //! 附件域 IPC 封装（PRD §5.3.2 / §5.3.2.1；M6 批次 0/4，D-58）。
 
-import { call } from './client';
+import { call, callVoid } from './client';
 
 /** 附件同名冲突策略：只允许自动编号或取消；不存在 overwrite（FR-ATTACH-05 不得覆盖）。 */
 export type AttachmentConflict = 'renameNew' | 'cancel';
@@ -35,6 +35,10 @@ export const attachmentPasteImage = (
   bytesB64: string, ext: string, targetDir?: string,
 ): Promise<ImportResult> =>
   call<ImportResult>('attachment_paste_image', { args: { bytesB64, ext, targetDir } });
+
+/** FR-ATTACH-07：交系统默认程序打开（仅 Vault 内已存在文件）；应用自身不发网络请求。 */
+export const attachmentOpen = (relPath: string): Promise<void> =>
+  callVoid('attachment_open', { args: { relPath } });
 
 /** FR-ATTACH-09：未被任何非 ambiguous 链接引用的非笔记文件清单（按 relPath 升序）。 */
 export const attachmentUnreferencedList = (): Promise<AttachmentUnreferencedItem[]> =>

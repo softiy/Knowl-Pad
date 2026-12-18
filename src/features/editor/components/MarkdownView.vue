@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { renderMarkdown } from '@core/markdown/renderer';
 import { applyLinkStatus, dstRelPathOf, loadLinkStatus, type LinkStatusIndex } from '@core/markdown/linkStatus';
 import { openExternal } from '@core/ipc/externalCommands';
+import { attachmentOpen } from '@core/ipc/attachCommands';
 import { asKpError } from '@core/ipc/errors';
 import KpSafeHtml from '@shared/components/KpSafeHtml.vue';
 
@@ -131,6 +132,16 @@ function handleActivate(event: Event): void {
     activateRemoteImage(remote.getAttribute('data-kp-remote-src') ?? '');
     return;
   }
+  const pdf = target?.closest('[data-kp-embed-pdf]');
+  if (pdf) {
+    const relPath = pdf.getAttribute('data-kp-embed-pdf') ?? '';
+    if (relPath) {
+      void attachmentOpen(relPath).catch((err: unknown) => {
+        console.warn(`打开 PDF 附件失败：${asKpError(err).message}`);
+      });
+    }
+    return;
+  }
   const image = target?.closest('img[src]');
   if (image) {
     openPreview(image.getAttribute('src') ?? '');
@@ -195,6 +206,8 @@ function onKeydown(event: KeyboardEvent): void {
 .kp-image-lightbox img { max-width: 82vw; max-height: 78vh; transition: transform 0.12s ease; box-shadow: 0 4px 24px rgb(0 0 0 / 40%); }
 .kp-image-lightbox__actions { position: absolute; bottom: 24px; display: flex; gap: 8px; }
 .kp-markdown :deep(.kp-embed-image) { max-width: 100%; cursor: zoom-in; }
+.kp-markdown :deep(.kp-embed-pdf) { display: inline-block; padding: 2px 8px; border: 1px solid var(--kp-border); border-radius: 4px; cursor: pointer; color: var(--kp-hl-link); }
+.kp-markdown :deep(.kp-embed-audio), .kp-markdown :deep(.kp-embed-video) { max-width: 100%; }
 .kp-markdown :deep(img[src]) { cursor: zoom-in; }
 .kp-markdown :deep(pre.kp-pre) { background: var(--kp-code-bg); color: var(--kp-fg); border: 1px solid var(--kp-border, #eee); border-radius: 4px; padding: 8px 10px; overflow: auto; }
 .kp-markdown :deep(code.kp-hl) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--kp-editor-font-size, 13px); line-height: var(--kp-editor-line-height, 1.5); }

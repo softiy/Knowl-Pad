@@ -7,6 +7,7 @@ import { useFileTreeStore } from '../stores/fileTree';
 import { useFileOpsStore } from '../stores/fileOps';
 import { useFileTreeFsSync } from '../composables/useFileTreeFsSync';
 import { wikilinkOf } from '../logic';
+import { attachmentTypeIcon } from '@features/attachments/logic';
 import {
   SORT_OPTIONS,
   TREE_OVERSCAN,
@@ -16,6 +17,7 @@ import {
   type TreeSortMode,
 } from '../types';
 import TreeContextMenu from './TreeContextMenu.vue';
+import UnreferencedAttachments from '@features/attachments/components/UnreferencedAttachments.vue';
 
 const emit = defineEmits<{
   /** 打开笔记（双击或点击文件行） */
@@ -114,10 +116,9 @@ function iconOf(row: TreeRow): string {
   if (row.isDir) {
     return row.expanded ? '📂' : '📁';
   }
-  if (row.kind === 'attachment') {
-    return '📎';
-  }
-  return row.kind === 'note' ? '📝' : '📄';
+  if (row.kind === 'note') return '📝';
+  if (row.kind === 'attachment') return attachmentTypeIcon(row.name);
+  return '📄';
 }
 </script>
 
@@ -149,6 +150,7 @@ function iconOf(row: TreeRow): string {
       >
         {{ store.sortDirection === 'asc' ? '↑' : '↓' }}
       </button>
+      <UnreferencedAttachments />
     </div>
     <p v-if="store.error" class="file-tree__error">{{ store.error }}</p>
     <div ref="scrollRef" class="file-tree__scroll" data-testid="tree-scroll">

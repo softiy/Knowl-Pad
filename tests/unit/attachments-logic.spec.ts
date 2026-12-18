@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  attachmentEmbed, attachmentTargetDir, attachmentType, bytesToBase64, extensionOf, isPasteExtension,
+  attachmentEmbed, attachmentTargetDir, attachmentType, attachmentTypeIcon, bytesToBase64, extensionOf, isPasteExtension,
   mimeImageExtension, normalizeAttachmentDir, normalizeAttachmentPolicy,
 } from '@features/attachments/logic';
 
@@ -13,6 +13,11 @@ describe('附件类型/存储策略（FR-ATTACH-01/02、D-58）', () => {
     expect(attachmentType('v.webm')).toBe('video');
     expect(attachmentType('README')).toBe('other');
     expect(attachmentType('x.svg')).toBe('image');
+    expect(attachmentTypeIcon('a.png')).toBe('🖼');
+    expect(attachmentTypeIcon('a.pdf')).toBe('📕');
+    expect(attachmentTypeIcon('a.mp3')).toBe('🎵');
+    expect(attachmentTypeIcon('a.mp4')).toBe('🎬');
+    expect(attachmentTypeIcon('a.zip')).toBe('📎');
   });
   it('三种 storage policy 的目标目录与 Vault 相对路径正确（含嵌套笔记与根）', () => {
     expect(attachmentTargetDir('sameDir', 'attachments', 'notes/a.md')).toBe('notes');

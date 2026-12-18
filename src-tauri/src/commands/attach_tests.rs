@@ -7,7 +7,8 @@ use std::sync::Arc;
 use base64::Engine as _;
 
 use crate::commands::attach::{
-    attachment_import_impl, attachment_paste_image_impl, attachment_unreferenced_list_impl,
+    attachment_import_impl, attachment_open_impl, attachment_paste_image_impl,
+    attachment_unreferenced_list_impl,
 };
 use crate::commands::attach_view::{AttachmentImportArgs, AttachmentPasteImageArgs};
 use crate::state::AppState;
@@ -225,6 +226,21 @@ fn unreferenced_list_returns_only_unlinked_non_note_files() {
         .iter()
         .any(|r| r.name == "unused.png" && r.kind == "attachment"));
     assert!(rows.iter().any(|r| r.kind == "other"));
+}
+
+#[test]
+fn attachment_open_missing_or_escape_is_rejected_before_launching_any_app() {
+    let (_vault, state) = vault_state();
+    let missing =
+        attachment_open_impl(&state, "docs/missing.pdf").expect_err("缺文件必须先于 opener 拒绝");
+    assert_eq!(missing.0.code(), "E_FILE_NOT_FOUND");
+    let escape =
+        attachment_open_impl(&state, "../outside.pdf").expect_err("越界必须先于 opener 拒绝");
+    assert!(
+        ["E_PATH_OUTSIDE_VAULT", "E_PATH_ESCAPE_DENY"].contains(&escape.0.code()),
+        "{}",
+        escape.0.code()
+    );
 }
 
 #[test]

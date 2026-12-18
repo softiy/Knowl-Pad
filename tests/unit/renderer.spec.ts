@@ -53,6 +53,25 @@ describe('renderMarkdown（§7.2 管线）', () => {
     expect(html).toContain('data-kp-kind="embed"');
   });
 
+  it('M6：音视频嵌入经 resolveAsset 成 media 控件，远程/内联 media 不自动加载（FR-ATTACH-08/SEC-08）', () => {
+    const html = renderMarkdown('![[audio.mp3]] ![[clip.mp4]]', { resolveAsset: (src) => `asset://localhost/v/${src}` });
+    expect(html).toContain('<audio');
+    expect(html).toContain('<video');
+    expect(html).toContain('controls');
+    expect(html).toContain('src="asset://localhost/v/audio.mp3"');
+    expect(html).toContain('src="asset://localhost/v/clip.mp4"');
+    const remote = renderMarkdown('![[https://evil.example/a.mp3]]');
+    expect(remote).not.toContain('src="https://evil.example/a.mp3"');
+    expect(remote).toContain('data-kp-blocked="remote"');
+  });
+
+  it('M6：PDF 嵌入生成可点击入口（只标 data-kp-embed-pdf，绝不变成 iframe）', () => {
+    const html = renderMarkdown('![[docs/manual.pdf|手册]]');
+    expect(html).toContain('data-kp-embed-pdf="docs/manual.pdf"');
+    expect(html).toContain('打开 PDF：手册');
+    expect(html).not.toContain('<iframe');
+  });
+
   it('本地附件走 resolveAsset 并补 no-referrer 与 lazy', () => {
     const html = renderMarkdown('![图](attachments/a.png)', {
       resolveAsset: (src) => `asset://localhost/vault/${src}`,
