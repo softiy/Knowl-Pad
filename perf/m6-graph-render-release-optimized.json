@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-18T04:04:16.766Z",
+  "profile": "release measurement build",
+  "notes": 3000,
+  "iterations": 30,
+  "stats": "节点 3000 · 边 6000",
+  "p95Ms": 1064.4,
+  "medianMs": 1002.2,
+  "minMs": 981,
+  "maxMs": 1166,
+  "phasesMs": {
+    "statsAtMs": 1167.0999999996275,
+    "canvasAtMs": 1167.199999999255
+  },
+  "samplesMs": [
+    1166,
+    1055.6,
+    1011.9,
+    1002.2,
+    997.2,
+    987.2,
+    987.8,
+    1029.5,
+    1013.5,
+    989.8,
+    982.1,
+    989,
+    1064.4,
+    996.9,
+    1002,
+    1007.3,
+    1006.6,
+    1052.4,
+    999.5,
+    1036.7,
+    989,
+    989.3,
+    996.1,
+    993.4,
+    993,
+    1032.3,
+    1054.7,
+    1019.3,
+    981,
+    1016.5
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 15629
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 16133
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 16133
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 16593
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 16736
+    }
+  ]
+}

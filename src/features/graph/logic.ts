@@ -55,7 +55,8 @@ export function nodeGroup(node: GraphNode, colorBy: GraphColorBy): string {
 export function colorForGroup(group: string): string {
   let hash = 0;
   for (let i = 0; i < group.length; i += 1) hash = (hash * 31 + group.charCodeAt(i)) >>> 0;
-  return `hsl(${hash % 360} 62% 55%)`;
+  // Cytoscape 的 CSS 色解析要求逗号分隔的 hsl()；空格分隔会在每个节点上告警 3000 次并使构造变慢。
+  return `hsl(${hash % 360}, 62%, 55%)`;
 }
 
 /** 度数→节点直径（单调、有上限；degree 0 也有可见大小）。 */

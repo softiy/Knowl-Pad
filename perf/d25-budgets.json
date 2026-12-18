@@ -221,7 +221,7 @@
       },
       "instrumented": false,
       "owning": "M6 GraphView / GraphCanvas（cytoscape + fcose；release 真机端到端）",
-      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。2026-12-18 新增 scripts/perf-m6-graph.mjs（真 WebView2 CDP）；同机 release measurement 30 次 P95=1593.9ms（3000 节点/6000 边）超预算，debug 诊断 1579.4ms；numIter=500 试验 1566.7ms 无实质改善已回退。仍 instrumented=false，未达标不得记通过。"
+      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。2026-12-18 新增 scripts/perf-m6-graph.mjs（真 WebView2 CDP）；同机 release measurement 3000/6000：初测 P95=1593.9ms；修复非法 HSL 颜色（每次开 6001 告警）与 >1500 节点隐藏标签后 1064.4，直边后 1018.0，再加 numIter=500/去箭头后 **P95=945.5ms（热开 922.1、中位 888.6），30 次整体首次低于 1000；首个冷开样本 1008.7 仍超，冷开≥30轮、大库未测**。仍 instrumented=false，不标通过。"
     }
   ],
   "existing": [

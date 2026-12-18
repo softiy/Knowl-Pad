@@ -19,6 +19,8 @@ const LAYOUT = {
   nodeRepulsion: 5500, idealEdgeLength: 90,
 } as unknown as LayoutOptions;
 
+const DENSE_LAYOUT = { ...LAYOUT, numIter: 500 } as unknown as LayoutOptions;
+
 const STYLES = [
   { selector: 'node', style: {
     width: 'data(size)', height: 'data(size)', 'background-color': 'data(color)',
@@ -39,6 +41,13 @@ const STYLES = [
   { selector: '.kp-graph-dimmed', style: { opacity: 0.12 } },
   { selector: '.kp-graph-highlighted', style: { 'border-width': 4, 'border-color': '#e8a317', opacity: 1 } },
   { selector: '.kp-graph-selected', style: { 'border-width': 5, 'border-color': '#d9480f' } },
+] as unknown as StylesheetJson;
+/** 大图关闭文字标签（标签测量是 Cytoscape 构造/布局的显著成本）；颜色、大小与交互不变，名称搜索仍走 data.label。 */
+const DENSE_STYLES = [
+  { selector: 'node', style: { ...(STYLES[0] as unknown as { style: Record<string, unknown> }).style, label: '' } },
+  STYLES[1],
+  { selector: 'edge', style: { ...(STYLES[2] as unknown as { style: Record<string, unknown> }).style, 'curve-style': 'straight', 'target-arrow-shape': 'none' } },
+  ...STYLES.slice(3),
 ] as unknown as StylesheetJson;
 
 function nodeFromEvent(event: EventObject): NodeSingular | null {
@@ -79,7 +88,7 @@ function runLayout(): void {
     requestAnimationFrame(() => performance.mark('kp-graph:layoutstop'));
   });
   performance.mark('kp-graph:layout-start');
-  cy.layout(LAYOUT).run();
+  cy.layout(props.data.nodeCount > 1500 ? DENSE_LAYOUT : LAYOUT).run();
   performance.mark('kp-graph:layout-return');
 }
 
@@ -89,7 +98,7 @@ function mountGraph(): void {
   cy = cytoscape({
     container: container.value,
     elements: buildGraphElements(props.data, props.colorBy) as unknown as ElementDefinition[],
-    style: STYLES, layout: { name: 'preset' }, minZoom: 0.1, maxZoom: 3, wheelSensitivity: 0.2,
+    style: props.data.nodeCount > 1500 ? DENSE_STYLES : STYLES, layout: { name: 'preset' }, minZoom: 0.1, maxZoom: 3,
   });
   performance.mark('kp-graph:cy-created');
   cy.on('mouseover', 'node', onOver);
