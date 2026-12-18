@@ -215,7 +215,7 @@ describe('FileTree 组件', () => {
         .find((r) => r.find('.file-tree__name').text() === name)
         ?.find('.file-tree__icon')
         .text();
-    expect(iconOf('img.png')).toBe('📎');
+    expect(iconOf('img.png')).toBe('🖼');
     expect(iconOf('data.txt')).toBe('📄');
   });
 

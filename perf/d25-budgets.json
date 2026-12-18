@@ -209,6 +209,19 @@
       "instrumented": true,
       "owning": "perf_nfr_05_tests.rs（后端段）+ 真机（前端首屏段）",
       "plan": "口径（PRD §6.1.4 + 勘误 D-30）：后端 `search_quick_open` 的 Rust `Instant` 段由用例测（30 次中位数，路径=命令入口；另打印冷启动）；前端首屏渲染（`performance.mark`）无自动化，转真机。2026-10-28 本机（**非基准机**）三轮：基线 8/59/330 → 候选缓存 6/45/204 → **top-k+预筛+ASCII 快路径 3/26/88**（冷 8/50/214）；三档全部 PASS。"
+    },
+    {
+      "id": "NFR-PERF-12-graph-render",
+      "kind": "perf",
+      "unit": "ms",
+      "budget": {
+        "standard": 1000,
+        "large": 2000,
+        "stress": null
+      },
+      "instrumented": false,
+      "owning": "M6 GraphView / GraphCanvas（cytoscape + fcose；release 真机端到端）",
+      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。采样器尚未接入（不得记达标）。"
     }
   ],
   "existing": [

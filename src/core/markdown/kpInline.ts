@@ -145,8 +145,10 @@ function rawTagLength(src: string, pos: number): number {
   return i - pos - 1;
 }
 
-/** 附件嵌入的图片扩展名（M6 附件嵌入最小子集；笔记/标题嵌入仍归 M8）。 */
+/** 附件嵌入的扩展名（M6 附件嵌入；笔记/标题嵌入仍归 M8）。 */
 const IMAGE_EMBED_EXT = /\.(?:png|jpe?g|gif|webp|svg|bmp)$/i;
+const AUDIO_EMBED_EXT = /\.(?:mp3|wav|m4a|ogg|oga|flac|aac|opus)$/i;
+const VIDEO_EMBED_EXT = /\.(?:mp4|mov|webm|mkv|avi|m4v|ogv)$/i;
 
 /** 渲染 `kp_link`：图片嵌入产出真正 `<img>`（经 resolveAsset/sanitize），其余仍为中转 span。 */
 function renderKpLink(tokens: Token[], idx: number): string {
@@ -159,6 +161,18 @@ function renderKpLink(tokens: Token[], idx: number): string {
       `<img class="kp-embed-image" data-kp-embed-image="1" src="${escapeAttr(target)}"` +
       ` alt="${escapeAttr(label)}" title="点击放大">`
     );
+  }
+  if (meta.kind === 'embed' && /\.pdf$/i.test(target)) {
+    return (
+      `<span class="kp-embed-pdf" data-kp-embed-pdf="${escapeAttr(target)}" role="button" tabindex="0">` +
+      `打开 PDF：${escapeText(label)}</span>`
+    );
+  }
+  if (meta.kind === 'embed' && AUDIO_EMBED_EXT.test(target)) {
+    return `<audio class="kp-embed-audio" data-kp-embed-media="audio" controls preload="metadata" src="${escapeAttr(target)}"></audio>`;
+  }
+  if (meta.kind === 'embed' && VIDEO_EMBED_EXT.test(target)) {
+    return `<video class="kp-embed-video" data-kp-embed-media="video" controls preload="metadata" src="${escapeAttr(target)}"></video>`;
   }
   return (
     `<span class="kp-link" data-kp-link="${escapeAttr(target)}"` +

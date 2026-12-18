@@ -28,6 +28,13 @@ export function attachmentType(name: string): AttachmentType {
   return 'other';
 }
 
+/** 文件树图标：图片/PDF/音频/视频与其他附件区分（FR-ATTACH-01/10；顺带覆盖 FR-FILE-03 子类型）。 */
+export function attachmentTypeIcon(name: string): string {
+  switch (attachmentType(name)) {
+    case 'image': return '🖼'; case 'pdf': return '📕'; case 'audio': return '🎵'; case 'video': return '🎬'; default: return '📎';
+  }
+}
+
 export function normalizeAttachmentPolicy(raw: unknown): AttachmentPolicy {
   return raw === 'vaultRoot' || raw === 'noteAssets' ? raw : DEFAULT_ATTACHMENT_POLICY;
 }
