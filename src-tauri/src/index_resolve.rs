@@ -122,29 +122,28 @@ pub fn resolve_links(conn: &Connection) -> Result<ResolveOutcome, AppError> {
 /// 一批写回的行数：CASE/IN 语句每组 3 个参数/行 × 300 = 900 ≤ 999。
 const RESOLVE_BATCH_ROWS: usize = 300;
 
-/// 把一批 `(link_id, status, dst)` 写回 `link`（按主键 IN 列表批量 UPDATE，避免逐条 SQL 往返）。
+/// 把一批 `(link_id, status, dst, ambiguous_candidates)` 写回 `link`（按主键 IN 列表批量 UPDATE，避免逐条 SQL 往返）。
 ///
 /// 为什么不用 `UPDATE link ... FROM _kp_resolve`：SQLite 对该写法的执行计划是 **SCAN link** 再查临时表，
 /// 每批扫一次全表 → 大库（~120 万 link）上会退化成 O(N²)（实测挂起 7 分钟仍未完成）。
 /// 这里改成 `WHERE id IN (...)` + `CASE id WHEN ? THEN ?`：计划是对 link 的主键点查，每批只碰本批行。
-fn apply_resolve_batch(
-    conn: &Connection,
-    updates: &[(i64, &'static str, Option<i64>)],
-) -> Result<(), AppError> {
+type ResolveUpdate = (i64, &'static str, Option<i64>, Vec<i64>);
+
+fn apply_resolve_batch(conn: &Connection, updates: &[ResolveUpdate]) -> Result<(), AppError> {
     if updates.is_empty() {
         return Ok(());
     }
-    // ① resolved：每行 dst 不同，用 CASE 一次写回本批。
+    // ① resolved：每行 dst 不同，用 CASE 一次写回本批，并清掉旧候选。
     let resolved: Vec<(i64, i64)> = updates
         .iter()
-        .filter_map(|(id, status, dst)| (*status == "resolved").then_some((*id, (*dst)?)))
+        .filter_map(|(id, status, dst, _)| (*status == "resolved").then_some((*id, (*dst)?)))
         .collect();
     if !resolved.is_empty() {
         let mut sql = String::from("UPDATE link SET status = 'resolved', dst_file_id = CASE id");
         for _ in 0..resolved.len() {
             sql.push_str(" WHEN ? THEN ?");
         }
-        sql.push_str(" END WHERE id IN (");
+        sql.push_str(" END, ambiguous_candidates = '[]' WHERE id IN (");
         for i in 0..resolved.len() {
             if i > 0 {
                 sql.push(',');
@@ -163,31 +162,33 @@ fn apply_resolve_batch(
         conn.execute(&sql, params_from_iter(values))
             .map_err(|e| AppError::db_with("批量写回 resolved 链接", &e))?;
     }
-    // ② ambiguous / dangling：dst 为空，按状态各一条 IN 更新。
-    for status in ["ambiguous", "dangling"] {
-        let ids: Vec<i64> = updates
-            .iter()
-            .filter_map(|(id, s, _)| (*s == status).then_some(*id))
-            .collect();
-        if ids.is_empty() {
-            continue;
-        }
-        let mut sql = String::from("UPDATE link SET status = ?, dst_file_id = NULL WHERE id IN (");
-        for i in 0..ids.len() {
+    // ② dangling：dst 为空、候选清空。
+    let dangling: Vec<i64> = updates
+        .iter()
+        .filter_map(|(id, status, _, _)| (*status == "dangling").then_some(*id))
+        .collect();
+    if !dangling.is_empty() {
+        let mut sql = String::from("UPDATE link SET status = 'dangling', dst_file_id = NULL, ambiguous_candidates = '[]' WHERE id IN (");
+        for i in 0..dangling.len() {
             if i > 0 {
                 sql.push(',');
             }
             sql.push('?');
         }
         sql.push(')');
-        let mut values: Vec<Value> = Vec::with_capacity(ids.len() + 1);
-        values.push(Value::Text(status.to_string()));
-        values.extend(ids.into_iter().map(Value::Integer));
-        conn.execute(&sql, params_from_iter(values))
-            .map_err(|e| AppError::db_with("批量写回非 resolved 链接", &e))?;
+        conn.execute(&sql, params_from_iter(dangling))
+            .map_err(|e| AppError::db_with("批量写回 dangling 链接", &e))?;
+    }
+    // ③ ambiguous（数量少，逐条把候选 id 数组写库，DEBT-26）。
+    for (id, _, _, candidates) in updates.iter().filter(|(_, s, _, _)| *s == "ambiguous") {
+        let encoded = serde_json::to_string(candidates)
+            .map_err(|e| AppError::db_with("序列化歧义候选", &e))?;
+        conn.execute("UPDATE link SET status = 'ambiguous', dst_file_id = NULL, ambiguous_candidates = ?1 WHERE id = ?2",
+            rusqlite::params![encoded, id]).map_err(|e| AppError::db_with("写回 ambiguous 候选", &e))?;
     }
     Ok(())
 }
+
 /// 逐条 `judge` 后按批写回，并累计裁决结果（全量 `resolve_links` 与增量 `resolve_links_matching` 共用）。
 fn write_resolved_rows(
     conn: &Connection,
@@ -197,15 +198,15 @@ fn write_resolved_rows(
 ) -> Result<ResolveOutcome, AppError> {
     let mut out = ResolveOutcome::default();
     for chunk in rows.chunks(RESOLVE_BATCH_ROWS) {
-        let mut updates: Vec<(i64, &'static str, Option<i64>)> = Vec::with_capacity(chunk.len());
+        let mut updates: Vec<ResolveUpdate> = Vec::with_capacity(chunk.len());
         for (link_id, target, src_rel_path) in chunk {
-            let (status, dst) = judge(by_name, by_alias, target, src_rel_path);
+            let (status, dst, candidates) = judge(by_name, by_alias, target, src_rel_path);
             match status {
                 "resolved" => out.resolved += 1,
                 "ambiguous" => out.ambiguous += 1,
                 _ => out.dangling += 1,
             }
-            updates.push((*link_id, status, dst));
+            updates.push((*link_id, status, dst, candidates));
         }
         apply_resolve_batch(conn, &updates)?;
     }
@@ -318,7 +319,7 @@ fn judge(
     by_alias: &CandidateMap,
     target: &str,
     src_rel_path: &str,
-) -> (&'static str, Option<i64>) {
+) -> (&'static str, Option<i64>, Vec<i64>) {
     // 常见情形（小写目标）不分配：只有出现大写字母时才做 Unicode 小写化。
     let trimmed = target.trim();
     let key: Cow<'_, str> = if trimmed.chars().any(|c| c.is_uppercase()) {
@@ -327,7 +328,7 @@ fn judge(
         Cow::Borrowed(trimmed)
     };
     if key.is_empty() {
-        return ("dangling", None);
+        return ("dangling", None, Vec::new());
     }
     let without_md = key.strip_suffix(".md").unwrap_or(key.as_ref());
     // 只借用候选路径，不再为每条链接 clone 候选 String（大库 ~120 万链接时很可观）。
@@ -351,11 +352,18 @@ fn judge(
         }
     }
     match candidates.len() {
-        1 => ("resolved", Some(candidates[0].0)),
-        0 => ("dangling", None),
+        1 => ("resolved", Some(candidates[0].0), Vec::new()),
+        0 => ("dangling", None, Vec::new()),
         _ => match disambiguate(&candidates, src_rel_path) {
-            Some(id) => ("resolved", Some(id)),
-            None => ("ambiguous", None),
+            Some(id) => ("resolved", Some(id), Vec::new()),
+            None => {
+                candidates.sort_by(|a, b| a.1.cmp(b.1));
+                (
+                    "ambiguous",
+                    None,
+                    candidates.into_iter().map(|(id, _)| id).collect(),
+                )
+            }
         },
     }
 }

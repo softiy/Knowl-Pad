@@ -558,6 +558,7 @@ CREATE TABLE link (
     alias          TEXT,                       -- '|' 后别名，可空
     link_kind      TEXT    NOT NULL,           -- 'link' | 'embed'
     status         TEXT    NOT NULL,           -- 'resolved' | 'dangling' | 'ambiguous'
+    ambiguous_candidates TEXT NOT NULL DEFAULT '[]', -- DEBT-26：ambiguous 时候选 file.id 的 JSON 数组（升序 rel_path）；其它状态 []
     line           INTEGER NOT NULL,
     col            INTEGER NOT NULL
 );
@@ -2557,6 +2558,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-63 | **FR-TAG-11 的 preview 契约缺失（M6-Q4 遗留）**：§5.3.6 只有 `tag_delete_apply`，没有删除标签的 preview 命令/返回契约；M6 实施发现必须复用 RewritePreview 与一次性 preview_id 才可做到可审阅、可回滚。 | **裁定（2026-12-18，M6）**：新增 `tag_delete_preview { tag_norm } → RewritePreview`，`tag_delete_apply { tag_norm, preview_id } → RewriteResult`；预览一次性、陈旧检测、全有或全无沿用链接改写骨架。删除范围 = `tag_norm` 及 `/` 层级子孙的标签文本（正文 **及** frontmatter，按 MD-TAG 规则解析，不碰相似名如 `oldname` 与代码块）。无标签 E_FILE_NOT_FOUND、非法键 E_INVALID_FILENAME、预览过期 E_PREVIEW_EXPIRED。§5.3.6 标签域 5→6、命令总数 65→66（`tag_delete_apply` 原已列入，写操作仍 26）。 | FR-TAG-11、§5.3.6 |
 | D-64 | **FR-ATTACH-12 的「仅文件名可被搜索」入口未落（M6 遗留）**：D-61 要求在 M6-4 定入口并回写；附件不进 note_fts 已守住，但搜索面板没有附件名入口。 | **裁定（2026-12-18，M6）**：新增只读命令 `attachment_search_by_name { query } → AttachmentUnreferencedItem[]`（只查 `file.name` 大小写不敏感子串、最多 50 条、LIKE 元字符转义、deleted=0、排除 note）；SearchPanel 增加独立“附件文件名命中”区，点击走 `attachment_open`，不与笔记全文结果混算，也不写 note_fts。§5.3.2 文件域 16→17、命令总数 66→67，写操作仍 26。 | FR-ATTACH-12、§5.3.2 |
 | D-65 | **FR-LINK-16 未链接提及无命令 / 返回 / UI / 匹配规则契约（D-39③）**。 | **裁定（2026-12-18，M6）**：① 新增只读 `link_unlinked_mentions { rel_path } → UnlinkedMention[]`，字段 `relPath/line/col/matchedText/context`；匹配当前笔记文件名 stem 或 frontmatter `aliases`，大小写不敏感字面量；排除自身、frontmatter、代码、已有 wikilink/markdown link 与 HTML 注释，ASCII 词边界（避免 Alphabet 命中 Alpha）；结果按 relPath,line,col 升序。② `link_unlinked_convert_preview { source_rel_path,line,col,target_rel_path } → RewritePreview` 将精确匹配的一处替换为 `[[targetStem|matchedText]]`，复用 `link_rewrite_apply(preview_id)` 的一次性预览/备份/原子写/回滚，不新增 apply 命令；已改内容或位置失效 ⇒ E_REWRITE_FAILED、磁盘零改动。③ UI 为 LinksPanel「未提及」页：列出上下文 → 预览确认 → apply → 回滚。§5.3.5 9→11、命令总数 67→69，写操作仍 26。 | FR-LINK-16、§5.3.5、D-39③ |
+| D-66 | **DEBT-26 歧义候选未随关系数据落库**（`link` 表无候选列，候选只能查询期按 stem 重算；`ambiguous` 判定按源目录可能不同）。 | **关闭（2026-12-18，M6）**：索引 schema **2→3**，`link` 增 `ambiguous_candidates TEXT NOT NULL DEFAULT '[]'`（候选 `file.id` 的 JSON 数组，按 rel_path 升序）；裁决 resolved/dangling 时清空、ambiguous 时写入；`link_ambiguous_list` 优先读此列（空数组才回退旧查询兼容夹具）。`SCHEMA_VERSION` 变化令旧索引按 MIG-01 丢弃全量重建，不新增额外迁移；重建一致性由全量测试与 AC-REL-03 回归负责。 | DEBT-26、§3.2.1、§3.6 |
 ---
 
 ## 附录 A：技术栈风险与降级预案

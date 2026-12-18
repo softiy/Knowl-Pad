@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS link (
     alias          TEXT,
     link_kind      TEXT    NOT NULL,
     status         TEXT    NOT NULL,
+    -- DEBT-26：ambiguous 时 = 候选 file.id 的 JSON 数组（升序 rel_path）；其它状态为 []
+    ambiguous_candidates TEXT NOT NULL DEFAULT '[]',
     line           INTEGER NOT NULL,
     col            INTEGER NOT NULL
 );
