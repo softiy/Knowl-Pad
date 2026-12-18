@@ -59,6 +59,14 @@ try {
   try { await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'workspace ready'); } catch (err) { const diag = await ev(`JSON.stringify({url:location.href, ready:document.readyState, n:document.querySelectorAll('*').length, text:(document.body?.innerText??'').slice(0,400), html:(document.body?.innerHTML??'').slice(0,300)})`); throw new Error(String(err) + ' diag=' + String(diag)); }
   console.error('workspace ready; body begins: ' + String(await ev('document.body.innerText')).slice(0, 180).replace(/\n/g, ' | '));
   await sleep(settle);
+  let graphFullIpc = null;
+  if (argv.includes('--graph-full-times')) {
+    const n = Number(arg('--graph-full-count', '30'));
+    const raw = await ev(`(async()=>{ const t=[]; for(let i=0;i<${n};i++){ const t0=performance.now(); await window.__TAURI_INTERNALS__.invoke('graph_full',{args:{limit:${notes}}}); t.push(performance.now()-t0); } return JSON.stringify(t); })()`);
+    const arr = JSON.parse(raw).map((x)=>Number(x)); const so=[...arr].sort((a,b)=>a-b);
+    graphFullIpc={count:n,p95Ms:Number(so[Math.ceil(so.length*0.95)-1].toFixed(1)),medianMs:Number(so[Math.floor(so.length/2)].toFixed(1)),minMs:Number(so[0].toFixed(1)),maxMs:Number(so.at(-1).toFixed(1)),budgetMs:500,samplesMs:arr.map((x)=>Number(x.toFixed(1)))};
+    console.error('graph_full IPC: ' + JSON.stringify({p95Ms:graphFullIpc.p95Ms,medianMs:graphFullIpc.medianMs,maxMs:graphFullIpc.maxMs}));
+  }
   await ev(`(()=>{ window.__warns=[]; const ow=console.warn; console.warn=function(...a){ window.__warns.push(a.map((x)=>String(x)).join(' ').slice(0,300)); return ow.apply(console,a); }; return true; })()`);
   let memoryBefore = null; if (memory) memoryBefore = await memNow();
   const samples = []; let statsText = ''; let phases = null;
@@ -85,6 +93,7 @@ try {
   const sorted = [...samples].sort((a,b)=>a-b); const p95 = sorted[Math.ceil(sorted.length*0.95)-1]; const median = sorted[Math.floor(sorted.length/2)];
   const report = { date: new Date().toISOString(), profile, mode: cold ? 'cold reload each iteration' : 'hot same page', notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
   if (marks) report.marks = JSON.parse(marks);
+  if (graphFullIpc) report.graphFullIpc = graphFullIpc;
   if (memory) report.memory = { before: memoryBefore, after: memoryAfter, afterMinusBefore: Object.fromEntries(Object.keys(memoryAfter).map((k) => [k, memoryAfter[k] - memoryBefore[k]])) };
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
 } catch (err) { console.error('SAMPLER_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }
