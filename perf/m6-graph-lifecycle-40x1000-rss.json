@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-23T03:13:44.074Z",
+  "profile": "release measurement build",
+  "mode": "hot same page",
+  "notes": 1000,
+  "iterations": 40,
+  "stats": "节点 1000 · 边 2000",
+  "p95Ms": 464.3,
+  "medianMs": 447.5,
+  "minMs": 382.1,
+  "maxMs": 601.6,
+  "phasesMs": {
+    "statsAtMs": 610,
+    "canvasAtMs": 610.0999999996275
+  },
+  "samplesMs": [
+    601.6,
+    448.1,
+    452.5,
+    421.8,
+    452.4,
+    434.2,
+    401.6,
+    416.1,
+    463.9,
+    464.3,
+    448.4,
+    440.8,
+    445.9,
+    458.7,
+    382.2,
+    382.1,
+    446.2,
+    462.1,
+    449.3,
+    427.6,
+    480.4,
+    452.3,
+    434.9,
+    391.8,
+    457.3,
+    447.3,
+    437.9,
+    382.5,
+    387.3,
+    438,
+    420.9,
+    453.5,
+    463.4,
+    449.3,
+    452.3,
+    389.4,
+    452.6,
+    386,
+    459.5,
+    447.5
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 16163
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 16440
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 16440
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 16648
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 16730
+    }
+  ],
+  "memory": {
+    "before": {
+      "jsHeapUsedBytes": 5840868,
+      "nodes": 766,
+      "listeners": 421,
+      "documents": 3
+    },
+    "after": {
+      "jsHeapUsedBytes": 9323920,
+      "nodes": 771,
+      "listeners": 421,
+      "documents": 3
+    },
+    "afterMinusBefore": {
+      "jsHeapUsedBytes": 3483052,
+      "nodes": 5,
+      "listeners": 0,
+      "documents": 0
+    }
+  },
+  "rss": {
+    "before": {
+      "rootPid": 404,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      },
+      "workingSetBytes": 418353152,
+      "privateBytes": 238682112
+    },
+    "after": {
+      "rootPid": 404,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      },
+      "workingSetBytes": 480358400,
+      "privateBytes": 342200320
+    },
+    "afterMinusBefore": {
+      "workingSetBytes": 62005248,
+      "privateBytes": 103518208,
+      "processCount": 0
+    }
+  }
+}

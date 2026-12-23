@@ -1,0 +1,109 @@
+{
+  "date": "2026-12-23T03:12:44.206Z",
+  "profile": "release measurement build",
+  "mode": "hot same page",
+  "notes": 1000,
+  "iterations": 20,
+  "stats": "节点 1000 · 边 2000",
+  "p95Ms": 488.6,
+  "medianMs": 455.9,
+  "minMs": 434.2,
+  "maxMs": 634.9,
+  "phasesMs": {
+    "statsAtMs": 636.0999999996275,
+    "canvasAtMs": 636.0999999996275
+  },
+  "samplesMs": [
+    634.9,
+    487.9,
+    445.3,
+    438.1,
+    457.7,
+    443.6,
+    447,
+    438.7,
+    476.4,
+    459.6,
+    453.1,
+    435.4,
+    455.9,
+    476.7,
+    437,
+    488.6,
+    461,
+    438.1,
+    485.2,
+    434.2
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 16290
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 16593
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 16594
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 16812
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 16891
+    }
+  ],
+  "memory": {
+    "before": {
+      "jsHeapUsedBytes": 5833756,
+      "nodes": 766,
+      "listeners": 421,
+      "documents": 3
+    },
+    "after": {
+      "jsHeapUsedBytes": 9249436,
+      "nodes": 771,
+      "listeners": 421,
+      "documents": 3
+    },
+    "afterMinusBefore": {
+      "jsHeapUsedBytes": 3415680,
+      "nodes": 5,
+      "listeners": 0,
+      "documents": 0
+    }
+  },
+  "rss": {
+    "before": {
+      "rootPid": 3144,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      },
+      "workingSetBytes": 431808512,
+      "privateBytes": 241119232
+    },
+    "after": {
+      "rootPid": 3144,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      },
+      "workingSetBytes": 491810816,
+      "privateBytes": 346058752
+    },
+    "afterMinusBefore": {
+      "workingSetBytes": 60002304,
+      "privateBytes": 104939520,
+      "processCount": 0
+    }
+  }
+}

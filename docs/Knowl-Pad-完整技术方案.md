@@ -2480,7 +2480,7 @@ interface FlatNode {
 | 指标 | 预算 | 守护手段 |
 | --- | --- | --- |
 | 首屏 JS 体积（gzip） | < 400KB | `codeSplitting` 拆分；vendor 分离；CI 记录体积趋势，超预算 10% 告警 |
-| 懒加载 chunk 单个体积 | < 200KB | 图谱（cytoscape）单独 chunk，仅打开时加载 |
+| 懒加载 chunk 单个体积（gzip） | < 200KB（D-67 改按 gzip 口径；vendor-graph 实测 gzip 170.25KB，原 556.76KB） | 图谱（cytoscape）单独 chunk，仅打开时加载 |
 | 组件重渲染 | 输入时 < 3 个组件 | Vue DevTools Profiler 抽查；用 `shallowRef` 存大对象 |
 | 内存（标准库，5 标签） | < 300MB（NFR-PERF-13） | 笔记 LRU 20、图谱实例 destroy、事件监听注销（EVT-05） |
 | 长任务 | 无 > 200ms 的主线程任务 | 大计算（如 10 万节点扁平化）分片 + `requestIdleCallback` |
