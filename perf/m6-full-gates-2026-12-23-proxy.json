@@ -1,0 +1,111 @@
+{
+  "date": "2026-12-23T03:23:15.060Z",
+  "head": "eeada63",
+  "command": "node scripts/run-gates.mjs",
+  "network": "HTTPS_PROXY=http://127.0.0.1:7897 (user-started system proxy)",
+  "allPassed": true,
+  "gateCount": 20,
+  "results": [
+    {
+      "id": "1",
+      "ok": true,
+      "ms": 6277
+    },
+    {
+      "id": "2",
+      "ok": true,
+      "ms": 13000
+    },
+    {
+      "id": "14",
+      "ok": true,
+      "ms": 1288
+    },
+    {
+      "id": "3",
+      "ok": true,
+      "ms": 5033
+    },
+    {
+      "id": "4",
+      "ok": true,
+      "ms": 474
+    },
+    {
+      "id": "6",
+      "ok": true,
+      "ms": 26630
+    },
+    {
+      "id": "15",
+      "ok": true,
+      "ms": 11757
+    },
+    {
+      "id": "15b",
+      "ok": true,
+      "ms": 37418
+    },
+    {
+      "id": "5",
+      "ok": true,
+      "ms": 12666
+    },
+    {
+      "id": "7",
+      "ok": true,
+      "ms": 10048
+    },
+    {
+      "id": "8",
+      "ok": true,
+      "ms": 970
+    },
+    {
+      "id": "8b",
+      "ok": true,
+      "ms": 1403
+    },
+    {
+      "id": "9",
+      "ok": true,
+      "ms": 4550
+    },
+    {
+      "id": "10",
+      "ok": true,
+      "ms": 7018
+    },
+    {
+      "id": "10b",
+      "ok": true,
+      "ms": 6540
+    },
+    {
+      "id": "11",
+      "ok": true,
+      "ms": 1927
+    },
+    {
+      "id": "12",
+      "ok": true,
+      "ms": 2089
+    },
+    {
+      "id": "13",
+      "ok": true,
+      "ms": 1069
+    },
+    {
+      "id": "16",
+      "ok": true,
+      "ms": 415
+    },
+    {
+      "id": "17",
+      "ok": true,
+      "ms": 125
+    }
+  ],
+  "note": "After user enabled system proxy, cargo audit could fetch RustSec advisory-db; all 20 gate rows pass."
+}
