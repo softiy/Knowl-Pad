@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-23T03:01:26.440Z",
+  "command": "cargo audit --no-fetch --file Cargo.lock",
+  "exitCode": 0,
+  "allowedWarnings": 13,
+  "onlineFetch": "cargo audit --file Cargo.lock exits 1: could not fetch advisory DB (github IO error)",
+  "note": "Cached advisory-db used only; confirms no known vulnerability in cached DB, does NOT make gate7 online green."
+}
