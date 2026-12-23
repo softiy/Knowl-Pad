@@ -1,14 +1,14 @@
 {
-  "date": "2026-12-23T02:49:59.998Z",
+  "date": "2026-12-23T02:52:01.036Z",
   "notes": 50000,
   "query": "not",
-  "indexReadyAfterMs": 15490,
+  "indexReadyAfterMs": 16102,
   "latency": {
-    "totalMs": 248.40000000037253,
+    "totalMs": 42,
     "count": 20,
     "first": "notebook-00000.md\nd00/notebook-00000.md",
-    "debounceStartMs": 201.59999999962747,
-    "postDebounceMs": 46.80000000074506
+    "debounceStartMs": null,
+    "postDebounceMs": null
   },
   "quickClosedAfterEnter": true,
   "tabs": [
