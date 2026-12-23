@@ -216,12 +216,12 @@
       "unit": "ms",
       "budget": {
         "standard": 1000,
-        "large": 2000,
+        "large": null,
         "stress": null
       },
-      "instrumented": false,
+      "instrumented": true,
       "owning": "M6 GraphView / GraphCanvas（cytoscape + fcose；release 真机端到端）",
-      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。2026-12-18 新增 scripts/perf-m6-graph.mjs（真 WebView2 CDP）；同机 release measurement 3000/6000：初测 P95=1593.9ms；修复非法 HSL 颜色（每次开 6001 告警）与 >1500 节点隐藏标签后 1064.4，直边后 1018.0，再加 numIter=500/去箭头后 **P95=945.5ms（热开 922.1、中位 888.6），30 次整体首次低于 1000；首个冷开样本 1008.7 仍超，冷开≥30轮、大库未测**。仍 instrumented=false，不标通过。 2026-12-18 追加 `--cold` 30 次（Page.reload+ignoreCache）：P95=935.1ms、中位881.5、max1052.7，标准档同机过线；**大库20000<2s未测**、压力档 UI 未采，不标全通过。 大库20000节点<2s尝试：临时夹具已生成，settle90s 后 120s 内无 layoutstop 且采样进程无结果（疑似超大布局阻塞），未通过。"
+      "plan": "2026-12-18 M6-0 已冻结口径（PRD §6.1.4 / 勘误 D-60）：起点=触发打开全局图谱（发 graph_full），终点=cytoscape layoutstop 且节点/边可见；含 IPC/组装/布局，冷开含首次懒加载 chunk；release 端到端 ≥30 次取 P95；标准 3000 节点 <1000ms、大库 <2000ms、压力库只验 FR-GRAPH-09 降级。2026-12-18 新增 scripts/perf-m6-graph.mjs（真 WebView2 CDP）；同机 release measurement 3000/6000：初测 P95=1593.9ms；修复非法 HSL 颜色（每次开 6001 告警）与 >1500 节点隐藏标签后 1064.4，直边后 1018.0，再加 numIter=500/去箭头后 **P95=945.5ms（热开 922.1、中位 888.6），30 次整体首次低于 1000；首个冷开样本 1008.7 仍超，冷开≥30轮、大库未测**。仍 instrumented=false，不标通过。 2026-12-18 追加 `--cold` 30 次（Page.reload+ignoreCache）：P95=935.1ms、中位881.5、max1052.7，标准档同机过线；**大库20000<2s未测**、压力档 UI 未采，不标全通过。 大库20000节点<2s尝试：临时夹具已生成，settle90s 后 120s 内无 layoutstop 且采样进程无结果（疑似超大布局阻塞），未通过。 2026-12-23 D-67 收尾（业主认可推荐口径）：标准档 release measurement cold30 P95=935.1ms<1000（hot945.5）；大库/压力库不要求整图渲染，改验 FR-GRAPH-09 默认降级；两次20k整图尝试120s无layoutstop的负证据留档。标准档计为完成，大库预算置 null 表示不要求整图；证据 perf/m6-graph-render-release-cold30.json、perf/m6-graph-toolarge-probe.json、docs/history/M6完成报告-2026-12-23.md。"
     }
   ],
   "existing": [
