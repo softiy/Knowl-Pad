@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-23T02:55:37.883Z",
+  "head": "61a700e",
+  "command": "node scripts/run-gates.mjs",
+  "allPassed": false,
+  "gateCount": 20,
+  "results": [
+    {
+      "id": "1",
+      "ok": true,
+      "ms": 6302
+    },
+    {
+      "id": "2",
+      "ok": true,
+      "ms": 15487
+    },
+    {
+      "id": "14",
+      "ok": true,
+      "ms": 1405
+    },
+    {
+      "id": "3",
+      "ok": true,
+      "ms": 1264
+    },
+    {
+      "id": "4",
+      "ok": true,
+      "ms": 530
+    },
+    {
+      "id": "6",
+      "ok": true,
+      "ms": 21709
+    },
+    {
+      "id": "15",
+      "ok": true,
+      "ms": 12251
+    },
+    {
+      "id": "15b",
+      "ok": true,
+      "ms": 38906
+    },
+    {
+      "id": "5",
+      "ok": true,
+      "ms": 11604
+    },
+    {
+      "id": "7",
+      "ok": false,
+      "ms": 14721
+    },
+    {
+      "id": "8",
+      "ok": true,
+      "ms": 4805
+    },
+    {
+      "id": "8b",
+      "ok": true,
+      "ms": 1967
+    },
+    {
+      "id": "9",
+      "ok": true,
+      "ms": 5277
+    },
+    {
+      "id": "10",
+      "ok": true,
+      "ms": 10905
+    },
+    {
+      "id": "10b",
+      "ok": true,
+      "ms": 6792
+    },
+    {
+      "id": "11",
+      "ok": true,
+      "ms": 1915
+    },
+    {
+      "id": "12",
+      "ok": true,
+      "ms": 2331
+    },
+    {
+      "id": "13",
+      "ok": true,
+      "ms": 5018
+    },
+    {
+      "id": "16",
+      "ok": true,
+      "ms": 443
+    },
+    {
+      "id": "17",
+      "ok": true,
+      "ms": 124
+    }
+  ],
+  "failures": [
+    {
+      "id": "7",
+      "name": "依赖安全审计（pnpm + cargo）"
+    }
+  ],
+  "note": "2026-12-23: gate 7 pnpm audit now fails from newly published advisories: pnpm>=12.0.0<12.10.0 critical (project packageManager pin 12.4.2) and parse5>=7.0.0<8.1.1 high via jsdom/vitest (lock 7.3.0). Other 19 gate rows passed after quick-open change."
+}
