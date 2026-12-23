@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-23T02:59:54.344Z",
+  "head": "43bb607",
+  "command": "node scripts/run-gates.mjs",
+  "allPassed": false,
+  "gateCount": 20,
+  "results": [
+    {
+      "id": "1",
+      "ok": true,
+      "ms": 6579
+    },
+    {
+      "id": "2",
+      "ok": true,
+      "ms": 13484
+    },
+    {
+      "id": "14",
+      "ok": true,
+      "ms": 1266
+    },
+    {
+      "id": "3",
+      "ok": true,
+      "ms": 928
+    },
+    {
+      "id": "4",
+      "ok": true,
+      "ms": 488
+    },
+    {
+      "id": "6",
+      "ok": true,
+      "ms": 22111
+    },
+    {
+      "id": "15",
+      "ok": true,
+      "ms": 11358
+    },
+    {
+      "id": "15b",
+      "ok": true,
+      "ms": 36648
+    },
+    {
+      "id": "5",
+      "ok": true,
+      "ms": 11988
+    },
+    {
+      "id": "7",
+      "ok": false,
+      "ms": 24144
+    },
+    {
+      "id": "8",
+      "ok": true,
+      "ms": 311
+    },
+    {
+      "id": "8b",
+      "ok": true,
+      "ms": 1389
+    },
+    {
+      "id": "9",
+      "ok": true,
+      "ms": 684
+    },
+    {
+      "id": "10",
+      "ok": true,
+      "ms": 7890
+    },
+    {
+      "id": "10b",
+      "ok": true,
+      "ms": 6713
+    },
+    {
+      "id": "11",
+      "ok": true,
+      "ms": 1910
+    },
+    {
+      "id": "12",
+      "ok": true,
+      "ms": 2308
+    },
+    {
+      "id": "13",
+      "ok": true,
+      "ms": 1020
+    },
+    {
+      "id": "16",
+      "ok": true,
+      "ms": 434
+    },
+    {
+      "id": "17",
+      "ok": true,
+      "ms": 124
+    }
+  ],
+  "failures": [
+    {
+      "id": "7",
+      "name": "依赖安全审计（pnpm + cargo）"
+    }
+  ],
+  "note": "After pnpm 12.30.1 + jsdom 31.3.0: pnpm audit has no high/critical (9 moderate, exit 0). 19/20 rows pass; gate7 fails only because cargo audit could not fetch RustSec advisory DB over network (transient IO)."
+}
