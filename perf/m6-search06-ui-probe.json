@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-23T02:49:59.998Z",
+  "notes": 50000,
+  "query": "not",
+  "indexReadyAfterMs": 15490,
+  "latency": {
+    "totalMs": 248.40000000037253,
+    "count": 20,
+    "first": "notebook-00000.md\nd00/notebook-00000.md",
+    "debounceStartMs": 201.59999999962747,
+    "postDebounceMs": 46.80000000074506
+  },
+  "quickClosedAfterEnter": true,
+  "tabs": [
+    "notebook-00000.md×"
+  ]
+}
