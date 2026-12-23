@@ -62,7 +62,6 @@ export const useSearchStore = defineStore('search', () => {
   const fulltextGuard = createLatestGuard();
   const quickGuard = createLatestGuard();
   let fulltextTimer: ReturnType<typeof setTimeout> | null = null;
-  let quickTimer: ReturnType<typeof setTimeout> | null = null;
 
   const isEmpty = computed(() => searched.value && !loading.value && results.value.length === 0);
   const hasMore = computed(() => results.value.length < total.value);
@@ -177,12 +176,10 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   function setQuickQuery(value: string): void {
+    // AC-SEARCH-06/FR-SEARCH-40 要求输入 3 字符后 50ms 内呈现候选；全文的 200ms 防抖不适用于快速打开。
+    // 连续输入时先发先弃：quickGuard 让较晚发出的查询胜出，旧响应不会覆盖新候选。
     quickQuery.value = value;
-    if (quickTimer !== null) clearTimeout(quickTimer);
-    quickTimer = setTimeout(() => {
-      quickTimer = null;
-      void runQuick();
-    }, SEARCH_DEBOUNCE_MS);
+    void runQuick();
   }
 
   function moveQuickSelection(delta: number): void {

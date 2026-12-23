@@ -39,16 +39,18 @@ describe('快速打开（FR-SEARCH-40/41）', () => {
     expect(wrapper.findAll('[data-testid="quick-item"]')).toHaveLength(3);
   });
 
-  it('输入防抖：连续输入只查最后一次', async () => {
+  it('快速打开即时查询（不受全文200ms防抖限制），连续输入以最后一次为准', async () => {
     const wrapper = mount(QuickOpen);
     const input = wrapper.find('[data-testid="quick-input"]');
     await input.setValue('w');
-    await vi.advanceTimersByTimeAsync(100);
-    await input.setValue('work');
-    await vi.advanceTimersByTimeAsync(200);
     await flushPromises();
     expect(hoisted.quick).toHaveBeenCalledTimes(1);
-    expect(hoisted.quick.mock.calls[0]?.[0]).toBe('work');
+    expect(hoisted.quick.mock.calls[0]?.[0]).toBe('w');
+    await input.setValue('work');
+    await flushPromises();
+    expect(hoisted.quick).toHaveBeenCalledTimes(2);
+    expect(hoisted.quick.mock.calls[1]?.[0]).toBe('work');
+    expect(useSearchStore().quickItems).toEqual(items);
   });
 
   it('默认选中第一条；↑/↓ 移动并夹紧两端', async () => {
