@@ -28,4 +28,6 @@ pub mod tag_rewrite;
 pub mod tag_tree;
 pub mod tokenize;
 pub mod tokenizer_meta;
+pub mod trash_manifest;
+mod trash_manifest_write;
 pub mod vault_paths;

@@ -50,6 +50,25 @@ pub(crate) fn prepare_vault(
         Err(err) => tracing::warn!(error = %err, "清理临时文件残留失败"),
     }
 
+    // FR-TRASH-12 / D-68：未完成的 intent 按实体实况补 commit/abort；失败不阻断打开，
+    // 也不删任何实体，留给下次启动/用户可见的诊断。只记计数，不记路径/正文。
+    match kp_domain::trash_manifest::recover_manifest(&root) {
+        Ok(report)
+            if !report.committed.is_empty()
+                || !report.aborted.is_empty()
+                || !report.warnings.is_empty() =>
+        {
+            tracing::info!(
+                committed = report.committed.len(),
+                aborted = report.aborted.len(),
+                warnings = report.warnings.len(),
+                "回收站清单启动恢复完成"
+            );
+        }
+        Ok(_) => {}
+        Err(err) => tracing::warn!(code = err.code(), "回收站清单启动恢复失败，保留原清单"),
+    }
+
     let display_name = root
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
