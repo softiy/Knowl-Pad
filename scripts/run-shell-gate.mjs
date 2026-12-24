@@ -7,12 +7,11 @@ import { join } from 'node:path';
 import process from 'node:process';
 
 const MAP = {
-  'check-naming': 'scripts/check-naming.sh',
   'check-path-encapsulation': 'scripts/check-path-encapsulation.sh',
 };
 const which = process.argv[2];
 const script = MAP[which];
-if (!script) { console.error('用法：node scripts/run-shell-gate.mjs <check-naming|check-path-encapsulation>'); process.exit(2); }
+if (!script) { console.error('用法：node scripts/run-shell-gate.mjs <check-path-encapsulation>'); process.exit(2); }
 
 const bashOk = spawnSync('bash', ['--version'], { stdio: 'ignore' }).status === 0;
 if (!bashOk) { console.error('❌ 未找到 bash，无法运行 shell 门禁'); process.exit(2); }
