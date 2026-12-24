@@ -31,6 +31,7 @@ fn seed(
         is_dir,
         deleted_at_ms: deleted_at,
         trash_rel_path: trash_rel.to_string(),
+        batch: false,
     };
     append_intent(root, &rec).unwrap();
     append_commit(root, id).unwrap();

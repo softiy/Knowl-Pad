@@ -39,7 +39,7 @@ export const useFileOpsStore = defineStore('fileOps', () => {
   /** 操作结果提示：设置后自动清除（规则见 fileNotice.ts），切库时由 clearNotice() 清掉 */
   const { notice, noticeKind, setNotice, clearNotice } = createNoticeController();
   /** 删除前需要确认（该路径下仍有打开的标签；含未保存的必须先问，R-07） */
-  const pendingDelete = ref<{ target: string; open: string[]; dirty: string[] } | null>(null);
+  const pendingDelete = ref<{ target: string; open: string[]; dirty: string[]; isDir: boolean } | null>(null);
 
   function openNewNote(parentDir: string): void {
     // M5 冒烟 5.6：默认名**带 .md**（否则会建出无扩展名文件，编辑器/索引都不当它是笔记）
@@ -138,8 +138,8 @@ export const useFileOpsStore = defineStore('fileOps', () => {
   }
 
   /** 真正执行删除（目录走可取消批删除，文件仍走 file_delete）；返回是否被用户取消。 */
-  async function performDelete(target: string): Promise<boolean> {
-    return deleteFromTree(target, dialog.value?.isDir === true, (message) => setNotice(message));
+  async function performDelete(target: string, isDir: boolean): Promise<boolean> {
+    return deleteFromTree(target, isDir, (message) => setNotice(message));
   }
 
   /** 用户在「未保存」确认条上的选择：save=保存后删除 / discard=直接删除 / cancel=取消。 */
@@ -157,7 +157,7 @@ export const useFileOpsStore = defineStore('fileOps', () => {
       }
     }
     try {
-      await performDelete(pending.target);
+      await performDelete(pending.target, pending.isDir);
       dialog.value = null;
     } catch (err) {
       // 失败时**保持对话框**并给出红字原因（可重试 / 取消），不静默
@@ -223,10 +223,10 @@ export const useFileOpsStore = defineStore('fileOps', () => {
       .filter((relPath) => relPath === current.target || relPath.startsWith(prefix));
     const dirty = editorStore.dirtyAmong(open);
     if (dirty.length > 0) {
-      pendingDelete.value = { target: current.target, open, dirty };
+      pendingDelete.value = { target: current.target, open, dirty, isDir: current.isDir === true };
       return;
     }
-    const cancelled = await performDelete(current.target);
+    const cancelled = await performDelete(current.target, current.isDir === true);
     dialog.value = null;
     if (cancelled) return;
   }

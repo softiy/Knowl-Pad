@@ -118,6 +118,7 @@ pub fn move_to_trash(
         is_dir,
         deleted_at_ms: stamp,
         trash_rel_path: trash_rel.clone(),
+        batch: false,
     };
     if let Err(err) = append_intent(root, &record) {
         return Err(AppError::IoFailure(format!(

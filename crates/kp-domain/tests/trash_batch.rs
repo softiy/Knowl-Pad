@@ -1,7 +1,9 @@
 //! FR-TRASH-10 可取消批删除：1000 文件进度、取消回滚、半批崩溃恢复。
 use kp_domain::trash_batch::{delete_batch, BatchPhase};
 use kp_domain::trash_list::list_trash;
-use kp_domain::trash_manifest::{append_intent, read_manifest, recover_manifest, TrashRecord};
+use kp_domain::trash_manifest::{
+    append_intent, manifest_path, read_manifest, recover_manifest, TrashRecord,
+};
 use std::cell::Cell;
 use std::fs;
 
@@ -31,6 +33,7 @@ fn batch_delete_1000_files_reports_progress_and_leaves_one_trash_item() {
             progress.push((phase, done, total));
         },
         &|| false,
+        &|| true,
     )
     .unwrap();
     assert_eq!(outcome.trashed_count, expected as u64);
@@ -84,6 +87,7 @@ fn batch_cancel_stops_at_progress_and_rolls_back_moved_files() {
             }
         },
         &|| completed.get() >= 7,
+        &|| true,
     )
     .unwrap_err();
     assert_eq!(err.code(), "E_CANCELLED");
@@ -116,6 +120,7 @@ fn startup_recovery_rolls_back_an_interrupted_batch_without_data_loss() {
     let root = tmp.path();
     let bulk = root.join("bulk");
     fs::create_dir_all(&bulk).unwrap();
+    fs::create_dir_all(bulk.join("empty_nested/deep")).unwrap();
     for i in 0..3 {
         fs::write(bulk.join(format!("f{i}.md")), format!("body-{i}")).unwrap();
     }
@@ -125,6 +130,7 @@ fn startup_recovery_rolls_back_an_interrupted_batch_without_data_loss() {
         is_dir: true,
         deleted_at_ms: 1,
         trash_rel_path: ".knowlpad/trash/2024-01/batch-1-bulk".to_string(),
+        batch: true,
     };
     append_intent(root, &rec).unwrap();
     let trash = root.join(&rec.trash_rel_path);
@@ -136,9 +142,14 @@ fn startup_recovery_rolls_back_an_interrupted_batch_without_data_loss() {
         )
         .unwrap();
     }
+    fs::rename(bulk.join("empty_nested"), trash.join("empty_nested")).unwrap();
     let report = recover_manifest(root).unwrap();
     assert_eq!(report.aborted, vec!["batch-1".to_string()]);
     assert!(root.join("bulk").is_dir());
+    assert!(
+        root.join("bulk/empty_nested/deep").is_dir(),
+        "半批恢复必须把已移走的空目录也重建"
+    );
     for i in 0..3 {
         assert_eq!(
             fs::read_to_string(root.join(format!("bulk/f{i}.md"))).unwrap(),
@@ -146,4 +157,36 @@ fn startup_recovery_rolls_back_an_interrupted_batch_without_data_loss() {
         );
     }
     assert!(read_manifest(root).unwrap().pending.is_empty());
+}
+
+#[test]
+fn commit_append_failure_rolls_back_entries_including_empty_dirs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let bulk = root.join("bulk");
+    fs::create_dir_all(bulk.join("empty_nested/deep")).unwrap();
+    fs::write(bulk.join("keep.md"), "keep").unwrap();
+    let mp = manifest_path(root);
+    let mut sabotaged = false;
+    let err = delete_batch(
+        root,
+        "bulk",
+        true,
+        &mut |phase, done, total| {
+            if phase == BatchPhase::Moving && done == total && !sabotaged {
+                sabotaged = true;
+                fs::remove_file(&mp).unwrap();
+                fs::create_dir(&mp).unwrap();
+            }
+        },
+        &|| false,
+        &|| true,
+    )
+    .unwrap_err();
+    assert!(!err.code().is_empty());
+    assert!(bulk.join("keep.md").is_file(), "提交失败必须恢复文件");
+    assert!(
+        bulk.join("empty_nested/deep").is_dir(),
+        "提交失败回滚也必须保留空目录"
+    );
 }

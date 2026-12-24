@@ -2,24 +2,17 @@
 use crate::commands::file_write::DeleteResult;
 use crate::commands::paths::root_of;
 use crate::commands::trash::join_error;
+use crate::commands::trash_batch_registry::{active, lock, BatchOp};
 use crate::commands::trash_view::{TrashBatchArgs, TrashCancelArgs};
 use crate::error_wrapper::KpError;
 use crate::state::AppState;
 use kp_domain::error::AppError;
 use kp_domain::trash_batch::{self, BatchPhase};
 use serde::Serialize;
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
-
-#[derive(Debug, Default)]
-struct BatchOp {
-    cancelled: AtomicBool,
-    finished: AtomicBool,
-    failure: Mutex<Option<String>>,
-}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,15 +21,6 @@ pub struct TrashProgress {
     pub phase: &'static str,
     pub done: u64,
     pub total: u64,
-}
-
-fn active() -> &'static Mutex<HashMap<String, Arc<BatchOp>>> {
-    static ACTIVE: OnceLock<Mutex<HashMap<String, Arc<BatchOp>>>> = OnceLock::new();
-    ACTIVE.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 pub(crate) fn valid_operation_id(id: &str) -> bool {
@@ -89,7 +73,7 @@ pub async fn trash_delete_batch(
             let due = last_emit
                 .map(|t| now.duration_since(t) >= Duration::from_millis(100))
                 .unwrap_or(true);
-            if due || done == total {
+            if phase == BatchPhase::RollingBack || due || done == total {
                 let _ = app_for_task.emit(
                     "kp://trash/progress",
                     TrashProgress {
@@ -107,16 +91,23 @@ pub async fn trash_delete_batch(
             &args.rel_path,
             args.recursive,
             &mut progress,
-            &|| op_for_task.cancelled.load(Ordering::Relaxed),
+            &|| op_for_task.cancelled.load(Ordering::Acquire),
+            &|| op_for_task.seal_for_commit(),
         );
-        if let Err(err) = &result {
-            if err.code() != "E_CANCELLED" {
-                *lock(&op_for_task.failure) = Some(err.to_string());
+        match &result {
+            Ok(out) => {
+                if let Some(pool) = pool.as_ref() {
+                    super::trash_index::sync_deleted(&app_for_sync, pool, &root, &out.rel_path);
+                }
             }
-        }
-        if let Ok(out) = &result {
-            if let Some(pool) = pool.as_ref() {
-                super::trash_index::sync_deleted(&app_for_sync, pool, &root, &out.rel_path);
+            Err(err) => {
+                if err.code() != "E_CANCELLED" {
+                    *lock(&op_for_task.failure) = Some(err.to_string());
+                }
+                // 取消/移动失败时已回滚到磁盘；watcher 可能已处理过中间 Removed，必须显式复原索引。
+                if let Some(pool) = pool.as_ref() {
+                    super::trash_index::sync_restored(&app_for_sync, pool, &root, &args.rel_path);
+                }
             }
         }
         op_for_task.finished.store(true, Ordering::Release);
@@ -147,16 +138,17 @@ pub async fn trash_delete_cancel(args: TrashCancelArgs) -> Result<(), KpError> {
     let Some(op) = lock(active()).get(&args.operation_id).cloned() else {
         return Ok(());
     };
-    op.cancelled.store(true, Ordering::Relaxed);
+    let accepted = op.begin_cancel();
     let waited = tauri::async_runtime::spawn_blocking(move || {
         while !op.finished.load(Ordering::Acquire) {
             std::thread::sleep(Duration::from_millis(5));
         }
-        let failure = lock(&op.failure).clone();
-        if let Some(msg) = failure {
-            return Err(KpError(AppError::IoFailure(format!(
-                "取消批删除后回滚失败：{msg}"
-            ))));
+        if accepted {
+            if let Some(msg) = lock(&op.failure).clone() {
+                return Err(KpError(AppError::IoFailure(format!(
+                    "取消批删除失败：{msg}"
+                ))));
+            }
         }
         Ok(())
     })
@@ -178,6 +170,16 @@ mod tests {
         assert!(!valid_operation_id("a b"));
         assert!(!valid_operation_id("a/b"));
         assert!(!valid_operation_id("中文"));
+    }
+
+    #[test]
+    fn cancel_and_commit_seal_are_mutually_exclusive() {
+        let cancelled_first = BatchOp::default();
+        assert!(cancelled_first.begin_cancel());
+        assert!(!cancelled_first.seal_for_commit());
+        let commit_first = BatchOp::default();
+        assert!(commit_first.seal_for_commit());
+        assert!(!commit_first.begin_cancel());
     }
 
     #[test]

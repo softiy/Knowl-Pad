@@ -148,13 +148,18 @@ pub fn apply_changes<F: Fn(&[Change])>(
         for change in &changes_owned {
             match change {
                 Change::Removed(rel) => {
-                    conn.execute(
-                        "DELETE FROM note_fts WHERE rowid = (SELECT id FROM file WHERE rel_path = ?1)",
-                        rusqlite::params![rel],
-                    )
-                    .map_err(|e| AppError::db_with("增量删除 FTS", &e))?;
-                    conn.execute("DELETE FROM file WHERE rel_path = ?1", rusqlite::params![rel])
-                        .map_err(|e| AppError::db_with("增量删除文件", &e))?;
+                    if let Some(entry) = scan_entry(&root_owned, rel) {
+                        // 迟到的 Removed（取消取消/恢复后旧 watcher 事件）不得删掉已重新存在的文件。
+                        index_changed_file(conn, &root_owned, &entry)?;
+                    } else {
+                        conn.execute(
+                            "DELETE FROM note_fts WHERE rowid = (SELECT id FROM file WHERE rel_path = ?1)",
+                            rusqlite::params![rel],
+                        )
+                        .map_err(|e| AppError::db_with("增量删除 FTS", &e))?;
+                        conn.execute("DELETE FROM file WHERE rel_path = ?1", rusqlite::params![rel])
+                            .map_err(|e| AppError::db_with("增量删除文件", &e))?;
+                    }
                 }
                 Change::Renamed(from, to) => {
                     conn.execute(

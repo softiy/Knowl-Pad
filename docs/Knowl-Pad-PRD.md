@@ -1965,7 +1965,7 @@ interface KpError {
 | `kp://vault/changed` | `{ vault_id, change_type }` | Vault 注册表变更 | 刷新 Vault 列表 |
 | `kp://update/available` | `{ version, notes, force }` | 发现新版本 | 弹出更新提示 |
 | `kp://update/progress` | `{ phase, percent }` | 更新下载中 | 更新进度条 |
-| `kp://trash/progress` | `{ operation_id, phase, done, total }` | `trash_delete_batch` 移入/取消回滚进度（D-68）；`phase` 与计数字段同 §5.3.8.1 的 `TrashProgress` | 更新进度条、显示可取消；`rollingBack` 时禁止重复提交；最终以命令返回为准 |
+| `kp://trash/progress` | `{ operationId, phase, done, total }` | `trash_delete_batch` 移入/取消回滚进度（D-68）；`phase` 与计数字段同 §5.3.8.1 的 `TrashProgress`（IPC 键 camelCase） | 更新进度条、显示可取消；`rollingBack` 时禁止重复提交；最终以命令返回为准 |
 
 **事件设计约束**
 
