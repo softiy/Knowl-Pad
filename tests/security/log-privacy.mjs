@@ -12,7 +12,7 @@ const ROOT = process.cwd();
 const SCAN_DIRS = [join(ROOT, "src-tauri", "src"), join(ROOT, "crates")];
 const MACRO = /tracing::(trace|debug|info|warn|error)!\s*\(/g;
 // §9.5 表格「禁止记录」一栏对应的标识符
-const FORBIDDEN = /(?<![A-Za-z0-9_])(content|text|body|frontmatter|query|keyword|search_query|plain_text|note_body|raw_text|file_content|tag|tags)(?![A-Za-z0-9_])/;
+const FORBIDDEN = /(?<![A-Za-z0-9_])(content|text|body|frontmatter|query|keyword|search_query|plain_text|note_body|raw_text|file_content|tag|tags|abs_path|vault_root|vault_abs_path)(?![A-Za-z0-9_])|\broot\s*=|\bdisplay\s*\(/;
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -70,6 +70,7 @@ if (process.argv.includes("--self-test")) {
     "tracing::info!(content = %note.content, \"读取\");",
     "tracing::warn!(%text, \"解析失败\");",
     "tracing::debug!(query = %q, \"搜索\");",
+    "tracing::info!(root = %prepared.root.display(), \"打开 Vault\");",
   ].join("\n");
   const clean = [
     "tracing::info!(code = err.code(), rel_path = rel, \"拒绝\");",
@@ -78,8 +79,8 @@ if (process.argv.includes("--self-test")) {
   ].join("\n");
   const dirtyResult = scanSource(dirty);
   const cleanResult = scanSource(clean);
-  const ok = dirtyResult.found.length === 3 && cleanResult.found.length === 0;
-  console.log(`自检：违规样本命中 ${dirtyResult.found.length}/3，干净样本误报 ${cleanResult.found.length}/0`);
+  const ok = dirtyResult.found.length === 4 && cleanResult.found.length === 0;
+  console.log(`自检：违规样本命中 ${dirtyResult.found.length}/4，干净样本误报 ${cleanResult.found.length}/0`);
   if (!ok) {
     console.error("❌ 日志隐私门禁自检失败：检测逻辑失效");
     process.exit(1);

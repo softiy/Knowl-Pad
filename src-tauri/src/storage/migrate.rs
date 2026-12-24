@@ -161,7 +161,8 @@ pub fn backup_before_migrate(
         rusqlite::params![target.to_string_lossy()],
     )
     .map_err(|e| AppError::db_with("迁移前备份数据库", &e))?;
-    tracing::info!(backup = %target.display(), from_version, "迁移前已备份全局库");
+    let backup_file = target.file_name().unwrap_or_default().to_string_lossy();
+    tracing::info!(backup_file = %backup_file, from_version, "迁移前已备份全局库");
     Ok(target)
 }
 

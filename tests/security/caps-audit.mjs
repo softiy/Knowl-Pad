@@ -1,43 +1,67 @@
 #!/usr/bin/env node
-// AC-SEC-02：Capabilities 最小权限审计（发布门禁）。
-// 断言 capabilities/default.json 不含宽权限，且 shell:allow-open 仅放行 https 与 mailto。
+// AC-SEC-02：Capabilities 最小权限与 CSP 的**完整白名单**审计（M7 D-68）。
+// 不是只 grep 几个 denylist：任何未列出的 permission 或 CSP 指令都算失败。
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 
-const raw = await readFile('src-tauri/capabilities/default.json', 'utf8');
-const cap = JSON.parse(raw);
-const perms = JSON.stringify(cap.permissions ?? []);
+const cap = JSON.parse(await readFile('src-tauri/capabilities/default.json', 'utf8'));
+const conf = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
 const failures = [];
+const permissions = cap.permissions ?? [];
+const primitives = permissions.filter((p) => typeof p === 'string').sort();
+const objects = permissions.filter((p) => typeof p === 'object' && p !== null);
 
-const forbidden = [
-  { re: /fs:allow-[a-z-]*/, why: '禁止授予任何 fs 插件权限（AC-01）' },
-  { re: /shell:allow-execute/, why: '禁止授予 shell:allow-execute（SEC-05）' },
-  { re: /shell:allow-spawn/, why: '禁止授予 shell:allow-spawn（SEC-05）' },
-  { re: /process:allow-exit/, why: '禁止授予 process:allow-exit（SEC-05）' },
-  { re: /process:deny/, why: '不应使用 deny 伪装最小权限' },
+// M7 逐项核对后的最小白名单；新增任何权限都要先经过 SEC-05/AC-SEC-02 复审。
+const allowedPrimitives = [
+  'core:default',
+  'core:event:default',
+  'core:path:default',
+  'core:window:default',
+  'dialog:allow-open',
+  'opener:default',
+  'process:allow-restart',
 ];
-for (const f of forbidden) if (f.re.test(perms)) failures.push(f.why + ' → 命中 ' + f.re);
-
-// shell:allow-open 的 URL 白名单
-const shell = (cap.permissions ?? []).find((p) => typeof p === 'object' && p.identifier === 'shell:allow-open');
-if (!shell) failures.push('缺少 shell:allow-open 显式声明');
-else {
-  const urls = (shell.allow ?? []).map((a) => a.url);
-  if (urls.some((u) => u.startsWith('http://'))) failures.push('shell:allow-open 放行了明文 http://');
-  if (urls.some((u) => u.startsWith('file://'))) failures.push('shell:allow-open 放行了 file://');
-  if (!urls.some((u) => u.startsWith('https://'))) failures.push('shell:allow-open 未放行 https://');
+for (const p of primitives) if (!allowedPrimitives.includes(p)) failures.push('未在白名单的权限：' + p);
+for (const p of allowedPrimitives) if (!primitives.includes(p)) failures.push('缺少必需权限：' + p);
+const all = JSON.stringify(permissions);
+for (const re of [/fs:allow-/, /shell:allow-execute/, /shell:allow-spawn/, /process:allow-exit/, /http:/, /core:webview:allow-create-webview-window/, /notification:/]) {
+  if (re.test(all)) failures.push('命中禁止权限：' + re);
+}
+if (objects.length !== 1 || objects[0].identifier !== 'shell:allow-open') {
+  failures.push('只允许一个对象权限声明 shell:allow-open');
+} else {
+  const urls = (objects[0].allow ?? []).map((a) => a.url).sort();
+  const want = ['https://**', 'mailto:**'].sort();
+  if (JSON.stringify(urls) !== JSON.stringify(want)) {
+    failures.push('shell:allow-open URL 白名单必须且只能是 https://** 与 mailto:**，实得：' + JSON.stringify(urls));
+  }
 }
 
-// CSP 审计
-const conf = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
-const csp = JSON.stringify(conf.app?.security?.csp ?? {});
-if (/unsafe-eval/.test(csp)) failures.push('CSP script-src 含 unsafe-eval');
-if (/"script-src":"[^"]*unsafe-inline/.test(csp.replace(/\s/g, ''))) failures.push('CSP script-src 含 unsafe-inline');
-if (!/object-src/.test(csp)) failures.push('CSP 缺少 object-src');
+// CSP：完整逐指令比对（style-src 的 unsafe-inline 是 D-68/DEBT-02 已登记的唯一例外）。
+const csp = conf.app?.security?.csp ?? {};
+const wantCsp = {
+  'default-src': "'self'",
+  'script-src': "'self'",
+  'style-src': "'self' 'unsafe-inline'",
+  'img-src': "'self' asset: http://asset.localhost https://asset.localhost",
+  'font-src': "'self'",
+  'media-src': "'self' asset: http://asset.localhost https://asset.localhost",
+  'connect-src': "'self' ipc: http://ipc.localhost",
+  'object-src': "'none'",
+  'base-uri': "'self'",
+  'form-action': "'none'",
+  'frame-ancestors': "'none'",
+};
+for (const [key, value] of Object.entries(wantCsp)) {
+  if (csp[key] !== value) failures.push(`CSP ${key} 应为 ${value}，实得 ${csp[key]}`);
+}
+for (const key of Object.keys(csp)) if (!(key in wantCsp)) failures.push('CSP 有未在白名单的指令：' + key);
+if (conf.app?.withGlobalTauri !== false) failures.push('withGlobalTauri 必须为 false');
+if (conf.app?.security?.dangerousDisableAssetCspModification !== false) failures.push('禁止关闭 asset CSP 自动追加');
 
 if (failures.length) {
-  console.error('❌ Capabilities/CSP 审计失败：');
+  console.error('❌ Capabilities/CSP 白名单审计失败：');
   for (const f of failures) console.error('   - ' + f);
   process.exit(1);
 }
-console.log('✅ Capabilities/CSP 审计通过（无 fs:*、无 shell:allow-execute、无 process:allow-exit、https 白名单、CSP 严格）');
+console.log('✅ Capabilities/CSP 完整白名单审计通过（最小权限 + 严格 CSP）');

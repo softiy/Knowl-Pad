@@ -155,7 +155,7 @@ pub fn merge_events(root: &Path, kinds: Vec<(EventKind, Vec<PathBuf>)>) -> Vec<C
                             count,
                             paths = %usable
                                 .iter()
-                                .map(|p| p.display().to_string())
+                                .filter_map(|p| rel_of(root, p))
                                 .collect::<Vec<_>>()
                                 .join(", "),
                             "重命名事件未能配对：先按删除处理，再重新索引（避免幽灵条目与误删存活文件）"
