@@ -79,10 +79,13 @@ pub async fn trash_list(
 
 #[tauri::command]
 pub async fn trash_restore(
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
     args: TrashRestoreArgs,
 ) -> Result<RestoreResult, KpError> {
     let root = root_of(&state)?;
+    let pool = state.index_db();
+    let app_for_sync = app.clone();
     let id = args.trash_id;
     let policy = match args.on_conflict {
         Some(arg) => arg.into_policy().map_err(KpError)?,
@@ -90,7 +93,11 @@ pub async fn trash_restore(
     };
     let id_for_log = id.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        trash_restore::restore_trash(&root, &id, &policy).map_err(KpError)
+        let result = trash_restore::restore_trash(&root, &id, &policy).map_err(KpError)?;
+        if let Some(pool) = pool.as_ref() {
+            super::trash_index::sync_restored(&app_for_sync, pool, &root, &result.rel_path);
+        }
+        Ok::<_, KpError>(result)
     })
     .await
     .map_err(join_error)??;

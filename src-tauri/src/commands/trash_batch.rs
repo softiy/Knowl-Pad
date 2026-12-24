@@ -79,6 +79,8 @@ pub async fn trash_delete_batch(
     }
     let task_id = op_id.clone();
     let op_for_task = op.clone();
+    let pool = state.index_db();
+    let app_for_sync = app.clone();
     let mut last_emit: Option<Instant> = None;
     let app_for_task = app.clone();
     let joined = tauri::async_runtime::spawn_blocking(move || {
@@ -110,6 +112,11 @@ pub async fn trash_delete_batch(
         if let Err(err) = &result {
             if err.code() != "E_CANCELLED" {
                 *lock(&op_for_task.failure) = Some(err.to_string());
+            }
+        }
+        if let Ok(out) = &result {
+            if let Some(pool) = pool.as_ref() {
+                super::trash_index::sync_deleted(&app_for_sync, pool, &root, &out.rel_path);
             }
         }
         op_for_task.finished.store(true, Ordering::Release);
