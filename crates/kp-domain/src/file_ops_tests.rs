@@ -189,14 +189,31 @@ fn delete_moves_file_to_trash_and_records_manifest() {
     assert_eq!(fs::read_to_string(&trashed).unwrap(), "内容");
     let manifest = fs::read_to_string(root.join(".knowlpad/trash/manifest.json")).unwrap();
     assert!(
-        manifest.trim_start().starts_with('['),
-        "清单应是 JSON 数组：{manifest}"
+        manifest.contains("\"kind\":\"intent\"") && manifest.contains("\"kind\":\"commit\""),
+        "应写 intent 与 commit 两个记录：{manifest}"
     );
     assert!(
         manifest.contains("notes/a.md"),
         "清单必须记录原始相对路径：{manifest}"
     );
-    assert!(manifest.trim_end().ends_with(']'));
+    for line in manifest.lines().filter(|l| !l.trim().is_empty()) {
+        serde_json::from_str::<serde_json::Value>(line).expect("每行应是独立 JSON 对象");
+    }
+    let state = crate::trash_manifest::read_manifest(&root).expect("读 JSONL 清单");
+    assert!(
+        state.warnings.is_empty(),
+        "正常写入不应有告警：{:?}",
+        state.warnings
+    );
+    assert_eq!(state.items.len(), 1);
+    assert_eq!(
+        state.items.values().next().unwrap().original_rel_path,
+        "notes/a.md"
+    );
+    assert_eq!(
+        state.items.values().next().unwrap().trash_rel_path,
+        out.trash_rel_path
+    );
 }
 
 #[test]
@@ -219,7 +236,7 @@ fn delete_directory_requires_recursive_and_counts_entries() {
 }
 
 #[test]
-fn delete_manifest_appends_multiple_entries_as_valid_array() {
+fn delete_manifest_appends_multiple_entries_to_jsonl() {
     let (_d, root) = vault();
     fs::write(root.join("a.md"), "a").unwrap();
     fs::write(root.join("b.md"), "b").unwrap();
@@ -227,10 +244,17 @@ fn delete_manifest_appends_multiple_entries_as_valid_array() {
     delete_path(&root, "b.md", false).unwrap();
     let manifest = fs::read_to_string(root.join(".knowlpad/trash/manifest.json")).unwrap();
     assert_eq!(manifest.matches("originalRelPath").count(), 2);
-    let opens = manifest.matches('{').count();
-    let closes = manifest.matches('}').count();
-    assert_eq!(opens, closes, "花括号必须配对：{manifest}");
+    let state = crate::trash_manifest::read_manifest(&root).expect("读 JSONL 清单");
+    assert!(
+        state.warnings.is_empty(),
+        "清单不应有告警：{:?}",
+        state.warnings
+    );
+    assert_eq!(state.items.len(), 2, "两条提交项应都可读：{manifest}");
     assert!(manifest.contains("a.md") && manifest.contains("b.md"));
+    for line in manifest.lines() {
+        serde_json::from_str::<serde_json::Value>(line).expect("每行独立 JSON");
+    }
 }
 
 #[test]
@@ -291,10 +315,9 @@ fn conflict_policy_parse_roundtrip() {
     assert!(ConflictPolicy::parse("nope").is_err());
 }
 
-/// M3 回归：清单**不可读**时必须报错中止删除，绝不能当作空清单再覆盖写
-/// （否则下一次删除会把全部历史条目清空，而清单是 FR-TRASH-12 的权威来源）。
+/// D-68 / FR-TRASH-02：坏行逐条降级，不能把整个清单当空，也不阻断新的删除。
 #[test]
-fn delete_path_aborts_when_manifest_unreadable() {
+fn delete_path_tolerates_bad_manifest_line_and_preserves_it() {
     let (_d, root) = vault();
     create_note(&root, "a.md", "# 内容", ConflictPolicy::Cancel).expect("新建应成功");
     let manifest = root.join(".knowlpad").join("trash").join("manifest.json");
@@ -302,10 +325,20 @@ fn delete_path_aborts_when_manifest_unreadable() {
     fs::write(&manifest, [0xff, 0xfe, 0x00]).expect("写坏清单");
     let before = fs::read(&manifest).expect("读回");
 
-    let err = delete_path(&root, "a.md", false).unwrap_err();
-    assert_eq!(err.code(), "E_IO_FAILURE");
-    assert_eq!(fs::read(&manifest).expect("读回"), before, "清单不得被覆盖");
-    assert!(root.join("a.md").exists(), "删除中止后原文件必须仍在");
+    let out = delete_path(&root, "a.md", false).expect("坏行不应阻断新的删除");
+    let after = fs::read(&manifest).expect("读回");
+    assert!(
+        after.starts_with(&before),
+        "旧坏字节必须保留在原处（只追加）"
+    );
+    assert!(!root.join("a.md").exists(), "原位置应已移入回收站");
+    let state = crate::trash_manifest::read_manifest(&root).expect("应能逐行解析");
+    assert_eq!(state.items.len(), 1, "新删除仍应提交并可见");
+    assert_eq!(state.warnings.len(), 1, "坏行应留一条告警");
+    assert_eq!(
+        state.items.values().next().unwrap().trash_rel_path,
+        out.trash_rel_path
+    );
 }
 
 /// FR-STORAGE-02（P0）：第三方配置目录与应用内部目录**不得被写、改、删**
