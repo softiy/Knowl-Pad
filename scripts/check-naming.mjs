@@ -7,7 +7,6 @@ import process from 'node:process';
 import ts from 'typescript';
 
 const ROOTS = ['src', 'src-tauri/src', 'tests', 'scripts', 'docs'];
-const CODE_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.vue', '.rs']);
 const EXCLUDED_NAMES = new Set(['Knowl-Pad-PRD.md', 'Knowl-Pad-完整技术方案.md', 'AGENTS.md', 'check-naming.mjs']);
 const FORBIDDEN = [
   ['KnowlPad', '产品名应为 Knowl Pad（带空格）'],

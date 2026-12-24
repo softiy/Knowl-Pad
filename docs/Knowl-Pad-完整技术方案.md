@@ -3884,6 +3884,8 @@ export default defineConfig({
 
 **`scripts/check-naming.sh`**（门禁 13，对应 PRD §0.2）
 
+> **2026-12-24 DEBT-39 更新**：门禁 13 现已换为 `scripts/check-naming.mjs` 的 TS/Rust/Vue 注释感知扫描（`pnpm gate:naming` 直调 Node；`check-naming.sh` 仅保留为兼容入口）。下方嵌入的是 M0 的旧 shell 实现，保留作历史记录，**不要再照抄/恢复裸文本匹配**。
+
 ```bash
 #!/usr/bin/env bash
 # 命名一致性检查：扫描 PRD §0.2 定义的禁止写法。
