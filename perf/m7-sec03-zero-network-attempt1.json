@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-24T03:08:46.922Z",
+  "probe": "AC-SEC-03",
+  "profile": "release exe; clean TEMP config/profile; 100 notes; proxy-forced WebView2; CDP Network + proxy capture + process TCP sampling",
+  "exe": "C:\\DSHpro\\Knowl_Pad\\target\\release\\knowl-pad.exe",
+  "noteCount": 100,
+  "remoteImageCount": 100,
+  "monitorStartedAt": "2026-12-24T02:58:46.898Z",
+  "monitorEndedAt": "2026-12-24T03:08:46.922Z",
+  "elapsedSeconds": 600,
+  "passed": false,
+  "failures": [],
+  "opCounts": {
+    "invoke:baseline": 1,
+    "ui:mode-edit": 1,
+    "ui:search-open-result-remote-placeholder": 1,
+    "ui:graph": 1,
+    "ui:tags": 1,
+    "ui:trash": 1,
+    "invoke:edit": 1,
+    "invoke:search_fulltext": 476,
+    "invoke:quick_open": 96,
+    "invoke:note_read": 476,
+    "ui:search-query": 29,
+    "ui:graph-loop": 10,
+    "ui:tags-loop": 7,
+    "invoke:edit-loop": 20,
+    "invoke:tag_tree": 95,
+    "invoke:tag_notes": 95,
+    "invoke:graph_local": 95,
+    "invoke:edit-restore": 1
+  },
+  "metrics": {
+    "searchTotal": 100,
+    "searchHits": 20,
+    "graphNodes": 100,
+    "graphEdges": 200,
+    "tagTree": 1472,
+    "tagTop": 2,
+    "quickOpen": 20,
+    "baseline": {
+      "total": 100,
+      "graph": 100
+    },
+    "remotePlaceholder": "远程图片（点击在浏览器中打开）：tracker.example.com",
+    "remoteSrc": "https://tracker.example.com/pixel-000.png",
+    "externalImgCount": 0,
+    "graphUi": "节点 100 · 边 200",
+    "tagUi": " 共 12 个标签；未分类 0 篇",
+    "lastSearchTotal": 100
+  },
+  "cdp": {
+    "externalRequests": [],
+    "webSocketUrls": [],
+    "internalHttpRequestCount": 2443
+  },
+  "proxyRequests": [],
+  "tcp": {
+    "samples": 96,
+    "errors": 0,
+    "candidateAppSamples": 96,
+    "candidateWebSamples": 96,
+    "external": [
+      {
+        "at": "2026-12-24T03:03:43.883Z",
+        "remote": ":::0",
+        "pid": 13752,
+        "state": 100
+      },
+      {
+        "at": "2026-12-24T03:03:43.884Z",
+        "remote": "2603:1046:c07:cff::2:443",
+        "pid": 13752,
+        "state": 3
+      },
+      {
+        "at": "2026-12-24T03:03:50.330Z",
+        "remote": "2603:1046:c07:cff::2:443",
+        "pid": 13752,
+        "state": 5
+      }
+    ]
+  },
+  "cycles": 476
+}

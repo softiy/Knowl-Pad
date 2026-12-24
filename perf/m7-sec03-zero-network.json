@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-24T03:38:03.456Z",
+  "probe": "AC-SEC-03",
+  "profile": "release exe; clean seeded profile (temporary swap of APPDATA config, restored by finally); 100 notes; proxy-forced WebView2; CDP Network + proxy capture + process TCP sampling (state 2 Listen and 100 Bound excluded)",
+  "exe": "C:\\DSHpro\\Knowl_Pad\\target\\release\\knowl-pad.exe",
+  "noteCount": 100,
+  "remoteImageCount": 100,
+  "monitorStartedAt": "2026-12-24T03:28:03.427Z",
+  "monitorEndedAt": "2026-12-24T03:38:03.456Z",
+  "elapsedSeconds": 600,
+  "passed": false,
+  "failures": [],
+  "opCounts": {
+    "invoke:baseline": 1,
+    "ui:mode-edit": 1,
+    "ui:search-open-result-remote-placeholder": 1,
+    "ui:graph": 1,
+    "ui:tags": 1,
+    "ui:trash": 1,
+    "invoke:edit": 1,
+    "invoke:search_fulltext": 477,
+    "invoke:quick_open": 96,
+    "invoke:note_read": 477,
+    "ui:search-query": 29,
+    "ui:graph-loop": 10,
+    "ui:tags-loop": 7,
+    "invoke:edit-loop": 20,
+    "invoke:tag_tree": 96,
+    "invoke:tag_notes": 95,
+    "invoke:graph_local": 95,
+    "invoke:edit-restore": 1
+  },
+  "metrics": {
+    "searchTotal": 100,
+    "searchHits": 20,
+    "graphNodes": 100,
+    "graphEdges": 200,
+    "tagTree": 1472,
+    "tagTop": 2,
+    "quickOpen": 20,
+    "baseline": {
+      "total": 100,
+      "graph": 100
+    },
+    "remotePlaceholder": "远程图片（点击在浏览器中打开）：tracker.example.com",
+    "remoteSrc": "https://tracker.example.com/pixel-000.png",
+    "externalImgCount": 0,
+    "graphUi": "节点 100 · 边 200",
+    "tagUi": " 共 12 个标签；未分类 0 篇",
+    "lastSearchTotal": 100
+  },
+  "cdp": {
+    "externalRequests": [],
+    "webSocketUrls": [],
+    "internalHttpRequestCount": 2448
+  },
+  "proxyRequests": [],
+  "tcp": {
+    "samples": 96,
+    "errors": 0,
+    "candidateAppSamples": 96,
+    "candidateWebSamples": 96,
+    "external": [
+      {
+        "at": "2026-12-24T03:33:01.103Z",
+        "remote": "2603:1046:c11:804::2:443",
+        "pid": 3360,
+        "state": 5,
+        "kind": "web"
+      }
+    ]
+  },
+  "cycles": 477
+}
