@@ -12,7 +12,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   }),
 }));
 
-import { EMITTED_EVENT_NAMES, onFsModified, onIndexCancelled, onIndexFailed, onIndexProgress } from '@core/ipc/events';
+import { EMITTED_EVENT_NAMES, onFsModified, onIndexCancelled, onIndexFailed, onIndexProgress, onTrashProgress } from '@core/ipc/events';
 
 describe('IPC 事件层（FR-VAULT-09/11 的真实信号）', () => {
   beforeEach(() => {
@@ -65,6 +65,14 @@ describe('IPC 事件层（FR-VAULT-09/11 的真实信号）', () => {
       payload: { stats: { indexed: 400, skipped: 0, cancelled: true }, durationMs: 1234 },
     });
     expect(seen).toEqual([{ stats: { indexed: 400, skipped: 0, cancelled: true }, durationMs: 1234 }]);
+  });
+
+  it('onTrashProgress：监听批删除进度并原样透传（D-68）', async () => {
+    const seen: unknown[] = [];
+    await onTrashProgress((p) => seen.push(p));
+    expect(listeners.has('kp://trash/progress')).toBe(true);
+    listeners.get('kp://trash/progress')?.({ payload: { operationId: 'op1', phase: 'moving', done: 3, total: 10 } });
+    expect(seen).toEqual([{ operationId: 'op1', phase: 'moving', done: 3, total: 10 }]);
   });
 
   it('onFsModified：透传真实 mtime（独立审查指出此前恒为 0）', async () => {

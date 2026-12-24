@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { useFileOpsStore } from '../stores/fileOps';
+import { batchDeleteState, cancelDirectoryBatch } from '../stores/fileOpsBatch';
 
 /** 文件操作对话框（AC-FILE-03 非法名原因 / AC-FILE-04 冲突三选项 / 删除确认）。 */
 const ops = useFileOpsStore();
@@ -73,6 +74,13 @@ watch(
       >
         无法统计引用（{{ ops.dialog.referenceError }}），删除前请自行确认。
       </p>
+      <!-- FR-TRASH-10 / D-68：目录批删除进度；取消由后端回滚完后才返回。 -->
+      <div v-if="ops.dialog.mode === 'delete' && batchDeleteState.operationId" class="kp-fileops__batch" data-testid="fileops-batch-progress" role="status">
+        <p>{{ batchDeleteState.phase === 'rollingBack' ? '正在取消并恢复原状…' : '正在移入回收站…' }} {{ batchDeleteState.done }} / {{ batchDeleteState.total }}</p>
+        <progress :value="batchDeleteState.done" :max="Math.max(1, batchDeleteState.total)" />
+        <button type="button" data-testid="fileops-batch-cancel" :disabled="batchDeleteState.phase === 'rollingBack'" @click="void cancelDirectoryBatch()">取消删除</button>
+        <p v-if="batchDeleteState.error" class="kp-fileops__error" data-testid="fileops-batch-error">{{ batchDeleteState.error }}</p>
+      </div>
       <!-- FR-FILE-07 / DEBT-19：file_move 的 UI 入口（移动到…） -->
       <p v-if="ops.dialog.mode === 'move'" class="kp-fileops__hint" data-testid="fileops-move-hint">
         目标路径要含文件名（例如 笔记/归档.md）。跨目录即移动；目标与当前位置相同则不会执行。

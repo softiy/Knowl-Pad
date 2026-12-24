@@ -1,0 +1,188 @@
+//! `trash_delete_batch` / `trash_delete_cancel`（M7 FR-TRASH-10 / D-68）与活动作业注册表。
+use crate::commands::file_write::DeleteResult;
+use crate::commands::paths::root_of;
+use crate::commands::trash::join_error;
+use crate::commands::trash_view::{TrashBatchArgs, TrashCancelArgs};
+use crate::error_wrapper::KpError;
+use crate::state::AppState;
+use kp_domain::error::AppError;
+use kp_domain::trash_batch::{self, BatchPhase};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+
+#[derive(Debug, Default)]
+struct BatchOp {
+    cancelled: AtomicBool,
+    finished: AtomicBool,
+    failure: Mutex<Option<String>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashProgress {
+    pub operation_id: String,
+    pub phase: &'static str,
+    pub done: u64,
+    pub total: u64,
+}
+
+fn active() -> &'static Mutex<HashMap<String, Arc<BatchOp>>> {
+    static ACTIVE: OnceLock<Mutex<HashMap<String, Arc<BatchOp>>>> = OnceLock::new();
+    ACTIVE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub(crate) fn valid_operation_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn phase_name(phase: BatchPhase) -> &'static str {
+    match phase {
+        BatchPhase::Moving => "moving",
+        BatchPhase::RollingBack => "rollingBack",
+    }
+}
+
+#[tauri::command]
+pub async fn trash_delete_batch(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    args: TrashBatchArgs,
+) -> Result<DeleteResult, KpError> {
+    let op_id = args.operation_id;
+    if !valid_operation_id(&op_id) {
+        return Err(KpError(AppError::IoFailure(
+            "操作 ID 仅允许 1–128 位英文字母、数字、下划线或连字符".to_string(),
+        )));
+    }
+    let root = root_of(&state)?;
+    let op = Arc::new(BatchOp::default());
+    {
+        let mut map = lock(active());
+        if map.contains_key(&op_id) {
+            return Err(KpError(AppError::FileExists(
+                "该批删除任务仍在进行，请稍后重试".to_string(),
+            )));
+        }
+        map.insert(op_id.clone(), op.clone());
+    }
+    let task_id = op_id.clone();
+    let op_for_task = op.clone();
+    let mut last_emit: Option<Instant> = None;
+    let app_for_task = app.clone();
+    let joined = tauri::async_runtime::spawn_blocking(move || {
+        let mut progress = |phase: BatchPhase, done: u64, total: u64| {
+            let now = Instant::now();
+            let due = last_emit
+                .map(|t| now.duration_since(t) >= Duration::from_millis(100))
+                .unwrap_or(true);
+            if due || done == total {
+                let _ = app_for_task.emit(
+                    "kp://trash/progress",
+                    TrashProgress {
+                        operation_id: task_id.clone(),
+                        phase: phase_name(phase),
+                        done,
+                        total,
+                    },
+                );
+                last_emit = Some(now);
+            }
+        };
+        let result = trash_batch::delete_batch(
+            &root,
+            &args.rel_path,
+            args.recursive,
+            &mut progress,
+            &|| op_for_task.cancelled.load(Ordering::Relaxed),
+        );
+        if let Err(err) = &result {
+            if err.code() != "E_CANCELLED" {
+                *lock(&op_for_task.failure) = Some(err.to_string());
+            }
+        }
+        op_for_task.finished.store(true, Ordering::Release);
+        result
+            .map(|o| DeleteResult {
+                rel_path: o.rel_path,
+                trashed_count: o.trashed_count,
+            })
+            .map_err(KpError)
+    })
+    .await;
+    lock(active()).remove(&op_id);
+    let result = joined.map_err(join_error)?;
+    match &result {
+        Ok(out) => tracing::info!(
+            action = "trash_delete_batch",
+            trashed_count = out.trashed_count,
+            "批删除完成"
+        ),
+        Err(err) if err.0.code() == "E_CANCELLED" => tracing::info!("批删除已取消并回滚"),
+        Err(err) => tracing::warn!(code = err.0.code(), "批删除失败"),
+    }
+    result
+}
+
+#[tauri::command]
+pub async fn trash_delete_cancel(args: TrashCancelArgs) -> Result<(), KpError> {
+    let Some(op) = lock(active()).get(&args.operation_id).cloned() else {
+        return Ok(());
+    };
+    op.cancelled.store(true, Ordering::Relaxed);
+    let waited = tauri::async_runtime::spawn_blocking(move || {
+        while !op.finished.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let failure = lock(&op.failure).clone();
+        if let Some(msg) = failure {
+            return Err(KpError(AppError::IoFailure(format!(
+                "取消批删除后回滚失败：{msg}"
+            ))));
+        }
+        Ok(())
+    })
+    .await
+    .map_err(join_error)?;
+    waited
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operation_id_validation_is_ascii_bounded_and_unique_key_safe() {
+        assert!(valid_operation_id("op-1_a"));
+        assert!(valid_operation_id(&"a".repeat(128)));
+        assert!(!valid_operation_id(""));
+        assert!(!valid_operation_id(&"a".repeat(129)));
+        assert!(!valid_operation_id("a b"));
+        assert!(!valid_operation_id("a/b"));
+        assert!(!valid_operation_id("中文"));
+    }
+
+    #[test]
+    fn progress_serializes_ipc_camel_case_fields() {
+        let p = TrashProgress {
+            operation_id: "op1".into(),
+            phase: "moving",
+            done: 1,
+            total: 2,
+        };
+        let v = serde_json::to_value(p).unwrap();
+        assert_eq!(v["operationId"], serde_json::json!("op1"));
+        assert_eq!(v["phase"], serde_json::json!("moving"));
+    }
+}

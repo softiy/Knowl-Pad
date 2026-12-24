@@ -149,6 +149,17 @@ pub fn recover_manifest(root: &Path) -> Result<RecoveryReport, AppError> {
                 append_abort(root, id)?;
                 report.aborted.push(id.clone());
             }
+            _ if rec.is_dir && original.is_dir() && trashed.is_dir() => {
+                // 半批目录：正常单目录 rename 不会两边都在，这是可取消批删除的崩溃窗口。
+                // 逐项移回原处（不覆盖已有文件）并追加 abort；失败则保留待人工核对。
+                match crate::trash_batch_rollback::rollback_partial_batch(root, rec) {
+                    Ok(()) => report.aborted.push(id.clone()),
+                    Err(err) => report.warnings.push(format!(
+                        "回收站未决批删除 {id} 回滚失败（{}），保留待人工核对",
+                        err.code()
+                    )),
+                }
+            }
             _ => report.warnings.push(format!(
                 "回收站未决项 {id}：原位置与回收站实体现况无法判定，保留待人工核对"
             )),

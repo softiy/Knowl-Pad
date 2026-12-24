@@ -57,7 +57,7 @@ pub fn prune_backups(root: &Path, keep: usize) -> Result<usize, AppError> {
 }
 
 /// 时间戳 + 随机串 + 原文件名，避免同毫秒/同名冲突（FR-TRASH-02）。
-fn random_suffix() -> String {
+pub(crate) fn random_suffix() -> String {
     let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
     now_ms().hash(&mut hasher);
     SEQ.fetch_add(1, Ordering::Relaxed).hash(&mut hasher);

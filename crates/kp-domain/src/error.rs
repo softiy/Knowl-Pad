@@ -87,6 +87,9 @@ pub enum AppError {
     /// （命令层的错误出口会把 Debug 形式的错误放进 IPC 响应的 detail 字段 —— SEC-09 / R-12）。
     #[error("搜索范围过大：{0}")]
     SearchTooBroad(String),
+    /// PRD §5.2 / `E_CANCELLED`：用户取消批删除（先完成回滚才返回此错误）。
+    #[error("操作已取消")]
+    Cancelled,
 }
 
 impl AppError {
@@ -116,6 +119,7 @@ impl AppError {
             Self::SearchSyntax(_) => "E_SEARCH_SYNTAX",
             // PRD §5.2（2026-10-15 新增行）：搜索范围过大 / 400 / 提示缩小范围（与语法错误分开）
             Self::SearchTooBroad(_) => "E_SEARCH_TOO_BROAD",
+            Self::Cancelled => "E_CANCELLED",
         }
     }
 }
@@ -185,6 +189,7 @@ impl AppError {
             Self::RollbackFailed { .. } => "RollbackFailed",
             Self::SearchSyntax(_) => "SearchSyntax",
             Self::SearchTooBroad(_) => "SearchTooBroad",
+            Self::Cancelled => "Cancelled",
         }
     }
 }

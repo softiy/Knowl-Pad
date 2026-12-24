@@ -25,6 +25,7 @@ vi.mock('@features/editor', () => ({
 
 import { linkBacklinks } from '@core/ipc/linkCommands';
 import { FileOpsDialog, useFileOpsStore } from '@features/file-tree';
+import { batchDeleteState } from '@features/file-tree/stores/fileOpsBatch';
 
 const mBacklinks = vi.mocked(linkBacklinks);
 
@@ -48,6 +49,24 @@ describe('FileOpsDialog', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+  });
+
+  it('目录批删除：显示进度条和取消按钮，回滚中禁用取消', async () => {
+    const { wrapper, ops } = mountDialog();
+    ops.openDelete('dir', true);
+    await wrapper.vm.$nextTick();
+    batchDeleteState.operationId = 'op1';
+    batchDeleteState.phase = 'moving';
+    batchDeleteState.done = 2;
+    batchDeleteState.total = 5;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="fileops-batch-progress"]').text()).toContain('2 / 5');
+    expect(wrapper.get('[data-testid="fileops-batch-cancel"]').attributes('disabled')).toBeUndefined();
+    batchDeleteState.phase = 'rollingBack';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-testid="fileops-batch-cancel"]').attributes('disabled')).toBeDefined();
+    batchDeleteState.operationId = null;
+    batchDeleteState.phase = null;
   });
 
   it('无操作时不渲染', () => {
