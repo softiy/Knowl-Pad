@@ -78,6 +78,9 @@ use commands::system::{open_external, ping, system_info};
 use commands::tag::{tag_notes, tag_tree};
 use commands::tag_delete::{tag_delete_apply, tag_delete_preview};
 use commands::tag_rewrite::{tag_rename_apply, tag_rename_preview};
+use commands::trash::{
+    trash_cleanup_expired, trash_delete_permanent, trash_empty, trash_list, trash_restore,
+};
 use commands::vault::{
     index_status, vault_close, vault_create, vault_current, vault_list, vault_open, vault_pin,
     vault_register_remove, vault_relocate, vault_rename,
@@ -259,7 +262,12 @@ fn main() {
             tag_rename_preview,
             tag_rename_apply,
             tag_delete_preview,
-            tag_delete_apply
+            tag_delete_apply,
+            trash_list,
+            trash_restore,
+            trash_delete_permanent,
+            trash_empty,
+            trash_cleanup_expired
         ])
         .run(tauri::generate_context!())
         .expect("error while running Knowl Pad");

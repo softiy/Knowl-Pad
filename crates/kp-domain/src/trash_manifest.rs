@@ -73,6 +73,9 @@ fn apply_line(raw: &str, state: &mut ManifestState, line_no: usize) {
         ("abort", Some(id)) => {
             state.pending.remove(&id);
         }
+        ("restore" | "purge", Some(id)) => {
+            state.items.remove(&id);
+        }
         _ => warn(state, line_no, "记录类型或 id 非法"),
     }
 }
@@ -115,5 +118,6 @@ pub fn read_manifest(root: &Path) -> Result<ManifestState, AppError> {
 }
 
 pub use crate::trash_manifest_write::{
-    append_abort, append_commit, append_intent, recover_manifest, RecoveryReport,
+    append_abort, append_commit, append_intent, append_purge, append_restore, recover_manifest,
+    RecoveryReport,
 };

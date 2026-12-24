@@ -1,0 +1,244 @@
+//! M7 领域层回收站清单/恢复/彻底删除判据（D-68 §5.3.8.1）。
+use kp_domain::file_trash::move_to_trash;
+use kp_domain::trash_list::list_trash;
+use kp_domain::trash_manifest::{append_commit, append_intent, read_manifest, TrashRecord};
+use kp_domain::trash_remove::{cleanup_expired, delete_permanently, empty_trash};
+use kp_domain::trash_restore::{restore_trash, RestorePolicy};
+use std::fs;
+use std::path::Path;
+
+fn seed(
+    root: &Path,
+    id: &str,
+    original: &str,
+    is_dir: bool,
+    deleted_at: i64,
+    trash_rel: &str,
+    body: &str,
+) {
+    let path = root.join(trash_rel);
+    if is_dir {
+        fs::create_dir_all(path.join("sub")).unwrap();
+        fs::write(path.join("x.txt"), body).unwrap();
+        fs::write(path.join("sub/y.txt"), "123456").unwrap();
+    } else {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, body).unwrap();
+    }
+    let rec = TrashRecord {
+        id: id.to_string(),
+        original_rel_path: original.to_string(),
+        is_dir,
+        deleted_at_ms: deleted_at,
+        trash_rel_path: trash_rel.to_string(),
+    };
+    append_intent(root, &rec).unwrap();
+    append_commit(root, id).unwrap();
+}
+
+#[test]
+fn list_sorts_newest_first_and_counts_directory_size_and_children() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed(
+        root,
+        "f1",
+        "a.md",
+        false,
+        100,
+        ".knowlpad/trash/2024-01/f1-a.md",
+        "abc",
+    );
+    seed(
+        root,
+        "d2",
+        "folder",
+        true,
+        200,
+        ".knowlpad/trash/2024-01/d2-folder",
+        "1234",
+    );
+    seed(
+        root,
+        "f3",
+        "b.md",
+        false,
+        300,
+        ".knowlpad/trash/2024-01/f3-b.md",
+        "z",
+    );
+    let page = list_trash(root, Some(1)).unwrap();
+    assert_eq!(page.total, 3);
+    assert_eq!(page.page, 1);
+    assert_eq!(page.page_size, 50);
+    assert_eq!(
+        page.items
+            .iter()
+            .map(|i| i.trash_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["f3", "d2", "f1"]
+    );
+    assert_eq!(page.items[2].size_bytes, 3);
+    let folder = &page.items[1];
+    assert!(folder.is_dir);
+    assert_eq!(folder.child_count, 3, "x.txt + sub + sub/y.txt");
+    assert_eq!(folder.size_bytes, 10, "4 + 6");
+    assert!(list_trash(root, Some(2)).unwrap().items.is_empty());
+    assert_eq!(list_trash(root, Some(0)).unwrap().page, 1);
+}
+
+#[test]
+fn default_restore_round_trips_and_removes_the_manifest_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("A.md"), "旧内容").unwrap();
+    move_to_trash(root, &root.join("A.md"), "A.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    let result = restore_trash(root, &id, &RestorePolicy::Fail).unwrap();
+    assert_eq!(result.rel_path, "A.md");
+    assert!(!result.renamed);
+    assert_eq!(fs::read_to_string(root.join("A.md")).unwrap(), "旧内容");
+    assert!(read_manifest(root).unwrap().items.is_empty());
+}
+
+#[test]
+fn restore_never_overwrites_and_rename_new_keeps_both() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("A.md"), "旧").unwrap();
+    move_to_trash(root, &root.join("A.md"), "A.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    fs::write(root.join("A.md"), "新").unwrap();
+    let err = restore_trash(root, &id, &RestorePolicy::Fail).unwrap_err();
+    assert_eq!(err.code(), "E_TRASH_RESTORE_CONFLICT");
+    assert_eq!(fs::read_to_string(root.join("A.md")).unwrap(), "新");
+    let result = restore_trash(root, &id, &RestorePolicy::RenameNew).unwrap();
+    assert_eq!(result.rel_path, "A 1.md");
+    assert!(result.renamed);
+    assert_eq!(fs::read_to_string(root.join("A 1.md")).unwrap(), "旧");
+    assert_eq!(fs::read_to_string(root.join("A.md")).unwrap(), "新");
+}
+
+#[test]
+fn restore_to_target_dir_uses_original_name_and_refuses_conflict() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("notes")).unwrap();
+    fs::create_dir_all(root.join("archive")).unwrap();
+    fs::write(root.join("notes/A.md"), "旧").unwrap();
+    move_to_trash(root, &root.join("notes/A.md"), "notes/A.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    let result = restore_trash(root, &id, &RestorePolicy::TargetDir("archive".into())).unwrap();
+    assert_eq!(result.rel_path, "archive/A.md");
+    assert!(!result.renamed);
+    assert_eq!(fs::read_to_string(root.join("archive/A.md")).unwrap(), "旧");
+}
+
+#[test]
+fn permanent_delete_only_removes_selected_entity_and_is_idempotent_error_afterwards() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed(
+        root,
+        "a",
+        "a.md",
+        false,
+        1,
+        ".knowlpad/trash/2024-01/a-a.md",
+        "A",
+    );
+    seed(
+        root,
+        "b",
+        "b.md",
+        false,
+        2,
+        ".knowlpad/trash/2024-01/b-b.md",
+        "B",
+    );
+    delete_permanently(root, "a").unwrap();
+    assert!(!root.join(".knowlpad/trash/2024-01/a-a.md").exists());
+    assert!(root.join(".knowlpad/trash/2024-01/b-b.md").exists());
+    assert!(!read_manifest(root).unwrap().items.contains_key("a"));
+    assert_eq!(
+        delete_permanently(root, "a").unwrap_err().code(),
+        "E_FILE_NOT_FOUND"
+    );
+}
+
+#[test]
+fn empty_removes_everything_and_is_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed(
+        root,
+        "a",
+        "a.md",
+        false,
+        1,
+        ".knowlpad/trash/2024-01/a-a.md",
+        "A",
+    );
+    seed(
+        root,
+        "b",
+        "b.md",
+        false,
+        2,
+        ".knowlpad/trash/2024-01/b-b.md",
+        "B",
+    );
+    let first = empty_trash(root).unwrap();
+    assert_eq!(first.deleted_count, 2);
+    assert_eq!(list_trash(root, None).unwrap().total, 0);
+    assert_eq!(empty_trash(root).unwrap().deleted_count, 0);
+}
+
+#[test]
+fn cleanup_expired_keeps_thirty_day_boundary_and_younger_items() {
+    let day = 86_400_000i64;
+    let now = 1_800_000_000_000i64;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed(
+        root,
+        "old",
+        "old.md",
+        false,
+        now - 31 * day,
+        ".knowlpad/trash/2024-01/old-old.md",
+        "O",
+    );
+    seed(
+        root,
+        "new",
+        "new.md",
+        false,
+        now - 29 * day,
+        ".knowlpad/trash/2024-01/new-new.md",
+        "N",
+    );
+    let out = cleanup_expired(root, now, 30).unwrap();
+    assert_eq!((out.deleted_count, out.kept_count), (1, 1));
+    assert!(!root.join(".knowlpad/trash/2024-01/old-old.md").exists());
+    assert!(root.join(".knowlpad/trash/2024-01/new-new.md").exists());
+    assert_eq!(list_trash(root, None).unwrap().total, 1);
+}

@@ -53,6 +53,8 @@ mod tag_rewrite_tests;
 #[cfg(test)]
 mod tag_tests;
 mod tag_view;
+pub mod trash;
+mod trash_view;
 pub mod vault;
 pub mod vault_lifecycle;
 pub mod vault_types;
