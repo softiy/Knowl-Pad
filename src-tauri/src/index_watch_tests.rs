@@ -977,3 +977,25 @@ fn stale_removed_event_keeps_a_file_that_exists_again() {
     );
     assert!(events.iter().any(|e| matches!(e, Change::Modified(_))));
 }
+
+/// 恢复后的目录仍在时，迟到的目录级 Removed 不得发给前端（前端 pathRemoved 会摘掉整棵子树）。
+#[test]
+fn stale_removed_directory_event_is_dropped_before_on_event() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    fs::create_dir(root.join("sub")).expect("建目录");
+    fs::write(root.join("sub/a.md"), "# 甲\n\n子树词\n").expect("写笔记");
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    full_index(&pool, &root, |_, _| {}).expect("首次索引");
+    let events = std::cell::RefCell::new(Vec::new());
+    crate::index_watch::apply_changes(&pool, &root, &[Change::Removed("sub".into())], |e| {
+        events.borrow_mut().extend_from_slice(e);
+    })
+    .expect("迟到目录 Removed");
+    assert!(
+        events.into_inner().is_empty(),
+        "目录仍存在时不得广播 Removed"
+    );
+    assert!(file_meta(&pool, "sub/a.md").is_some(), "子树索引行必须保留");
+    assert_eq!(fts_hits(&pool, "子树词", "sub/a.md"), 1);
+}

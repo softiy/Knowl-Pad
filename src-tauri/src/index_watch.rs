@@ -123,9 +123,11 @@ fn index_changed_file(
 fn normalize_stale_removals(root: &Path, changes: &[Change]) -> Vec<Change> {
     changes
         .iter()
-        .map(|c| match c {
-            Change::Removed(rel) if root.join(rel).is_file() => Change::Modified(rel.clone()),
-            other => other.clone(),
+        .filter_map(|c| match c {
+            Change::Removed(rel) if root.join(rel).is_file() => Some(Change::Modified(rel.clone())),
+            // 目录不写 file 行，但迟到 Removed 仍会被 on_event 转成 fs/removed 去掉整棵 UI 子树。
+            Change::Removed(rel) if root.join(rel).is_dir() => None,
+            other => Some(other.clone()),
         })
         .collect()
 }
