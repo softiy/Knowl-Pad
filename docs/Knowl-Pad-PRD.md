@@ -1323,7 +1323,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | 需求 ID | 需求描述 | 优先级 |
 | --- | --- | --- |
 | `FR-TRASH-01` | 删除文件/文件夹时移入回收站，**不做**永久删除（对应 FR-FILE-30） | P0 |
-| `FR-TRASH-02` | 回收站实体存储于 `.knowlpad/trash/<yyyy-MM>/`，文件名附加时间戳与随机串避免冲突；**原始相对路径必须记录在 `.knowlpad/trash/manifest.json`**（与可丢弃的 `index.db` 解耦，保证索引重建甚至 `index.db` 丢失后仍可恢复），采用追加写 + fsync，损坏时逐条降级解析 | P0 |
+| `FR-TRASH-02` | 回收站实体存储于 `.knowlpad/trash/<yyyy-MM>/`，文件名附加时间戳与随机串避免冲突；**原始相对路径必须记录在 `.knowlpad/trash/manifest.json`**（与可丢弃的 `index.db` 解耦，保证索引重建甚至 `index.db` 丢失后仍可恢复）。清单为**每行一条 JSON 对象的追加日志（JSONL）**（文件名保持 `manifest.json`），只追加 + fsync，不整表重写；每次移动先追加并 fsync `intent` 再移动实体，成功后追加 `commit`，启动时按二者与实体实况幂等恢复；**单行损坏/截断不阻断其余条目读取或后续追加**（保留坏行并给可见告警）。§6.2.1 的整文件原子协议对清单有明示例外（D-68） | P0 |
 | `FR-TRASH-03` | 回收站视图：列出全部已删除项，显示原路径、删除时间、大小 | P0 |
 | `FR-TRASH-04` | 恢复：将项目移回原始路径；若原路径已被占用则提示冲突并提供「恢复为新名称」「恢复到其他位置」「取消」 | P0 |
 | `FR-TRASH-05` | 恢复后重新纳入索引，其原有链接关系重新解析 | P0 |
@@ -1582,7 +1582,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **69** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **71** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1896,15 +1896,32 @@ interface KpError {
 | `index_signature_get` | — | `SignatureInfo` | 当前签名信息（诊断用） |
 | `index_stats` | — | `IndexStats` | 各类实体计数（设置页展示） |
 
-#### 5.3.8 回收站域（5）
+#### 5.3.8 回收站域（7）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `trash_list` | `{ page }` | `TrashPage` | 回收站列表 |
-| `trash_restore` ⚠️ | `{ trash_id, on_conflict }` | `RestoreResult` | 恢复 |
+| `trash_list` | `{ page? }` | `TrashPage` | 回收站列表；`page` 1-based、缺省 1 |
+| `trash_restore` ⚠️ | `{ trash_id, on_conflict? }` | `RestoreResult` | 恢复；`on_conflict` 缺省 `"fail"` |
 | `trash_delete_permanent` ⚠️ | `{ trash_id }` | `null` | 彻底删除 |
 | `trash_empty` ⚠️ | — | `EmptyResult` | 清空回收站 |
 | `trash_cleanup_expired` ⚠️ | — | `CleanupResult` | 过期清理 |
+| `trash_delete_batch` ⚠️ | `{ rel_path, recursive, operation_id }` | `DeleteResult` | 大目录/多文件移入回收站的**可取消批作业**（FR-TRASH-10，D-68）；进度见 `kp://trash/progress` |
+| `trash_delete_cancel` | `{ operation_id }` | `null` | 幂等取消进行中的批删除；返回时已停止调度并完成回滚，或原作业已结束；原批命令以 `E_CANCELLED` 结束 |
+
+#### 5.3.8.1 回收站域返回与入参结构（M7 权威定义，勘误 D-68）
+
+| 结构 | 字段（IPC 键） | 说明 |
+| --- | --- | --- |
+| `TrashItem` | `trashId`、`originalRelPath`、`deletedAtMs`、`isDir`、`sizeBytes`、`childCount` | `trashId` 为 manifest 中跨重启稳定的不透明 ID；`originalRelPath` 已规范化为 `/` 分隔的 Vault 相对路径；`sizeBytes` 对文件为字节数、对目录为递归常规文件字节和（不跟随符号链接）；`childCount` 对目录为后代条目数、文件为 0 |
+| `TrashPage` | `items: TrashItem[]`、`total`、`page`、`pageSize`、`warnings: string[]` | `page` 1-based，`pageSize` 固定 50；`total` 为全部可解析条目数；按 `deletedAtMs` 降序、`trashId` 升序；`warnings` 报告被跳过的损坏/截断行（只含行号等非正文信息，不静默） |
+| `RestoreConflictPolicy` | `"fail" \| "renameNew" \| { targetDir: string }` | `fail`：原路径存在即 `E_TRASH_RESTORE_CONFLICT`（缺省）；`renameNew`：原目录内自动选第一个未占用的 `<stem> N.<ext>`；`{ targetDir }`：恢复到指定 Vault 相对目录（保留原名），目标仍被占用也返回 `E_TRASH_RESTORE_CONFLICT`。**任何分支都不覆盖已有文件**，不提供 `overwrite` |
+| `RestoreResult` | `relPath`、`renamed` | 恢复后的最终 Vault 相对路径；`renamed=true` 表示因 `renameNew` 改了文件名 |
+| `EmptyResult` | `deletedCount` | 本次清空并永久删除的回收站条目数（0 表示空回收站，幂等） |
+| `CleanupResult` | `deletedCount`、`keptCount` | 本次过期清理永久删除的条目数、未过期保留的条目数（禁用自动过期时均为 0） |
+| `TrashProgress` | `operationId`、`phase`、`done`、`total` | `kp://trash/progress` 载荷；`phase ∈ {moving, rollingBack}`，`done/total` 按本次批作业的子项计；`operationId` 由调用方生成（1–128 个 ASCII `[A-Za-z0-9_-]`，活动作业内唯一），非法/重复时不启动作业并返回可见错误 |
+
+- 恢复冲突：原路径被占用时 `E_TRASH_RESTORE_CONFLICT`（§5.2）；前端按结果给「恢复为新名称」「恢复到其他位置」「取消」三选项。`targetDir` 为 Vault 相对目录（空串=根），必须是已存在目录并过 SEC-02 路径守卫。
+- 批删除：`trash_delete_batch` 只对大目录/多文件的可取消场景使用，单文件仍可走 `file_delete`；取消请求必须停止继续移入，把已移入项全部恢复到原路径并保持原字节后再返回 `null`，失败的恢复返回 `E_*` 且不得冒充取消成功。进度事件只作 UI 提示，最终结果以命令返回为准。
 
 **索引域的返回结构**（勘误 **D-18** 的索引域部分，2026-10-05 补齐；文件域见 §5.3.2.1）：
 
@@ -1926,11 +1943,11 @@ interface KpError {
 | `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
-> **统计核对**：9 + 17 + 4 + 6 + 11 + 6 + 5 + 5 + 6 = **69** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项）。其中标注 ⚠️ 的写操作共 **26** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 4、设置与系统域 2（4+8+3+2+1+1+1+4+2 = 26）。
+> **统计核对**：9 + 17 + 4 + 6 + 11 + 6 + 5 + 7 + 6 = **71** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。
 
 ### 5.4 事件清单
 
-共 **13** 个事件，命名规范 `kp://<域>/<事件>`（见 §0.2）。
+共 **15** 个事件，命名规范 `kp://<域>/<事件>`（见 §0.2）。
 
 | 事件 | 载荷 | 触发时机 | 前端响应 |
 | --- | --- | --- | --- |
@@ -1948,6 +1965,7 @@ interface KpError {
 | `kp://vault/changed` | `{ vault_id, change_type }` | Vault 注册表变更 | 刷新 Vault 列表 |
 | `kp://update/available` | `{ version, notes, force }` | 发现新版本 | 弹出更新提示 |
 | `kp://update/progress` | `{ phase, percent }` | 更新下载中 | 更新进度条 |
+| `kp://trash/progress` | `{ operation_id, phase, done, total }` | `trash_delete_batch` 移入/取消回滚进度（D-68）；`phase` 与计数字段同 §5.3.8.1 的 `TrashProgress` | 更新进度条、显示可取消；`rollingBack` 时禁止重复提交；最终以命令返回为准 |
 
 **事件设计约束**
 
@@ -2084,6 +2102,8 @@ interface KpError {
 | `NFR-REL-09` | 数据库连接全部使用连接池或单连接 + 串行化访问，**禁止**多线程无保护并发写同一连接 | P0 |
 | `NFR-REL-10` | 长任务（索引、批量改写）必须支持取消，取消后系统处于一致状态 | P0 |
 
+> **回收站 manifest 的明示例外（D-68，2026-12-23）**：`.knowlpad/trash/manifest.json` 按 `FR-TRASH-02` 采用每行一条 JSON 对象的追加日志（追加、fsync、intent→移动→commit、启动幂等恢复、坏行逐条降级），不走本节「临时文件→fsync→rename→fsync 父目录」的整文件替换。该例外**仅限回收站清单**；笔记正文与其余写入仍守本节全部协议。Windows 无目录 fsync API 的平台差异与 `intent/commit` 恢复步骤由技术方案 §6.4 固定。
+
 #### 6.2.2 可靠性验收标准
 
 **AC-REL-01｜断电/强杀一致性（核心）**
@@ -2158,7 +2178,7 @@ interface KpError {
 | `SEC-10` | 索引签名包含 Vault 绝对路径（§3.5），签名不匹配即触发全量重建 | T-13 | P0 |
 | `SEC-11` | 资源上限：单文件解析大小上限（默认 5MB）、单 Vault 文件数软上限（超出提示但不阻止）、图谱节点阈值（默认 3000） | T-14 | P0 |
 | `SEC-12` | 批量改写安全：改写前**必须**成功创建全部受影响文件的备份，备份失败则中止操作（返回 `E_BACKUP_FAILED`）；改写失败**必须**回滚全部已改文件 | T-15 | P0 |
-| `SEC-13` | CSP 配置：`tauri.conf.json` 中设置严格 CSP，`default-src 'self'`；`img-src 'self' asset: http://asset.localhost https://asset.localhost`（**不列任何远程 http(s) 源**；远程图片始终不加载，见 SEC-08 / D-56）；`script-src 'self'`；**禁止** `unsafe-inline` 与 `unsafe-eval` | T-01, T-11 | P0 |
+| `SEC-13` | CSP 配置：`tauri.conf.json` 中设置严格 CSP，`default-src 'self'`；`img-src 'self' asset: http://asset.localhost https://asset.localhost`（**不列任何远程 http(s) 源**；远程图片始终不加载，见 SEC-08 / D-56）；`script-src 'self'`；**禁止** `unsafe-inline` 与 `unsafe-eval`。**M7 收紧（D-68）**：`img-src` / `media-src` 仅 `'self'` 与本地 asset 双源，不得含 `data:`/`blob:`；`font-src` 仅 `'self'`；`connect-src` 只留 IPC 所需（`'self' ipc: http://ipc.localhost`），删除 `https://gitee.com`；`style-src` 的 `unsafe-inline` 作为 DEBT-02 既有妥协保留并记录理由。若正向回归证明某依赖确需 data/blob，必须先以 PRD 勘误批准，不得静默保留 | T-01, T-11 | P0 |
 | `SEC-14` | 生产构建**必须**禁用 devtools、禁用 source map 公开分发、Tauri `devUrl` 不出现在生产包中 | T-10 | P0 |
 | `SEC-15` | `.knowlpad/` 目录权限设为仅当前用户可读写（Windows ACL / POSIX 0700） | T-13 | P1 |
 | `SEC-16` | **零遥测**：软件**不得**包含任何形式的数据上报、崩溃自动上传、使用统计。唯一的对外网络请求是更新检查与更新包下载 | 隐私承诺 | P0 |
@@ -2345,7 +2365,7 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 69 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 71 个 Command 至少 1 个正向 + 1 个错误用例 |
 | **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |
@@ -2403,9 +2423,9 @@ interface KpError {
 | **M4 链接与反链** | 核心差异化能力 | 反链/悬空/歧义/孤立**面板**；链接改写（预览+备份+原子+回滚）——**链接裁决本身在 M3 的索引阶段完成**（见勘误 D-20） | AC-LINK-01~05；AC-FILE-01/02（改写与回滚）全通过 |
 | **M5 搜索与标签** | 检索能力完整 | 全文搜索 UI 与高级语法；快速打开；标签树与标签视图；标签重命名；**未链接提及（`FR-LINK-16`，P2；归属见勘误 D-26）**；**并接收 M1/M3 顺延的验收项**（见勘误 **D-25**：AC-VAULT-01 的解析断言、AC-VAULT-05、AC-REL-02、NFR-PERF-02/03/04/10/11/13/14、AC-SEARCH-01/04 严格阈值） | AC-SEARCH 全通过（**含 D-25 的接收清单**）；AC-TAG-01~04 全通过 — **2026-12-17 完成**：DoD 三项达标；NFR-13「编辑 5 篇」按 D-49 release+CDP 口径 481.6–485.8MB/峰值 491.4–496.2MB < 平台档 500MB（PRD 300 按 D-45 保留红；debug 峰值边界/余量 → DEBT-51）；证据/覆盖范围/顺延/挂账见 `docs/history/M5完成报告-2026-12-16.md`；NFR 判定口径 D-49；`FR-LINK-16` 与 `FR-LAYOUT`/`FR-PALETTE`/`FR-SET` 剩余子项顺延 D-50/D-52；`FR-EDITOR-20~24` 归属 M8（D-51） |
 | **M6 图谱与附件** | 可视化与多媒体 | cytoscape 全局/局部图谱；降级策略；附件导入/粘贴/渲染；远程资源限制 | AC-GRAPH-01~04；AC-ATTACH-01~03；性能 NFR-PERF-12 达标 | — **2026-12-23 完成**：D-67 收尾口径；见 `docs/history/M6完成报告-2026-12-23.md` |
-| **M7 安全加固与回收站** | 安全闭环 | CSP 加固；导航拦截；回收站完整流程；日志隐私；安全测试集 | AC-SEC-02~05 全通过；AC-TRASH-01~04 全通过 |
-| **M8 编辑器正式版** | 编辑体验达成 | CodeMirror 6 替换 md-editor-v3；Live Preview；悬停预览；外部冲突处理 | AC-EDITOR-01/03/04/07 通过；NFR-PERF-07 输入延迟达标 |
-| **M9 更新与发布** | 可交付 | 自动更新（签名+校验）；semantic-release；多平台打包；跨平台验收 | AC-UPDATE-01~05；§6.4.1 三平台清单逐项通过 |
+| **M7 安全加固与回收站** | 安全闭环 | CSP 加固；导航拦截；回收站完整流程；日志隐私；安全测试集；`FR-LINK-23`（P2 链接格式转换） | AC-SEC-02~04 全通过（**AC-SEC-05 归 M9，D-68**）；AC-TRASH-01~04 全通过 |
+| **M8 编辑器正式版** | 编辑体验达成 | CodeMirror 6 替换 md-editor-v3；Live Preview；悬停预览；外部冲突处理；崩溃恢复（FR-EDITOR-33 / NFR-REL-06，D-68） | AC-EDITOR-01/03/04/07 通过；NFR-PERF-07 输入延迟达标 |
+| **M9 更新与发布** | 可交付 | 自动更新（签名+校验）；semantic-release；多平台打包；跨平台验收 | AC-UPDATE-01~05；**AC-SEC-05（更新签名验证，D-68）**；§6.4.1 三平台清单逐项通过 |
 | **M10 稳定版 V1.0** | 首个稳定版 | 全部 P0 完成；成功判据 SJ-01~06 全通过；文档齐备 | 发布 v1.0.0 |
 
 ### 9.1.1 需求域 → 里程碑 覆盖表（2026-10-13 补上，兑现勘误 D-19 的承诺）
@@ -2422,13 +2442,13 @@ interface KpError {
 | `FR-STORAGE` | 4（3） | **M1** | §9.1 M1 行（全局库/索引库 schema 与迁移） |
 | `FR-SIG` | 4（3） | **M3** | §9.1 M3 行（索引签名） |
 | `FR-FILE` | 27（22） | **M2**（文件树与 CRUD）；`FR-FILE-21/22` 改写 → **M4**；命令可达性 → **M5**（已交付，DEBT-19）；**`FR-FILE-26` 拖拽（P1）→ M6**（2026-10-22 落位） | §9.1 M2/M4 行；`DEBT-19` |
-| `FR-EDITOR` | 34（24） | **M2**（md-editor-v3、自动保存、多标签）；`FR-EDITOR-44`/`03` 高亮与 `FR-EDITOR-02/25/27`（P0）、`FR-EDITOR-30` → **M5**（2026-12-16 已交付；`FR-EDITOR-03` 真机目测通过；`FR-EDITOR-02` 的 Block ID 渲染余项 → M8，D-52）；**`FR-EDITOR-20~24`（wikilink/标签补全，P0/P1）→ M8**（2026-12-16 补落位，D-51、`DEBT-48`）；**`FR-EDITOR-29`（嵌入渲染，P1）→ M8**；正式版（CodeMirror 6 / Live Preview / 悬停预览）→ **M8** | §9.1 M2/M8 行；勘误 **D-19**、**D-51**；`DEBT-18`/`DEBT-30`/`DEBT-34`/`DEBT-48` |
-| `FR-LINK` | 20（8） | **M3**（链接裁决本身，见勘误 D-20）；**M4**（反链/悬空/歧义/孤立面板与改写）；`FR-LINK-16`「未链接提及」（P2）→ **M6**（D-26 原判 M5，M5 未兑现；2026-10-22 改指 M6：与图谱/关系发现同批；实现仍未开始） | §9.1 M3/M4 行；勘误 D-20、**D-26** |
+| `FR-EDITOR` | 34（24） | **M2**（md-editor-v3、自动保存、多标签）；`FR-EDITOR-44`/`03` 高亮与 `FR-EDITOR-02/25/27`（P0）、`FR-EDITOR-30` → **M5**（2026-12-16 已交付；`FR-EDITOR-03` 真机目测通过；`FR-EDITOR-02` 的 Block ID 渲染余项 → M8，D-52）；**`FR-EDITOR-20~24`（wikilink/标签补全，P0/P1）→ M8**（2026-12-16 补落位，D-51、`DEBT-48`）；**`FR-EDITOR-29`（嵌入渲染，P1）→ M8**；正式版（CodeMirror 6 / Live Preview / 悬停预览）→ **M8**；**`FR-EDITOR-33`/`NFR-REL-06`（崩溃快照）→ M8（D-68）** | §9.1 M2/M8 行；勘误 **D-19**、**D-51**；`DEBT-18`/`DEBT-30`/`DEBT-34`/`DEBT-48` |
+| `FR-LINK` | 20（8） | **M3**（链接裁决本身，见勘误 D-20）；**M4**（反链/悬空/歧义/孤立面板与改写）；`FR-LINK-16`「未链接提及」（P2）→ **M6**（D-26 原判 M5，M5 未兑现；2026-10-22 改指 M6，**已由 M6 交付**）；**`FR-LINK-23` → M7（D-68）** | §9.1 M3/M4 行；勘误 D-20、**D-26**、**D-68** |
 | `FR-SEARCH` | 23（11） | **M3**（jieba 分词 / FTS5 / 索引）；**M5**（全文搜索 UI 与高级语法）；**`FR-SEARCH-30/31`（编辑器内查找/替换，P0）→ M5 已交付（批次 10；2026-11-15 冒烟 10.1–10.7 通过）**；`FR-SEARCH-07` 持久高亮/预览定位余项 → M8（D-52）、**`FR-SEARCH-10`（搜索历史，P1）→ M6** | §9.1 M3/M5 行；2026-10-22 落位；`DEBT-47` |
 | `FR-TAG` | 13（8） | **M5**（标签树 / 标签视图 / 标签重命名；`FR-TAG-05` 的可点击跳转见 `DEBT-34`）；**`FR-TAG-11`（删除标签，P2）→ M6**（2026-10-22 落位） | §9.1 M5 行；`DEBT-34` |
 | `FR-PALETTE` | 10（6） | **M5**（P0 已交付：16 条真实命令；**图谱命令 → M6**，P1/P2 子项 → M6，见 D-50） | 勘误 **D-19**、**D-50** |
-| `FR-LAYOUT` | 5（3） | **M5**（P0 部分：侧栏折叠/拖拽、Ribbon 真实入口、右侧面板显隐、窄屏折叠；**图谱/回收站入口、出链/标签/属性、标签页/滚动恢复 → M6**，见 D-50） | 勘误 **D-19**、**D-50** |
-| `FR-SET` | 14（7） | **M5**（P0 部分：设置面板 10 分类含「关于」、主题/字号/缩放/自动保存/显示隐藏文件已接入；其余项展示默认值并标注未接入 → **M6**，见 D-50） | 勘误 **D-19**、**D-50**；`DEBT-15`（作用域）/`DEBT-30`（防抖持久化）同期 |
+| `FR-LAYOUT` | 5（3） | **M5**（P0 部分：侧栏折叠/拖拽、Ribbon 真实入口、右侧面板显隐、窄屏折叠；**图谱入口、出链/标签/属性、标签页/滚动恢复 → M6（已交付）；回收站入口 → M7**，见 D-50/D-68） | 勘误 **D-19**、**D-50**、**D-68** |
+| `FR-SET` | 14（7） | **M5**（P0 部分：设置面板 10 分类含「关于」、主题/字号/缩放/自动保存/显示隐藏文件已接入）；M6 已交付图谱/附件/通用设置子集；**余项按 D-59/D-68 分流（回收站 2 项→M7、更新 3 项→M9、编辑器/外观→M8、索引等其他另定）** | 勘误 **D-19**、**D-50**、**D-59**、**D-68**；`DEBT-15`（作用域）/`DEBT-30`（防抖持久化）同期 |
 | `FR-GLOBAL` | 2（1） | **M5** | 勘误 **D-19**；`FR-GLOBAL-01` 的容错缺口见 `DEBT-19` |
 | `FR-GRAPH` | 12（0） | **M6** | §9.1 M6 行（cytoscape 图谱与降级策略） |
 | `FR-ATTACH` | 12（5） | **M6** | §9.1 M6 行（附件导入/粘贴/渲染；远程资源限制） |
@@ -2437,8 +2457,7 @@ interface KpError {
 
 > **2026-12-16 M5 收尾补注**：`FR-PALETTE`/`FR-LAYOUT`/`FR-SET` 的剩余 P0 子项与 P1/P2、`AC-PALETTE-01` 前提、`FR-EDITOR-20~24` 归属已分别登记于 **D-50 / D-51** 与 `DEBT-48`；M5 的逐条对账/挂账见 `docs/history/M5完成报告-2026-12-16.md`。
 
-**⚠️ 待落位（需求级，非域级 —— 不在此表内擅自归属）**：`FR-FILE-14`（P0）、`FR-LINK-12`、`FR-LINK-20` 后半、`FR-LINK-23`（M2 行的 M4 裁定"蒸发"）。
-逐条现状见 [M1-M4复核台账](history/M1-M4复核台账-2026-10-11.md) §3 与 [M5任务拆解与验收清单](history/M5任务拆解与验收清单-2026-10-13.md) §5。
+**✅ 无待落位（2026-12-23 D-68 清账）**：`FR-FILE-14` 已由 M5 交付；`FR-LINK-12` → **M8**；`FR-LINK-20` 后半 → **M6（已交付）**；`FR-LINK-23` → **M7（P2）**。旧描述仅作历史，现状见 [M1-M4复核台账](history/M1-M4复核台账-2026-10-11.md) §3 与 [M5任务拆解与验收清单](history/M5任务拆解与验收清单-2026-10-13.md) §5。
 
 ### 9.2 关键路径与并行
 
@@ -2560,6 +2579,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-65 | **FR-LINK-16 未链接提及无命令 / 返回 / UI / 匹配规则契约（D-39③）**。 | **裁定（2026-12-18，M6）**：① 新增只读 `link_unlinked_mentions { rel_path } → UnlinkedMention[]`，字段 `relPath/line/col/matchedText/context`；匹配当前笔记文件名 stem 或 frontmatter `aliases`，大小写不敏感字面量；排除自身、frontmatter、代码、已有 wikilink/markdown link 与 HTML 注释，ASCII 词边界（避免 Alphabet 命中 Alpha）；结果按 relPath,line,col 升序。② `link_unlinked_convert_preview { source_rel_path,line,col,target_rel_path } → RewritePreview` 将精确匹配的一处替换为 `[[targetStem|matchedText]]`，复用 `link_rewrite_apply(preview_id)` 的一次性预览/备份/原子写/回滚，不新增 apply 命令；已改内容或位置失效 ⇒ E_REWRITE_FAILED、磁盘零改动。③ UI 为 LinksPanel「未提及」页：列出上下文 → 预览确认 → apply → 回滚。§5.3.5 9→11、命令总数 67→69，写操作仍 26。 | FR-LINK-16、§5.3.5、D-39③ |
 | D-66 | **DEBT-26 歧义候选未随关系数据落库**（`link` 表无候选列，候选只能查询期按 stem 重算；`ambiguous` 判定按源目录可能不同）。 | **关闭（2026-12-18，M6）**：索引 schema **2→3**，`link` 增 `ambiguous_candidates TEXT NOT NULL DEFAULT '[]'`（候选 `file.id` 的 JSON 数组，按 rel_path 升序）；裁决 resolved/dangling 时清空、ambiguous 时写入；`link_ambiguous_list` 优先读此列（空数组才回退旧查询兼容夹具）。`SCHEMA_VERSION` 变化令旧索引按 MIG-01 丢弃全量重建，不新增额外迁移；重建一致性由全量测试与 AC-REL-03 回归负责。 | DEBT-26、§3.2.1、§3.6 |
 | D-67 | **M6 收尾裁定（2026-12-23，业主确认“按推荐建议进行”）**：NFR-PERF-12 大库 20k<2s 两次尝试均 120s 无 layoutstop；FR-GRAPH-03 layoutstop 后 renderer rAF 约165–167/s；AC-GRAPH-04 缺阈值/RSS；chunk 超200KB；DEBT-39/51 未闭合。 | **裁定**：① NFR-PERF-12 保留标准库（≤3000节点）release冷开P95<1s；大库/压力库不要求整图渲染，验 FR-GRAPH-09 默认降级（阈值默认3000，TooLarge/过滤器/局部图）；D-60大库<2s判据由本行替代。② FR-GRAPH-03 “稳定后停止迭代”以 fcose `layoutstop` 为判据；Cytoscape canvas renderer 自身常驻 rAF 不属布局迭代。③ AC-GRAPH-04收口判据：20→40轮 JS heap增长≤1MB、close后无 graph-canvas且 rAF=0，并补进程RSS观测。实测试跑 JS heap 20→40 −0.07MB，release measurement build process-tree working set 20轮491.8MB→40轮480.4MB（−11.45MB，6进程不变），全量关闭后正常。④ 懒加载 chunk预算改按 gzip <200KB（vendor-graph gzip170.25KB）。⑤ DEBT-39门禁13同类盲区转入M7；DEBT-51 M6以edit5 release<500MB证据关闭，图谱后RSS继续作为M8观察项（非M6闸）。 | NFR-PERF-12、FR-GRAPH-03、AC-GRAPH-04、FR-GRAPH-11、DEBT-39、DEBT-51、技术方案§7.5 |
+| D-68 | **M7 开工前裁定（M7-Q1~Q8，2026-12-23 业主确认采用全部推荐口径）**：PRD §9.1 把 AC-SEC-05 列在 M7 DoD，但它是 M9 更新签名；FR-TRASH-02「追加写 + fsync / 逐条降级」与合法 JSON 数组及 §6.2.1 整文件原子写冲突；§5.3.8 缺 Trash 返回形状；FR-TRASH-10 大目录进度/取消无命令或事件；CSP 与 SEC-13 有差额；技术方案 §9.5 的绝对路径例外与 PRD SEC-09 冲突；FR-EDITOR-33/NFR-REL-06 与 FR-LINK-23 只是旧报告提到 M7、未正式落位；DEBT-41 待裁。 | **裁定（2026-12-23，采用 M7 计划 §4 的推荐口径）**：① AC-SEC-05 正式归 M9（与 AC-UPDATE 同验）；M7 安全 DoD 改为 AC-SEC-02~04 全通过 + AC-SEC-01 回归 + DOMPurify 启动自检。② `manifest.json` 改为每行一条 JSON 对象（JSONL，文件名不变）的追加日志：只追加 + fsync、intent→移动→commit、启动幂等恢复、坏行逐条降级并有可见告警；这是 §6.2.1 整文件原子协议的明示例外。③ §5.3.8.1 冻结 Trash 类型、分页与 `on_conflict` 三态（默认 fail；绝不 overwrite）。④ 增 `trash_delete_batch`、`trash_delete_cancel` 与 `kp://trash/progress`，批删除可取消并回滚；命令 69→71（写操作 26→27）、事件表实际 14→15（原「13 个」标题与实表不符，已校正），门禁 17 随实现同步。⑤ CSP 去掉 `connect-src` 的 gitee.com 及 img/media/font 无必要的 data:/blob:，`style-src 'unsafe-inline'` 保留为 DEBT-02；AC-SEC-03 用 release + 干净 profile + 100 篇含远程图片的 10 分钟完整操作，CDP + 进程级/代理双证据。⑥ 日志不记录 Vault 绝对路径（用 vault id/短哈希），同步删技术方案 §9.5 的一次例外并补运行时审计/更宽静态扫描。⑦ `FR-EDITOR-33`/`NFR-REL-06` → M8；`FR-LINK-23` → M7（P2）；M1 报告提到的 `vault.trust_level`/SEC-10「受限模式」无需求/命令/AC，不立项、不实现（列保留）。⑧ DEBT-41 按 Q8 最小闭合：有上限的后台等待/重试 + 经 `system_info` 的非模态可见提示 + WARN 升 ERROR 带底层细节；不做完整「重选 Vault 向导」（DEBT-20 边界保留）。 | M7-Q1~Q8、M7 计划 §4、§5.3.8、§5.4、§6.2.1、§6.3、§9.1、§9.1.1、技术方案 §9.1.2/§9.5/§13.1 |
 ---
 
 ## 附录 A：技术栈风险与降级预案

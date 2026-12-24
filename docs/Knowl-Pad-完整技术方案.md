@@ -311,8 +311,8 @@ src/
 ├── core/
 │   ├── ipc/
 │   │   ├── client.ts             #   invoke/event 的类型安全封装
-│   │   ├── commands.ts           #   62 个 Command 的强类型定义（自动生成，§8.3）
-│   │   ├── events.ts             #   13 个事件的载荷类型
+│   │   ├── commands.ts           #   71 个 Command 的强类型定义（自动生成，§8.3）
+│   │   ├── events.ts             #   15 个事件的载荷类型
 │   │   └── errors.ts             #   KpError 与错误码常量
 │   ├── markdown/
 │   │   ├── renderer.ts           #   markdown-it 实例与插件链
@@ -2317,6 +2317,20 @@ pub fn replace(tmp: &Path, target: &Path) -> Result<()> {
 
 > **临时文件位置的权衡**：`.kp-tmp-*` 必须与目标同目录（否则 rename 非原子）。这意味着用户目录中会短暂出现临时文件。缓解：① `create_new` 避免命名冲突 ② 命名含 PID + UUID 便于识别与清理 ③ 启动时扫描 Vault 清理残留 ④ 文件监听中过滤 `.kp-tmp-` 前缀（§5.4）避免触发索引。
 
+### 6.4 回收站追加日志与可取消批删除（M7，勘误 D-68）
+
+**清单是追加日志，不是整表 JSON**：`.knowlpad/trash/manifest.json` 仍用此文件名，但内容为 JSONL——每行一个独立 JSON 对象。最少定义三类行：`intent`（含 `v`、`kind`、`trashId`、`originalRelPath`、`isDir`、`deletedAtMs`、`trashRelPath`）、`commit`（`v`、`kind`、`trashId`）、`abort`（回滚完成，同 commit 的引用字段）。批作业的子项可用带 `parentTrashId` 的行追踪，但对外的 `TrashItem` 仍是一条顶层记录。写入用 `OpenOptions::create(true).append(true)`：若尾行没有换行先补换行，再写完整 JSON 行和 `\n`，随后 `sync_data`/`sync_all`；清单新建后对父目录做可用的 fsync（Windows 无目录 fsync API，依赖 NTFS 日志，平台差异如实记录）。**不得**为追加读回整份数组再重写，也不走临时文件替换；这条是 PRD §6.2.1 的明示例外（D-68）。
+
+**崩溃协议**：
+1. 先追加 `intent` 并 fsync → 再移动实体（目录可整体 rename；可取消批作业按子项）→ 成功后追加 `commit` 并 fsync。
+2. 启动读清单按行独立解析，坏行/半行跳过并计入 `TrashPage.warnings`，不阻断其余条目与后续追加；读失败报权限/IO 错误，不能当作空清单。
+3. 对只有 `intent` 没有 `commit` 的项：原路径仍在且回收站副本不在 ⇒ 追加 `abort`（无移动）；原路径已不在且回收站副本在 ⇒ 追加 `commit`（自愈）；两边都在或都不在 ⇒ 不擅自删除任何一边，保留原样并给可见告警/待恢复诊断。
+4. 没有 `intent` 的回收站目录不能被静默删；给可见异常告警并保留原文件。验收须覆盖在 intent 后/移动后/commit 前强杀以及在回滚中强杀；不得只在同一个函数的 `Err` 分支测回滚。
+
+**可取消批作业（FR-TRASH-10）**：前端生成活动作业内唯一的 `operation_id`（1–128 个 `[A-Za-z0-9_-]`），调用 `trash_delete_batch` 并监听 `kp://trash/progress { operation_id, phase, done, total }`（`phase ∈ moving|rollingBack`；按≥100ms 节流，事件只作 UI，不替代命令结果）。取消调用 `trash_delete_cancel { operation_id }`：停止后续移入，逐项把已移入实体恢复到原路径（原字节一致）并追加回滚/`abort` 记录；**只有全部已移项回滚完成，原批命令才以 `E_CANCELLED` 结束、取消命令才返回 `null`**。回滚失败返回 `E_*`，不得冒充成功；未知或已结束的 `operation_id` 幂等返回 `null`。批作业中间状态不得出现在 `trash_list`，只有顶层 `commit` 完成才成一条 `TrashItem`（`isDir`/`childCount`/`sizeBytes` 与实际一致）。
+
+**恢复契约**：`trash_restore` 默认 `on_conflict=fail`；`renameNew` 在原目录内选第一个未占用 `<stem> N.<ext>`；`{ targetDir }` 只接受已存在、经 SEC-02 路径守卫的 Vault 相对目录并保留原名，目标占用同样 `E_TRASH_RESTORE_CONFLICT`。所有分支均不覆盖，不提供 overwrite。恢复/永久删除/清空均须让 `index.db` 的索引与链接最终与实际一致（FR-TRASH-05/11）；不能只等 watcher 的偶然时序。
+
 ---
 
 ## 7. 前端架构
@@ -2811,9 +2825,10 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' asset: https://asset.localhost blob: data:",
-        "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost https://gitee.com",
+        "img-src": "'self' asset: http://asset.localhost https://asset.localhost",
+        "font-src": "'self'",
+        "media-src": "'self' asset: http://asset.localhost https://asset.localhost",
+        "connect-src": "'self' ipc: http://ipc.localhost",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'none'",
@@ -2831,12 +2846,15 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
 | --- | --- |
 | `script-src 'self'` | **无 `unsafe-inline`、无 `unsafe-eval`**（SEC-13）。这是对抗 XSS 的最后一道防线：即使 DOMPurify 被绕过，内联脚本也无法执行 |
 | `style-src` 含 `unsafe-inline` | Vue 与 Tailwind 运行时需要注入 style；这是**已知妥协**，风险低于 script 内联（CSS 注入的主要危害是 UI 欺骗与数据外泄，后者已被 `img-src`/`connect-src` 限制）。记录于 §13.3 技术债 |
-| `img-src` 不含 `https:` | 直接对应 SEC-08：远程图片默认不可加载。用户确认加载远程图片时，通过 Tauri 的 `asset:` 协议代理获取（而非直接 `https:`），使加载行为可控可审计 |
-| `connect-src` 限定 `gitee.com` | 唯一允许的外部连接目标是更新源。`ipc:`/`http://ipc.localhost` 是 Tauri IPC 必需 |
+| `img-src` / `media-src` 只含本地与 asset | 直接对应 SEC-08/D-56：远程图片/媒体应用内**始终不加载**，远程 URL 在渲染前替换为占位符；不保留无必要的 data:/blob:（D-68）。本地附件经 asset 双源加载 |
+| `connect-src` 只留 IPC | `self`/`ipc:`/`http://ipc.localhost` 是 Tauri IPC 必需；M7 删除 `gitee.com`（更新实现/源在 M9 另按需登记，D-68） |
+| `font-src 'self'` | 不保留未使用的 `data:`；若确有内嵌字体必须另证并登记（D-68） |
 | `object-src 'none'` / `frame-ancestors 'none'` / `form-action 'none'` | 关闭插件对象、禁止被 iframe 嵌套、禁止表单提交到外部 |
 | `withGlobalTauri: false` | 不注入全局 `window.__TAURI__`，前端只能通过打包进来的 `@tauri-apps/api` 模块访问，缩小暴露面 |
 
 > **`dangerousDisableAssetCspModification: false`**：保持 Tauri 自动为 `asset:` 协议追加 CSP 白名单的行为。若设为 `true`，需手工维护 asset 协议白名单，易漏配导致图片无法显示。
+>
+> **M7 实施状态（D-68，2026-12-23）**：上面是已裁定的 CSP 目标值；当前 `tauri.conf.json` 仍含 `gitee.com` 与 data:/blob:，要在 M7-4 收紧并跑正向回归、AC-SEC-02/03 实测后才算达标。
 
 ### 9.2 第 2 层：路径与文件系统边界
 
@@ -3036,7 +3054,7 @@ fn init_logging(config_dir: &Path) -> Result<()> {
 | 相对路径（**不含** Vault 绝对路径前缀） | frontmatter 内容 |
 | 操作类型（read/write/rename/delete/rebuild） | 搜索查询词 |
 | 耗时、文件大小、文件数量 | 标签名（可能含敏感信息，如 `#医疗/某疾病`） |
-| 版本号、平台、CPU 核数 | Vault 绝对路径（仅在 `vault_open` 的 INFO 日志中记录一次，用于诊断） |
+| 版本号、平台、CPU 核数、vault id（或不可逆短哈希） | Vault 绝对路径（任何级别、任何次数都不记录；D-68 删除旧一次例外） |
 | 索引统计（各类实体计数） | 偏好设置的具体值 |
 
 **CI 门禁**：grep 检查代码中是否存在将内容写入日志的模式（如 `tracing::*!(?content`、`tracing::*!(%text`），命中即告警。
@@ -4198,9 +4216,9 @@ echo "✅ 路径封装检查通过"
 | **M4 链接与反链** | §6.1 批量改写器 | ① AC-FILE-01/02 ② AC-LINK-01~05 ③ 回滚失败路径的 UI 提示验证 |
 | **M5 搜索与标签** | §5.2 分词查询侧、§7.2 渲染管线 | ① AC-SEARCH-01~06 ② AC-TAG-01~04 |
 | **M6 图谱与附件** | §7.5 前端性能预算 | ① AC-GRAPH-01~04 ② AC-ATTACH-03 零网络请求 |
-| **M7 安全加固与回收站** | §9 全部 | ① AC-SEC-01~05 全通过 ② DOMPurify 启动自检 ③ AC-TRASH-01~04 |
+| **M7 安全加固与回收站** | §9（按 PRD §9.1 与 D-68 的 M7 范围） | ① AC-SEC-02~04 全通过 + AC-SEC-01 回归 ② DOMPurify 启动自检 ③ AC-TRASH-01~04（AC-SEC-05 归 M9，D-68） |
 | **M8 编辑器正式版** | §7.4 ED-01~06、§3.2.4 代码高亮方案 | ① **先行 spike**：`legacy-modes` 的 StreamParser 能否经包装供 `highlightCode()` 使用（决定语言覆盖是约 14 种还是约 100 种，`DEBT-09`/`TR-09`）② AC-EDITOR-01/03/04/07 ③ NFR-PERF-07 ④ **高亮切换验证**：编辑态与阅读态代码块配色一致（`HL-05`）；`md-editor-v3` 及其内置 highlight.js 样式已完全移除、无死代码（`HL-06`）；阅读态高亮输出仍经 DOMPurify 净化（`HL-01`，用 AC-EDITOR-01 的 XSS 用例复验）⑤ `HL-07` 行数阈值实测标定 |
-| **M9 更新与发布** | §9.4、§11.2~11.6 | ① AC-UPDATE-01~05 ② 干净虚拟机全链路 ③ §11.6 发布清单 |
+| **M9 更新与发布** | §9.4、§11.2~11.6 | ① AC-UPDATE-01~05 ② **AC-SEC-05（D-68）** ③ 干净虚拟机全链路 ④ §11.6 发布清单 |
 | **M10 V1.0** | 全部 | PRD SJ-01~06 |
 
 ### 13.2 关键技术债登记
@@ -4245,7 +4263,7 @@ echo "✅ 路径封装检查通过"
 | `DEBT-38` | **`FR-SEARCH-07` 的持久高亮标记与预览态定位未实现**（2026-10-15 M5 批次 1 登记）：点击搜索结果已能**列级精确选中**命中处（复用 `revealLineIn` 的可选列区间；见 PRD 勘误 **D-36**），但 ①"高亮"仍是**文本选区**，用户下一次按键即消失，不是持久标记；②编辑器处于**预览态**（`MarkdownView`，无 `textarea`）时 `revealLine` 返回 false，按既有约定降级为"仅打开笔记 + 控制台提示" | 命中处看得见但留不住；预览态下点了结果只打开不定位。根因是当前内核（md-editor-v3）的适配层只暴露 `revealLine` 这一行级原语、且预览态与编辑态是两套渲染 —— **不宜在适配层外自造第二套定位机制**（会形成两条真相） | **M8**（换 CodeMirror 6，技术方案 §7.4）一并处理：以 decoration/annotation 给持久高亮，并让预览态支持定位 |
 | `DEBT-39` | **门禁 16（SEC-02 路径封装扫描）未排除注释 ⇒ 存在误报**（2026-10-16 M5 批次 2 的 PR-D 实测）：`scripts/check-path-encapsulation.sh` 的第 2 项用 rg 粗筛 `\.\.[\\/]`，再用 `grep -Ev '\b(from|import|require)\s*\(?\s*[\x27"][^\x27"]*\.\.[\\/]'` 剔除**模块导入语句**（该剔除是必需的，否则 `from '../stores/x'` 会全量误报），但**没有剔除注释与字符串字面量之外的解释性文本**。<br>**本次实例**：`src/features/editor/composables/useClickRouting.ts:4` 的一句 JSDoc —— 写的是"判定在 `../logic/linkRouting.ts` 的纯函数里"，为的是让读者一眼知道判定在哪一层，结果被门禁判成"前端自行拼接父目录路径（路径穿越风险）"，**CI 门禁 16 红**（PR #150）。`git diff` 里那行是注释、对运行期零影响 | ① **会拦住正常提交**：一句解释性注释就能让安全门禁变红，修复成本却落在"改注释"上；② **可能诱导他人为过门禁而删掉有用的注释**（把"路径在哪一层"这类信息丢掉），长期会让代码更难读；③ 门禁的**信噪比下降**：真阳性（真实的运行时路径拼接）会被"注释误报"稀释，久而久之大家对它麻木 —— 这比误报本身更危险<br>**同一根因的未爆雷面（2026-10-16 同批登记，尚未触发）**：本条修的是「扫描器不排除注释」这个**根因**，而它不是第 2 项独有 —— ① 门禁 16 的第 1 项（绝对路径字面量）、第 3 项（`@tauri-apps/plugin-fs` 字面量）与第 4 项（裸 `invoke` 调用）都是同一套 `check()` 裸行匹配，注释里写出这些写法**同样会红**；② 门禁 13 扫描 `src`/`src-tauri/src`/`tests`/`scripts`/`docs`，且用 `--fixed-strings` 裸行匹配（同样不剥注释）⇒ 在注释里写出被禁写法照样红；③ 若门禁 16 将来扩到 `tests`，`tests/unit/ipc-events.spec.ts:26` 的 `path.resolve(__dirname, '../..')` 是**合法**用法（测试要从 `tests/unit` 上溯到仓库根）——扩域前必须先裁定「测试域是否豁免路径回溯」，否则又是一次误报阻塞 | **先解阻塞、再修判据**（本次已按前者处置）。偿还计划（二选一，M6 之前定）：<br>**(a) 剔除注释与字符串**：扫描前先剥掉行注释/块注释（与 `check-file-length.mjs` 的 `isCommentLine`、门禁 16 现有实现口径保持一致），并对"仅在字符串字面量里出现"的 `../` 单独判定；<br>**(b) 换更精确的判据**：只在**真实路径拼接表达式**上告警（如 `join`/`resolve`/`concat`/`\+` 的右操作数里出现父目录片段），而不是"任意一行含该片段"。<br>**验收方式**：改动后必须同时证明 ① 本次实例（注释写法）不再告警、② 构造的**真阳性**样本（`const p = base + '../x'`，见脚本第 59~60 行的历史防漏注记）**仍然告警** —— 否则就是把安全门禁改松了。<br>**纪律：误报不等于可以放宽安全门禁** —— 本条要修的是**判据的精度**，不是 SEC-02 本身；绝不允许用"加白名单/关掉检查"的方式让它变绿。<br>**双向验收（不可只做单向）**：改扫描器必须同时满足「注释写法不再告警」与「构造的真阳性样本（基址加父目录片段）仍然告警」—— 只做前者等于把安全门禁改松 **去向（2026-10-22）：M6 前**（门禁硬化随 M6 前置做，不再写「后续批次」）。 **2026-12-18 M6 处置**：门禁 16 的 AST 硬化已完成（de3113f，双向 self-test）；门禁 13 同根因裸文本匹配 **本批不修、明确挂账保留在 DEBT-39 余项**，不宣称本条全关闭。 |
 | `DEBT-40` | **首次建库时读池并发建连互抢 WAL 转换锁**（2026-10-16 真机日志排查 + 独立探针复现）：`DbPool::open_with` 在建池前没有把库切成 WAL，而 r2d2 0.8.10 的 `build()` 会阻塞到 `min_idle`（默认 = `max_size` = 4）条连接建立、建连任务由 3 线程池并发派发 ⇒ 3 条连接**同时**执行 `PRAGMA journal_mode = WAL`（`storage/pragma.rs`）。该语句需要**排他锁**且**不咨询 busy handler**（锁被占时实测约 1.7 ms 返回 `SQLITE_BUSY`，`busy_timeout = 5000` 对它无效）⇒ 1 条赢、2 条失败，r2d2 默认的 `LoggingErrorHandler` 把失败打成 `ERROR r2d2: database is locked`（经 `tracing-log` 桥接后与项目日志同流、target 是陌生 crate r2d2），并以 400 ms 起步退避重试后才建池成功。**同一份日志内的天然对照组**：索引库首次创建走的是同一个 `open_with` 却零 r2d2 行 —— 因为 `index_rebuild` 先用**单条**连接建好文件再原子改名。 | ① **首次冷启动被拉长约 400 ms**（真机「启动 → 全局库已就绪」423 ms；探针同型复现：ERROR×2 → 池就绪 411 ms → 迁移 13 ms）；② 两条 ERROR 出现在迁移日志**之前**、target 是陌生 crate、文案是底层英文 SQLite 文案 ⇒ 极易被误判为「数据库锁 → 迁移失败 → 数据损坏」；③ 门禁与冒烟都抓不到（测试进程不初始化日志订阅端，`KP_SMOKE` 只看窗口是否出现）。 | ✅ **已处置（同批 PR）**：`storage/pool.rs` 在建池前先由单条连接完成 PRAGMA/WAL 转换（私有 `fn prepare_wal`，照抄 `index_rebuild.rs` 已验证的模式），并加**确定性不变量**用例（空库 → `prepare_wal` → 4 线程 Barrier 并发建连 + 与生产**逐字相同**的 `init_connection` ⇒ 断言无一失败；它赌的是「WAL 库上该 PRAGMA 不取排他锁」这一 SQLite 语义，不是调度，故不 flaky）。**遗留口径**：该用例钉的是**机制**（准备之后并发建连不再失败），不钉「`open_with` 确实调用了它」；要钉调用点需时序断言（受负载影响）或给池注入 error handler（动生产结构），本轮均不做 —— 留给下一次复核裁定。 |
-| `DEBT-41` | **外部进程长期占用 `global.db` ⇒ 启动阻塞最多 30 s 后静默降级为「无全局库」**（2026-10-16 排查发现）：r2d2 默认 `connection_timeout = 30 s`，池建立失败后 `main.rs` 只打一条 WARN「全局库不可用，以默认配置继续」。 | 该次会话的偏好与注册表按默认值走、`FR-VAULT-06`（恢复上次 Vault）不生效；最长 30 s 的启动卡顿发生在 `setup` 主线程，窗口出现与整机观感都被拖住；用户侧**没有任何可见提示**，只有日志里一条 WARN —— 与其他「必须明确报错、不得静默降级」的可靠性要求相比，这里的降级没有出口。 | **待裁**（本轮不收紧 `connection_timeout`：收紧会把慢盘/杀毒扫描的短暂占用误判为失败，属行为变化，需项目所有者裁定）。决策点：① 降级时是否给用户可见提示（状态栏/对话框）；② 是否把该 WARN 升为 ERROR 并带底层细节（ERR-04）；③ 是否给池建立加「有限次重试 + 可见倒计时」。与 `DEBT-20`（`FR-GLOBAL-01` 的编排缺口）一并做。 **去向（2026-10-22）：M7 前**（在 M7 的可靠性批次前裁定并落地）。 |
+| `DEBT-41` | **外部进程长期占用 `global.db` ⇒ 启动阻塞最多 30 s 后静默降级为「无全局库」**（2026-10-16 排查发现）：r2d2 默认 `connection_timeout = 30 s`，池建立失败后 `main.rs` 只打一条 WARN「全局库不可用，以默认配置继续」。 | 该次会话的偏好与注册表按默认值走、`FR-VAULT-06`（恢复上次 Vault）不生效；最长 30 s 的启动卡顿发生在 `setup` 主线程，窗口出现与整机观感都被拖住；用户侧**没有任何可见提示**，只有日志里一条 WARN —— 与其他「必须明确报错、不得静默降级」的可靠性要求相比，这里的降级没有出口。 | **待裁**（本轮不收紧 `connection_timeout`：收紧会把慢盘/杀毒扫描的短暂占用误判为失败，属行为变化，需项目所有者裁定）。决策点：① 降级时是否给用户可见提示（状态栏/对话框）；② 是否把该 WARN 升为 ERROR 并带底层细节（ERR-04）；③ 是否给池建立加「有限次重试 + 可见倒计时」。与 `DEBT-20`（`FR-GLOBAL-01` 的编排缺口）一并做。 **去向（2026-10-22）：M7 前**（在 M7 的可靠性批次前裁定并落地）。 **M7-Q8 裁定（2026-12-23，D-68）**：采用最小闭合——有上限的后台等待/有限重试，经 `system_info` 给非模态可见提示，WARN 升 ERROR 带底层细节；不做完整「重选 Vault 向导」（DEBT-20 边界保留）。按 M7 可靠性批次落地。 |
 | `DEBT-42` | **`wikilink::line_col` 是「每个链接从文件头扫一遍」的 O(位置) 实现 ⇒ 单文件解析退化到 O(n²)**（2026-10-17 M5 批次 4 写 DEBT-32 的规模用例时**实测暴露**）：`crates/kp-domain/src/md_parse/wikilink.rs` 的 `line_col`为算一个链接的行号/列号，从文件头 `char_indices` 扫到该链接的字节位置；链接数 × 文件长度 = 平方级。实测：**1MB / 5 万条 `[[链接]]` 的解析烧掉约 529 s CPU**（同尺寸、无链接的输入 < 1 s；两者相差三个数量级）。 | ① 每行写一个 wikilink 的 Markdown 就能让**单篇**解析占用 CPU 数分钟 —— 这正是 PRD **T-05**「特制 Markdown 导致 CPU 飙升」的一个真实放大器；② 症状与"死循环"难以区分（本轮第一次撞见它，就是以"测试进程挂住 + CPU 持续增长"的形式）；③ 现在已被 `DEBT-32` 的 10 s 超时**兜住**（超时 ⇒ 跳过该文件 + `skip-timeout:` 警告，不会拖垮整次索引），但每个病态文件仍会实打实烧掉 10 s CPU，且 5MB 上限下的最坏情况远超 10 s。 | ✅ **已一并处置（2026-10-17，P0 回归修复同一提交；原计划"下一批"，因 DEBT-32 的 P0 回归证明它是同一根因的放大器而提前）**：① **行列号改为扫描时增量维护** —— `wikilink::extract_skipping_guarded` 里 `(line, col)` 只随单调前进的 `cursor` 累加（字符数按 UTF-8 首字节计、换行清零），O(1)/链接；`line_col` 已删除。**结果逐字段不变**：`wikilink_positions_match_pre_refactor_baseline`（修复前采样的行列号基准）＋ `parse_corpus_fingerprint_matches_pre_refactor_baseline`（修复前采样的整体指纹 `4ad225ed1dad0570`，10 条语料覆盖 frontmatter/CRLF/BOM/代码围栏/转义/嵌套/非法 UTF-8）。② **第二个放大器一并修掉**：`find_close` 返回 None 时**直接收工** —— 后续每个 `[[` 的搜索区间都是它的后缀、必然同样失败，所以"直接结束"与"继续扫"语义相同，而未闭合 `[[` 的代价从 O(n²) 变成 O(1)（用例 `unclosed_wikilinks_do_not_scan_quadratically`）。③ **实测**：wikilink 阶段 100 KB / 1000→4000 条链接：**177 → 712 → 2836 ms** ⇒ 修复后 **0 → 1 → 2 ms**；规模用例 `pathological_wikilink_input_parses_under_one_second`（≈1.25 MB / 5 万链接）通过；端到端 `pathological_note_is_indexed_within_budget`（生产入口、真实临时 Vault）**1.69 s** 完成且无跳过。④ `PARSER_SOURCE_HASH` 已更新为 `5c5a2634399291db`（语义未变 ⇒ **不动** `PARSER_VERSION`）。依据：`wikilink.rs` 的 `extract_skipping_guarded` / `advance`、P0 报告里的取证实测。 |
 | `DEBT-43` | **重命名事件"未能配对"分支的两面缺陷**（2026-10-21 现场冒烟 A 信号的取证）：`index_watch_paths.rs` 的 rename 分支只在**恰好 2 条可用路径**时配对，否则把可用路径按删除处理。① **`count = 0` 的假文案**：事件路径全被忽略规则滤掉时（`.knowlpad/` 里的重建原子切换、`.obsidian/`、`.git/`、`.kp-tmp-*`、Vault 根外）`for` 循环**一次都不执行**、一条 `Change` 都不产生，日志却说"按删除处理"；② **`count >= 1` 时可能误删存活文件**：应用自己的原子写（`note_io::atomic_write`：先写 `.kp-tmp-<pid>-<nanos>-<seq>` 再 rename）若被 debouncer 拆成单路径事件，可用路径只剩**目标**（它仍然存在），被当成删除后 `file` / `note_fts` / `file_tag` / `link` 派生行会真的消失；而链接/标签改写命令**自己不做重索引**（只靠监听器把它捡回来）⇒ 该笔记会从搜索 / 反链 / 标签面板消失，直到下一次变更或全量重建 | ① 日志噪声 + 误导（"按删除处理"名不副实）；② 单篇笔记从索引消失（用户可见，且不会自愈） | ✅ **已处置（2026-10-21，`fix/watcher-unpaired-rename-and-badge-guard`）**：未配对时对每条可用路径**同时**入队 `Removed` + `Created`（固定"先删后建"）—— `Removed` 保住审计 I3 的"幽灵条目"结论；`Created` 对**不存在**的文件是**安全空操作**（`apply_changes` 走 `scan_entry` → `None` → 不写）、对**存在**的文件重索引 ⇒ 这条路径无论是 rename 的 From 还是 To 侧都收敛。`count = 0` 降为 `debug!` 并改文案（不再谎称"按删除处理"）；`warn!` 补 `paths` 便于下次归因。判据：`index_watch_tests::{paired_rename_produces_only_renamed, unpaired_rename_enqueues_removed_and_created, multi_path_rename_enqueues_removed_and_created_for_each, rename_event_with_only_ignored_paths_produces_nothing, unpaired_rename_event_keeps_the_file_indexed, atomic_write_keeps_the_file_indexed}`；**去掉自愈时前两条与 `unpaired_rename_event_…` 实测变红**（`[Removed("a.md")]` vs `[Removed, Created]`）。**已知局限（如实登记）**：真 watcher 的端到端用例在本机把原子写报成"两路径"（走配对路径），**去掉自愈也绿** ⇒ 回归钉子是单测 + apply 级用例，不是它 | `审计 I3`、`note_io::atomic_write`、`link_rewrite_store.rs`、AC-FILE-07、2026-10-21 冒烟 A 信号 |
 | `DEBT-44` | **`IndexBadge` 的常驻生命周期与 Vault 状态耦合 ⇒ 每次关闭/切换 Vault 都产生一条稳定的假失败日志**（2026-10-21 现场冒烟 B 信号的只读取证）：`IndexBadge` 挂在 `StatusBar` 里，而 `StatusBar` 在 `v-if="vaultStore.current"` **之外**（`WorkspaceLayout.vue` 的 `:219` vs `:181`），关闭 Vault 后它**不卸载**；它的 `watch(() => props.vault?.root)` 在 `current = null` 之后触发 `refresh()`，先 `indexStatus()`（不需要 Vault，返回 `ready:false`，无错），再 `indexStats()` ⇒ `index_stats_impl` 的守卫返回 `VaultNotOpen` ⇒ `error_wrapper` 的序列化出口打一条 **WARN**（不是 ERROR：`log_detail()` 只有 `DbErrorDetail` 才返回 Some），随后被 `catch { stats.value = null }` 静默吞掉。另有一面是**用户可见的假状态**：无 Vault 时徽标走 `ready:false` 分支显示"索引中"，而实际什么都没在索引 | ① 每次切换/关闭一条 WARN（真失败会被淹没）；② 无 Vault 时显示"索引中"（假状态） | ✅ **已处置（2026-10-21，`fix/watcher-unpaired-rename-and-badge-guard`）**：`refresh()` 开头加 `if (!props.vault) { index/stats/failed/error 复位; return; }` —— 不再发任何需要 Vault 的命令，也不再走到那个空 catch；`label` 增加**「未打开」**状态（无 Vault 时不再显示"索引中"）。**不做**的事：没有让 `index_stats` 在无 Vault 时也返回 —— 那会推翻 `commands/index.rs` 的显式守卫与审计 **T-03** 为它补的用例，并改动契约形状。判据：`tests/unit/index-badge.spec.ts` 的「没有 Vault 时不发任何需要 Vault 的命令，并显示「未打开」」（含"上一个 Vault 的统计不得残留"）；**去掉守卫时该用例实测变红**（`index_stats` 被调用 1 次） | `IndexBadge.vue`、`WorkspaceLayout.vue`、`index_stats_impl`、审计 T-03、2026-10-21 冒烟 B 信号 |
