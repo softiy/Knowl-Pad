@@ -54,6 +54,7 @@ mod tag_rewrite_tests;
 mod tag_tests;
 mod tag_view;
 pub mod trash;
+pub mod trash_batch;
 mod trash_view;
 pub mod vault;
 pub mod vault_lifecycle;

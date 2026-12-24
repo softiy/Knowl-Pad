@@ -39,6 +39,8 @@ export interface FileOpDialog {
   referenceError: string | null;
   error: string | null;
   busy: boolean;
+  /** 当前删除目标是否目录（M7：目录走可取消批删除；由 file-tree 的 isDir 传入）。 */
+  isDir?: boolean;
 }
 
 /** 路径的目录部分（'' 表示根）。 */

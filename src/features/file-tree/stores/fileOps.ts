@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { asKpError } from '@core/ipc/errors';
-import { fileDelete, fileMove, fileRename, folderCreate, noteCreate, type ConflictPolicy } from '@core/ipc/commands';
+import { fileMove, fileRename, folderCreate, noteCreate, type ConflictPolicy } from '@core/ipc/commands';
 import { useEditorStore } from '@features/editor';
 import { countReferences } from '../deleteReferences';
 import { ensureNoteExtension, isSameRelPath, normalizeRelPath } from '../logic';
@@ -10,6 +10,7 @@ import { createNoticeController } from './fileNotice';
 import { caseInsensitiveFs } from './platformFs';
 
 import { planDropMove } from './fileOpsDropMove';
+import { deleteFromTree } from './fileOpsBatch';
 import {
   DEFAULT_NOTE_NAME,
   dirOf,
@@ -79,8 +80,9 @@ export const useFileOpsStore = defineStore('fileOps', () => {
    * 顺序刻意如此：对话框先出现（用户马上看到"确定要删吗"），计数随后填进同一个对话框 ——
    * 统计失败也**不阻断**删除，只是在界面上如实说明"无法统计"（R-15）。
    */
-  function openDelete(relPath: string): void {
+  function openDelete(relPath: string, isDir = false): void {
     dialog.value = makeDialog('delete', relPath, dirOf(relPath), '');
+    dialog.value.isDir = isDir;
     void applyReferences(relPath);
   }
 
@@ -135,14 +137,9 @@ export const useFileOpsStore = defineStore('fileOps', () => {
     await submit('cancel');
   }
 
-  /** 真正执行删除（软删除 + 关闭该子树下的全部标签 + 本地移除树节点）。 */
-  async function performDelete(target: string): Promise<void> {
-    const editorStore = useEditorStore();
-    const result = await fileDelete(target, true);
-    // 关闭该路径及其**子树**下的标签：否则这些标签的自动保存会把已删除的文件写回来
-    editorStore.closeUnder(target);
-    useFileTreeStore().pathRemoved(target);
-    setNotice(`已移入回收站（${result.trashedCount} 项）`);
+  /** 真正执行删除（目录走可取消批删除，文件仍走 file_delete）；返回是否被用户取消。 */
+  async function performDelete(target: string): Promise<boolean> {
+    return deleteFromTree(target, dialog.value?.isDir === true, (message) => setNotice(message));
   }
 
   /** 用户在「未保存」确认条上的选择：save=保存后删除 / discard=直接删除 / cancel=取消。 */
@@ -229,8 +226,9 @@ export const useFileOpsStore = defineStore('fileOps', () => {
       pendingDelete.value = { target: current.target, open, dirty };
       return;
     }
-    await performDelete(current.target);
+    const cancelled = await performDelete(current.target);
     dialog.value = null;
+    if (cancelled) return;
   }
 
   /**

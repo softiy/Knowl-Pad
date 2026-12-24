@@ -46,3 +46,17 @@ pub struct TrashRestoreArgs {
 pub struct TrashIdArgs {
     pub trash_id: String,
 }
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashBatchArgs {
+    pub rel_path: String,
+    pub recursive: bool,
+    pub operation_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashCancelArgs {
+    pub operation_id: String,
+}

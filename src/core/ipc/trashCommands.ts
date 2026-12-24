@@ -1,5 +1,6 @@
 //! 回收站域 IPC（PRD §5.3.8.1，M7 D-68）。字段为 camelCase，与 Rust 域返回逐项对应。
 import { call, callVoid } from './client';
+import type { DeleteResult } from './commands';
 
 export interface TrashItem {
   trashId: string;
@@ -50,3 +51,14 @@ export const trashDeletePermanent = (trashId: string): Promise<void> =>
 export const trashEmpty = (): Promise<EmptyResult> => call<EmptyResult>('trash_empty');
 
 export const trashCleanupExpired = (): Promise<CleanupResult> => call<CleanupResult>('trash_cleanup_expired');
+
+/** FR-TRASH-10：可取消批删除（进度通过 `kp://trash/progress` 监听，最终结果以本命令为准）。 */
+export const trashDeleteBatch = (
+  relPath: string,
+  recursive: boolean,
+  operationId: string,
+): Promise<DeleteResult> => call<DeleteResult>('trash_delete_batch', { args: { relPath, recursive, operationId } });
+
+/** 取消进行中的批删除；返回时已停止调度并回滚完毕（或作业已结束）。 */
+export const trashDeleteCancel = (operationId: string): Promise<void> =>
+  callVoid('trash_delete_cancel', { args: { operationId } });

@@ -82,6 +82,7 @@ use commands::tag_rewrite::{tag_rename_apply, tag_rename_preview};
 use commands::trash::{
     trash_cleanup_expired, trash_delete_permanent, trash_empty, trash_list, trash_restore,
 };
+use commands::trash_batch::{trash_delete_batch, trash_delete_cancel};
 use commands::vault::{
     index_status, vault_close, vault_create, vault_current, vault_list, vault_open, vault_pin,
     vault_register_remove, vault_relocate, vault_rename,
@@ -269,7 +270,9 @@ fn main() {
             trash_restore,
             trash_delete_permanent,
             trash_empty,
-            trash_cleanup_expired
+            trash_cleanup_expired,
+            trash_delete_batch,
+            trash_delete_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running Knowl Pad");

@@ -65,6 +65,14 @@ export interface FsRenamed {
   to: string;
 }
 
+/** `kp://trash/progress`（PRD §5.3.8.1 / D-68）：按≥100ms 节流。 */
+export interface TrashProgress {
+  operationId: string;
+  phase: 'moving' | 'rollingBack';
+  done: number;
+  total: number;
+}
+
 /**
  * Rust 侧**真正会 emit** 的事件名。
  *
@@ -83,6 +91,7 @@ export const EMITTED_EVENT_NAMES = [
   'kp://fs/removed',
   'kp://fs/renamed',
   'kp://index/rebuild-required',
+  'kp://trash/progress',
 ] as const;
 
 export type EmittedEventName = (typeof EMITTED_EVENT_NAMES)[number];
@@ -101,3 +110,5 @@ export const onFsCreated = (h: (p: FsCreated) => void) => on<FsCreated>('kp://fs
 export const onFsModified = (h: (p: FsModified) => void) => on<FsModified>('kp://fs/modified', h);
 export const onFsRemoved = (h: (p: FsRemoved) => void) => on<FsRemoved>('kp://fs/removed', h);
 export const onFsRenamed = (h: (p: FsRenamed) => void) => on<FsRenamed>('kp://fs/renamed', h);
+export const onTrashProgress = (h: (p: TrashProgress) => void) =>
+  on<TrashProgress>('kp://trash/progress', h);
