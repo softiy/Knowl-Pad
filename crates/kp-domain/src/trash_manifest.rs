@@ -18,6 +18,9 @@ pub struct TrashRecord {
     pub is_dir: bool,
     pub deleted_at_ms: i64,
     pub trash_rel_path: String,
+    /// D-68：可取消批删除的顶层 intent；普通删除/旧记录缺省 false。启动恢复仅对该标记走半批回滚。
+    #[serde(default)]
+    pub batch: bool,
 }
 
 /// 读取结果：已提交项、未决 intent、坏行等告警。

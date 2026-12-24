@@ -55,6 +55,7 @@ mod tag_tests;
 mod tag_view;
 pub mod trash;
 pub mod trash_batch;
+mod trash_batch_registry;
 pub mod trash_index;
 mod trash_view;
 pub mod vault;

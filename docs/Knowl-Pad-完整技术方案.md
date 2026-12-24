@@ -2327,7 +2327,9 @@ pub fn replace(tmp: &Path, target: &Path) -> Result<()> {
 3. 对只有 `intent` 没有 `commit` 的项：原路径仍在且回收站副本不在 ⇒ 追加 `abort`（无移动）；原路径已不在且回收站副本在 ⇒ 追加 `commit`（自愈）；两边都在或都不在 ⇒ 不擅自删除任何一边，保留原样并给可见告警/待恢复诊断。
 4. 没有 `intent` 的回收站目录不能被静默删；给可见异常告警并保留原文件。验收须覆盖在 intent 后/移动后/commit 前强杀以及在回滚中强杀；不得只在同一个函数的 `Err` 分支测回滚。
 
-**可取消批作业（FR-TRASH-10）**：前端生成活动作业内唯一的 `operation_id`（1–128 个 `[A-Za-z0-9_-]`），调用 `trash_delete_batch` 并监听 `kp://trash/progress { operation_id, phase, done, total }`（`phase ∈ moving|rollingBack`；按≥100ms 节流，事件只作 UI，不替代命令结果）。取消调用 `trash_delete_cancel { operation_id }`：停止后续移入，逐项把已移入实体恢复到原路径（原字节一致）并追加回滚/`abort` 记录；**只有全部已移项回滚完成，原批命令才以 `E_CANCELLED` 结束、取消命令才返回 `null`**。回滚失败返回 `E_*`，不得冒充成功；未知或已结束的 `operation_id` 幂等返回 `null`。批作业中间状态不得出现在 `trash_list`，只有顶层 `commit` 完成才成一条 `TrashItem`（`isDir`/`childCount`/`sizeBytes` 与实际一致）。
+**可取消批作业（FR-TRASH-10）**：前端生成活动作业内唯一的 `operation_id`（1–128 个 `[A-Za-z0-9_-]`），调用 `trash_delete_batch` 并监听 `kp://trash/progress { operationId, phase, done, total }`（`phase ∈ moving|rollingBack`；按≥100ms 节流，事件只作 UI，不替代命令结果）。取消调用 `trash_delete_cancel { operation_id }`：停止后续移入，逐项把已移入实体恢复到原路径（原字节一致）并追加回滚/`abort` 记录；**只有全部已移项回滚完成，原批命令才以 `E_CANCELLED` 结束、取消命令才返回 `null`**。回滚失败返回 `E_*`，不得冒充成功；未知或已结束的 `operation_id` 幂等返回 `null`。批作业中间状态不得出现在 `trash_list`，只有顶层 `commit` 完成才成一条 `TrashItem`（`isDir`/`childCount`/`sizeBytes` 与实际一致）。
+
+**实现注记（2026-12-24）**：可取消批作业只写一个顶层 `TrashRecord` 的 `intent` → 逐项创建目录/`rename` 文件 → `remove_dir_all` 空原目录 → `commit`，没有写 `parentTrashId` 子行。取消或失败时 `rollback_processed` 逆序逐项恢复并 `append_abort`；`trash_delete_cancel` 等 `finished` 后才返回。启动 `recover_manifest` 对「pending + is_dir + 原目录与回收站目录同时存在」的半批窗口调用 `rollback_partial_batch`（全批 rename 不会两边都在），一边存在仍按既有 commit/abort。`trash_index::sync_deleted` / `sync_restored` 在删除/恢复成功链里同步 `apply_changes` 并 emit `kp://fs/*`（目录则枚举全部文件）；同步刷新失败只记 WARN 并等 watcher 补偿，不把已成功的文件操作回滚掉。
 
 **恢复契约**：`trash_restore` 默认 `on_conflict=fail`；`renameNew` 在原目录内选第一个未占用 `<stem> N.<ext>`；`{ targetDir }` 只接受已存在、经 SEC-02 路径守卫的 Vault 相对目录并保留原名，目标占用同样 `E_TRASH_RESTORE_CONFLICT`。所有分支均不覆盖，不提供 overwrite。恢复/永久删除/清空均须让 `index.db` 的索引与链接最终与实际一致（FR-TRASH-05/11）；不能只等 watcher 的偶然时序。
 

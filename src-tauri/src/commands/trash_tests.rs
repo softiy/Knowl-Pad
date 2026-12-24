@@ -15,6 +15,7 @@ fn seed(root: &std::path::Path, id: &str, name: &str, deleted_at: i64) {
         is_dir: false,
         deleted_at_ms: deleted_at,
         trash_rel_path: rel,
+        batch: false,
     };
     append_intent(root, &rec).unwrap();
     append_commit(root, id).unwrap();

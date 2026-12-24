@@ -15,6 +15,7 @@ fn record(id: &str, original: &str) -> TrashRecord {
         is_dir: false,
         deleted_at_ms: 1_700_000_000_000,
         trash_rel_path: format!(".knowlpad/trash/2023-11/{id}-a.md"),
+        batch: false,
     }
 }
 

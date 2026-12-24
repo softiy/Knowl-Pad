@@ -129,7 +129,7 @@ watch(
         <button type="button" data-testid="fileops-submit" :disabled="ops.dialog.busy" @click="ops.submit()">
           {{ submitLabel }}
         </button>
-        <button type="button" data-testid="fileops-cancel" @click="ops.close()">取消</button>
+        <button type="button" data-testid="fileops-cancel" :disabled="ops.dialog.busy" @click="ops.close()">取消</button>
       </div>
     </div>
   </div>

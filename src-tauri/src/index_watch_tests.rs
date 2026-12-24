@@ -952,3 +952,19 @@ fn markdown_incremental_path_still_updates_fts() {
     assert_eq!(fts_hits(&pool, "newword", "a.md"), 1, "新内容必须可检索");
     assert_eq!(fts_hits(&pool, "oldword", "a.md"), 0, "旧内容必须淘汰");
 }
+
+/// 恢复后迟到的 watcher Removed 不得清掉刚恢复的索引行（批取消/恢复竞争防线）。
+#[test]
+fn stale_removed_event_keeps_a_file_that_exists_again() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    fs::write(root.join("a.md"), "# 甲\n\n恢复词\n").expect("写笔记");
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    full_index(&pool, &root, |_, _| {}).expect("首次索引");
+    assert_eq!(fts_hits(&pool, "恢复词", "a.md"), 1);
+
+    crate::index_watch::apply_changes(&pool, &root, &[Change::Removed("a.md".into())], |_| {})
+        .expect("迟到 Removed 应用于仍存在的磁盘文件");
+    assert!(file_meta(&pool, "a.md").is_some(), "文件仍在就必须保索引行");
+    assert_eq!(fts_hits(&pool, "恢复词", "a.md"), 1);
+}

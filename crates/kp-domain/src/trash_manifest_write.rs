@@ -149,8 +149,8 @@ pub fn recover_manifest(root: &Path) -> Result<RecoveryReport, AppError> {
                 append_abort(root, id)?;
                 report.aborted.push(id.clone());
             }
-            _ if rec.is_dir && original.is_dir() && trashed.is_dir() => {
-                // 半批目录：正常单目录 rename 不会两边都在，这是可取消批删除的崩溃窗口。
+            _ if rec.batch && original.is_dir() && trashed.is_dir() => {
+                // 只有可取消批删除才会出现半批窗口；普通目录 pending 两边都在仍必须告警不动。
                 // 逐项移回原处（不覆盖已有文件）并追加 abort；失败则保留待人工核对。
                 match crate::trash_batch_rollback::rollback_partial_batch(root, rec) {
                     Ok(()) => report.aborted.push(id.clone()),

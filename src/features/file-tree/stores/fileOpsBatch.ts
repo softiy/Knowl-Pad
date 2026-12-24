@@ -39,6 +39,7 @@ function clearState(): void {
 
 /** 返回 null 表示用户取消且已回滚（不是失败）。 */
 export async function deleteDirectoryBatch(target: string): Promise<{ relPath: string; trashedCount: number } | null> {
+  if (batchDeleteState.operationId !== null) throw new Error('已有批删除正在进行，请等待完成或取消');
   const operationId = newOperationId();
   batchDeleteState.operationId = operationId;
   batchDeleteState.phase = 'moving';

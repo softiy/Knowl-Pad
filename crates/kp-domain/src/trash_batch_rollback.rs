@@ -56,6 +56,8 @@ pub(crate) fn rollback_processed(
         let from = trash.join(&p.rel);
         let to = original.join(&p.rel);
         if p.is_dir {
+            // 提交阶段会先 remove_dir_all(original)，回滚必须能把已移走的空目录也重建。
+            fs::create_dir_all(&to)?;
             if from.exists() {
                 fs::remove_dir(&from)?;
             }

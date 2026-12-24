@@ -29,6 +29,7 @@ pub fn delete_batch(
     recursive: bool,
     on_progress: &mut dyn FnMut(BatchPhase, u64, u64),
     is_cancelled: &dyn Fn() -> bool,
+    try_seal_commit: &dyn Fn() -> bool,
 ) -> Result<DeleteOutcome, AppError> {
     ensure_writable(rel_path)?;
     let guard = PathGuard::new(root)?;
@@ -67,6 +68,7 @@ pub fn delete_batch(
         is_dir: true,
         deleted_at_ms: stamp,
         trash_rel_path: trash_rel.clone(),
+        batch: true,
     };
     if let Err(err) = append_intent(root, &record) {
         return Err(AppError::IoFailure(format!(
@@ -93,6 +95,9 @@ pub fn delete_batch(
         }
     }
     if failure.is_none() && is_cancelled() {
+        failure = Some(AppError::Cancelled);
+    }
+    if failure.is_none() && !try_seal_commit() {
         failure = Some(AppError::Cancelled);
     }
     if failure.is_none() {
