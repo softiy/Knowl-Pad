@@ -10,6 +10,7 @@ import { FileOpsDialog, FileTree, useFileOpsStore, useFileTreeStore, type MenuAc
 import { LinksPanel } from '@features/links';
 import { QuickOpen, SearchPanel, useSearchStore } from '@features/search';
 import { TagPanel, useTagsStore } from '@features/tags';
+import { useTrashStore } from '@features/trash';
 import { CommandPalette, detectPaletteFocus, usePaletteStore } from '@features/palette';
 import { SettingsPanel, useSettingsStore } from '@features/settings';
 import {
@@ -20,6 +21,8 @@ import StatusBar from './StatusBar.vue';
 
 // PERF-03：图谱是路由级懒加载 chunk；cytoscape/fcose 只在首次打开时加载。
 const GraphView = defineAsyncComponent(() => import('@features/graph/components/GraphView.vue'));
+// PERF-03 / V-TRASH：回收站是路由级懒加载 chunk，不进入首屏。
+const TrashView = defineAsyncComponent(() => import('@features/trash/components/TrashView.vue'));
 
 /**
  * 工作区布局（技术方案 §2.2 的 `app/layout`）：Ribbon + 左文件树 + 中编辑器 + 右单一 dock + 状态栏。
@@ -34,6 +37,7 @@ const tags = useTagsStore();
 const palette = usePaletteStore();
 const fileTree = useFileTreeStore();
 const graph = useGraphStore();
+const trash = useTrashStore();
 const ops = useFileOpsStore();
 const settings = useSettingsStore();
 const layout = useLayoutStore();
@@ -79,7 +83,7 @@ function openPalette(): void {
   palette.open({
     focus: detectPaletteFocus(document.activeElement, graph.visible),
     // 图谱视图遮住编辑器：即使背后仍有 activeRelPath，编辑器专属命令也不可用。
-    hasActiveNote: !graph.visible && editor.activeRelPath !== null,
+    hasActiveNote: !graph.visible && !trash.visible && editor.activeRelPath !== null,
     hasVault: vaultStore.current !== null,
     mode: editor.mode === 'read' ? 'read' : 'edit',
     includeHidden: fileTree.includeHidden,
@@ -120,6 +124,12 @@ function onGraphOpenNote(relPath: string): void {
 
 function onGraphCreateNote(label: string): void {
   ops.createFromLink(label);
+}
+
+/** 恢复文件后刷新文件树（FR-TRASH-05 的可见一致性；索引由 watcher 增量刷新）。 */
+function onTrashRestored(relPath: string): void {
+  void fileTree.refresh();
+  if (editor.activeRelPath === relPath) void editor.openNote(relPath);
 }
 
 /** 点击反链/孤立项：打开来源笔记（FR-LINK-13 的第一半；滚动定位与高亮见遗留项）。 */
@@ -219,10 +229,12 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         :search-open="search.panelOpen"
         :tags-open="tags.panelOpen"
         :graph-open="graph.visible"
+        :trash-open="trash.visible"
         @toggle-sidebar="workspace.toggleSidebar()"
         @search="workspace.toggleSearch()"
         @tags="workspace.toggleTags()"
         @graph="workspace.toggleGraph()"
+        @trash="workspace.toggleTrash()"
         @settings="settings.open()"
         @toggle-right="workspace.toggleRightDock()"
       />
@@ -245,7 +257,7 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         />
         <section class="kp-workspace__main">
           <EditorView
-            v-show="!graph.visible"
+            v-show="!graph.visible && !trash.visible"
             :open-link="onOpenWikiLink"
             :open-tag="onOpenTag"
             :create-note="onCreateFromLink"
@@ -257,6 +269,7 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
             @open-note="onGraphOpenNote"
             @create-note="onGraphCreateNote"
           />
+          <TrashView v-if="trash.visible" @close="trash.close()" @restored="onTrashRestored" />
         </section>
         <!-- 单一右栏 dock：搜索 / 标签 / 反链同一时刻最多一个（9.6 的并排与重叠问题） -->
         <div v-if="workspace.rightDockPanel !== null" class="kp-workspace__right" data-testid="workspace-right-dock">

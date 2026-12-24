@@ -22,24 +22,26 @@ import { useLinksStore } from '@features/links';
 import { useSearchStore } from '@features/search';
 import { useSettingsStore } from '@features/settings';
 import { useTagsStore } from '@features/tags';
+import { useTrashStore } from '@features/trash';
 import { useVaultStore } from '@features/vault';
 import { useLayoutStore } from '../store';
+import { createTrashViewControls } from '../trashView';
 import { beginSidebarResize, watchViewport } from '../viewport';
 
 /** 右栏当前可见的面板（单 dock：至多一个非 null）。 */
 export type RightDockPanel = 'search' | 'tags' | 'links' | null;
 
 export const useWorkspaceStore = defineStore('workspace', () => {
-  const layout = useLayoutStore();
-  const editor = useEditorStore();
+  const layout = useLayoutStore(); const editor = useEditorStore();
   const search = useSearchStore();
   const tags = useTagsStore();
   const links = useLinksStore();
   const fileTree = useFileTreeStore();
   const graph = useGraphStore();
-  const ops = useFileOpsStore();
+  const trash = useTrashStore(); const ops = useFileOpsStore();
   const settings = useSettingsStore();
   const vault = useVaultStore();
+  const { openTrash, toggleTrash } = createTrashViewControls(graph, trash);
 
   /** 切换失败时的可见提示（R-07：宁可不切，也不静默丢内容）。 */
   const switchError = ref<string | null>(null);
@@ -151,6 +153,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     closePanels();
     editor.closeAll();
     graph.close();
+    trash.close();
     links.reset();
     // 串目录（「文件不存在：归档 不是目录」）与串提示的根因：A 库的展开路径/隐藏开关/操作提示会留在
     // store 里，而 restoreState 是并集语义。两个 reset 由 file-tree 域提供（不写 vault_state）。
@@ -241,13 +244,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   /** FR-PALETTE-03 / FR-LAYOUT-02：打开知识图谱（全局）；Ribbon 再点一次时关闭。 */
   async function openGraph(): Promise<void> {
+    trash.close();
     await graph.openGlobal();
   }
 
   async function toggleGraph(): Promise<void> {
     if (graph.visible) graph.close();
-    else await graph.openGlobal();
+    else await openGraph();
   }
+
 
   // FR-LAYOUT-05：标签集合/激活项变化后防抖写 vault_state；scope 切换期间（sessionReady=false）绝不写。
   watch(
@@ -268,6 +273,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     closePanels, openSearch, toggleSearch, openTags, toggleTags, toggleRightDock,
     startSidebarResize, trackViewport, checkGlobalRecovery, dismissGlobalRecovery, applyVaultScope, switchVault,
     saveNote, saveAll, closeNote, toggleMode, newNote, quickOpen, refreshTree, toggleHidden,
-    openSettings, toggleTheme, toggleSidebar, openGraph, toggleGraph,
+    openSettings, toggleTheme, toggleSidebar, openGraph, toggleGraph, openTrash, toggleTrash,
   };
 });

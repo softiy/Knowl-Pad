@@ -137,12 +137,11 @@ describe('布局状态（FR-LAYOUT-01/03/04/05）', () => {
 });
 
 describe('Ribbon（FR-LAYOUT-02：只放真实入口）', () => {
-  it('包含文件树/搜索/标签/图谱/右侧面板/设置 6 个真实入口；回收站仍属 M7 不造', () => {
+  it('包含文件树/搜索/标签/图谱/回收站/右侧面板/设置 7 个真实入口', () => {
     const wrapper = mount(Ribbon, { props: { collapsed: false, rightPanelVisible: true } });
-    for (const id of ['ribbon-files', 'ribbon-search', 'ribbon-tags', 'ribbon-graph', 'ribbon-right', 'ribbon-settings']) {
+    for (const id of ['ribbon-files', 'ribbon-search', 'ribbon-tags', 'ribbon-graph', 'ribbon-trash', 'ribbon-right', 'ribbon-settings']) {
       expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true);
     }
-    expect(wrapper.find('[data-testid="ribbon-trash"]').exists()).toBe(false);
   });
 
   it('点击发出对应事件', async () => {
@@ -151,12 +150,14 @@ describe('Ribbon（FR-LAYOUT-02：只放真实入口）', () => {
     await wrapper.get('[data-testid="ribbon-search"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-tags"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-graph"]').trigger('click');
+    await wrapper.get('[data-testid="ribbon-trash"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-right"]').trigger('click');
     await wrapper.get('[data-testid="ribbon-settings"]').trigger('click');
     expect(wrapper.emitted('toggleSidebar')).toHaveLength(1);
     expect(wrapper.emitted('search')).toHaveLength(1);
     expect(wrapper.emitted('tags')).toHaveLength(1);
     expect(wrapper.emitted('graph')).toHaveLength(1);
+    expect(wrapper.emitted('trash')).toHaveLength(1);
     expect(wrapper.emitted('toggleRight')).toHaveLength(1);
     expect(wrapper.emitted('settings')).toHaveLength(1);
   });
