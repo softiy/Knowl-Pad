@@ -116,4 +116,22 @@ describe('命令包装层：每个包装函数都必须调用正确的命令名�
     expect(checked).toBeGreaterThan(20); // 防止扫了个空集合
     expect(mismatches).toEqual([]);
   });
+
+  it('逐个调用 trashCommands.ts 的全部导出，命令名 = snake_case（M7 新封装不靠 feature mock 绕过覆盖）', async () => {
+    const mod = await import('@core/ipc/trashCommands');
+    const mismatches: string[] = [];
+    let checked = 0;
+    for (const [name, fn] of Object.entries(mod)) {
+      if (typeof fn !== 'function') continue;
+      const expected = name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
+      hoisted.invoke.mockReset();
+      hoisted.invoke.mockResolvedValue(null);
+      await (fn as (...a: unknown[]) => unknown)('x', 'y', 'z');
+      checked += 1;
+      const called = hoisted.invoke.mock.calls[0]?.[0];
+      if (called !== expected) mismatches.push(name + ' → ' + String(called) + '（期望 ' + expected + '）');
+    }
+    expect(checked).toBe(7);
+    expect(mismatches).toEqual([]);
+  });
 });
