@@ -65,7 +65,7 @@
 | R-17 | CI / 生产不得用会自行解析新版本的安装命令（`pnpm install`、`npm install`），必须 `pnpm install --frozen-lockfile`；lockfile 变更须单独成 commit | PRD §8.2 / SEC-06 |
 
 > **红线有自动化门禁兜底**：R-01 / R-09 由 `scripts/check-path-encapsulation.sh` 扫描（技术方案 §11.7.8）；
-> 命名规范由 `scripts/check-naming.sh` 扫描（PRD §0.2、门禁 13）；
+> 命名规范由 `scripts/check-naming.mjs` 的注释感知扫描检查（PRD §0.2、门禁 13；`check-naming.sh` 兼容入口转调它）；
 > R-17 由门禁 8（`pnpm install --frozen-lockfile --dry-run` 校验 lockfile 与 manifest 一致，M0 实测支持）兜底；
 > R-04 / R-05 部分由 ESLint 规则覆盖（技术方案 §11.7.5）。
 > **但门禁不完备**——不得因为「CI 没报错」就认为红线未被触碰。
@@ -183,8 +183,8 @@ pnpm test:perf -- --baseline .perf-baseline.json           # 性能基准比对
    **禁止**用 npm / yarn 安装依赖——会生成错误的 lockfile 并破坏门禁 8。
 
 3. **门禁脚本依赖 `ripgrep`**
-   `check-naming.sh` 与 `check-path-encapsulation.sh` 需要 `rg`。两个脚本都内置了依赖守卫，
-   缺失时以**退出码 2 硬性失败**（不会静默通过）。本地安装方式见技术方案 §11.7.8。
+   `check-path-encapsulation.sh` 需要 `rg`（内置依赖守卫，缺失以退出码 2 硬性失败）；
+   命名门禁 13 已改为 `scripts/check-naming.mjs` 的注释感知扫描（DEBT-39），不再依赖 rg。本地安装方式见技术方案 §11.7.8。
 
 4. **环境地雷：宿主时钟回拨会让 node 子进程 abort（本机已取证，2026-10-04）**
    症状：`Assertion failed: new_time >= loop->time, file src\win\core.c, line 327`，退出码 **`0xC0000409`**

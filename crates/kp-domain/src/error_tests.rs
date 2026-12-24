@@ -58,6 +58,14 @@ fn error_codes_are_stable() {
     );
     assert_eq!(AppError::FileExists("x".into()).code(), "E_FILE_EXISTS");
     assert_eq!(
+        AppError::TrashRestoreConflict {
+            original_rel_path: "a.md".into(),
+            target_rel_path: "a.md".into(),
+        }
+        .code(),
+        "E_TRASH_RESTORE_CONFLICT"
+    );
+    assert_eq!(
         AppError::WriteConflict("x".into()).code(),
         "E_WRITE_CONFLICT"
     );

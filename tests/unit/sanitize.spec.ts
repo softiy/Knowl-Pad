@@ -19,4 +19,7 @@ describe('sanitizeHtml', () => {
   });
   it('配置为冻结对象且不含 setConfig 用法', () => expect(Object.isFrozen(SANITIZE_CONFIG)).toBe(true));
   it('自检通过', () => expect(() => { selfTest(); }).not.toThrow());
+  it('净化器失效时自检抛错（启动 fail-closed，不是永远绿）', () => {
+    expect(() => selfTest((dirty) => dirty)).toThrow(/DOMPurify 自检失败/);
+  });
 });

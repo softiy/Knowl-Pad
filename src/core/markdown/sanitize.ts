@@ -17,8 +17,8 @@ export function sanitizeHtml(dirty: string): string {
   return DOMPurify.sanitize(dirty, SANITIZE_CONFIG);
 }
 
-/** 启动自检：净化失效即抛错阻断启动（AC-SEC-01）。 */
-export function selfTest(): void {
+/** 启动自检：净化失效即抛错阻断启动（AC-SEC-01）。可注入净化函数以测试失效分支。 */
+export function selfTest(clean: (dirty: string) => string = sanitizeHtml): void {
   const probes = [
     '<script>alert(1)</script>',
     '<img src=x onerror=alert(2)>',
@@ -28,7 +28,7 @@ export function selfTest(): void {
     '<div onclick=alert(5)>x</div>',
   ];
   for (const probe of probes) {
-    const out = sanitizeHtml(probe);
+    const out = clean(probe);
     if (/script|iframe|onerror|onclick|onload|javascript:/i.test(out)) {
       throw new Error('DOMPurify 自检失败：' + probe + ' -> ' + out);
     }
