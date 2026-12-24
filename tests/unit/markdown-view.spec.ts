@@ -126,6 +126,38 @@ describe('MarkdownView（阅读态）：渲染扩展语法', () => {
   });
 });
 
+
+describe('SEC-07 普通 Markdown 链接：WebView 内不导航', () => {
+  beforeEach(() => hoisted.outgoing.mockReset().mockResolvedValue([]));
+
+  it('https / mailto 阻止默认导航，改走受信 open_external', async () => {
+    const wrapper = await mountWith('[站点](https://example.com/a) [信](mailto:a@b.example)');
+    const anchors = wrapper.findAll('a[href]');
+    expect(anchors).toHaveLength(2);
+    const first = new MouseEvent('click', { bubbles: true, cancelable: true });
+    anchors[0]!.element.dispatchEvent(first);
+    const second = new MouseEvent('click', { bubbles: true, cancelable: true });
+    anchors[1]!.element.dispatchEvent(second);
+    expect(first.defaultPrevented).toBe(true);
+    expect(second.defaultPrevented).toBe(true);
+    expect(external.openExternal.mock.calls.map((c) => c[0])).toEqual([
+      'https://example.com/a', 'mailto:a@b.example',
+    ]);
+  });
+
+  it('相对链接默认阻止（防把应用导航走），页内 #锚点保持默认', async () => {
+    const wrapper = await mountWith('[本地](notes/a.md) [本节](#heading)');
+    const anchors = wrapper.findAll('a[href]');
+    const local = new MouseEvent('click', { bubbles: true, cancelable: true });
+    anchors[0]!.element.dispatchEvent(local);
+    const hash = new MouseEvent('click', { bubbles: true, cancelable: true });
+    anchors[1]!.element.dispatchEvent(hash);
+    expect(local.defaultPrevented).toBe(true);
+    expect(hash.defaultPrevented).toBe(false);
+    expect(external.openExternal).not.toHaveBeenCalled();
+  });
+});
+
 describe('MarkdownView：链接状态与点击语义（FR-EDITOR-25 / FR-EDITOR-27）', () => {
   beforeEach(() => hoisted.outgoing.mockReset().mockResolvedValue([]));
 

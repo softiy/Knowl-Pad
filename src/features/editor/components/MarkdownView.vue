@@ -128,6 +128,20 @@ function linkTargetOf(link: Element, dangling: boolean): string {
 
 function handleActivate(event: Event): void {
   const target = event.target as HTMLElement | null;
+  // SEC-07 / D-68：普通 Markdown 外链禁止在 WebView 内导航，只交受信 open_external 白名单；
+  // 页内 #锚点保留默认滚动；其他非 http(s)/mailto 的相对链接也不得把应用导航走。
+  const anchor = target?.closest('a[href]');
+  if (anchor) {
+    const href = anchor.getAttribute('href') ?? '';
+    if (href.startsWith('#')) return;
+    event.preventDefault();
+    if (/^(?:https?:|mailto:)/i.test(href)) {
+      void openExternal(href).catch((err: unknown) => {
+        console.warn(`打开外部链接失败：${asKpError(err).message}`);
+      });
+    }
+    return;
+  }
   const remote = target?.closest('[data-kp-remote-src]');
   if (remote) {
     activateRemoteImage(remote.getAttribute('data-kp-remote-src') ?? '');

@@ -37,6 +37,7 @@ mod app_paths;
 mod index_cancel_tests;
 mod index_write;
 mod logging;
+mod navigation_guard;
 #[cfg(test)]
 mod nfr_perf_11_tests;
 #[cfg(test)]
@@ -127,7 +128,7 @@ fn setup_app(app: &mut tauri::App, smoke: bool) -> Result<(), Box<dyn std::error
                         }
                         match storage::diagnostics(&pool) {
                             Ok(info) => tracing::info!(
-                                path = %info.path.display(),
+                                db_file = %info.path.file_name().unwrap_or_default().to_string_lossy(),
                                 journal_mode = %info.journal_mode,
                                 foreign_keys = info.foreign_keys,
                                 fts5 = info.fts5,
@@ -197,6 +198,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
+        .plugin(navigation_guard::init())
         .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
             preference_get,

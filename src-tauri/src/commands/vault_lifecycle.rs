@@ -108,9 +108,6 @@ pub(crate) fn activate_vault(
 ) -> Result<VaultInfo, AppError> {
     close_current(state);
 
-    // §9.5 日志内容红线：Vault 绝对路径**仅在此处记录一次**（用于诊断），
-    tracing::info!(root = %prepared.root.display(), "打开 Vault");
-
     let abs_path = prepared.root.to_string_lossy().to_string();
     let vault_id = match state.global_db() {
         Some(global) => Some(crate::storage::global::upsert_vault(
@@ -125,6 +122,8 @@ pub(crate) fn activate_vault(
     state.set_index_db(Some(Arc::new(prepared.pool)));
     state.set_root(Some(prepared.root.clone()));
     state.set_current_vault_id(vault_id);
+    // D-68/Q6：日志不再记录 Vault 绝对路径，只用数据库 id 做诊断关联。
+    tracing::info!(vault_id = ?vault_id, "打开 Vault");
 
     // FR-TRASH-07：打开（含恢复）Vault 后跑一次过期清理；失败不阻断打开。
     crate::commands::trash::cleanup_on_open(state);
