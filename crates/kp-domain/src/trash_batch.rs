@@ -22,7 +22,26 @@ fn apply_entry(original: &Path, trash: &Path, p: &Planned) -> std::io::Result<()
     fs::rename(original.join(&p.rel), dst)
 }
 
+/// 公开命令可能被误传单文件；仍走同一取消闸，不能绕过 Gate 直接删。
+fn delete_file_via_gate(
+    root: &Path,
+    rel_path: &str,
+    recursive: bool,
+    on_progress: &mut dyn FnMut(BatchPhase, u64, u64),
+    is_cancelled: &dyn Fn() -> bool,
+    try_seal_commit: &dyn Fn() -> bool,
+) -> Result<DeleteOutcome, AppError> {
+    on_progress(BatchPhase::Moving, 0, 1);
+    if is_cancelled() || !try_seal_commit() {
+        return Err(AppError::Cancelled);
+    }
+    let outcome = file_ops::delete_path(root, rel_path, recursive)?;
+    on_progress(BatchPhase::Moving, 1, 1);
+    Ok(outcome)
+}
+
 /// 可取消批删除：先写顶层 intent，再逐项移入；任一步失败或取消都回滚已移项后才返回。
+#[allow(clippy::too_many_lines)] // 103/100；拆 helper 后仍差 3 行，保留同一取消/提交协议的可读性
 pub fn delete_batch(
     root: &Path,
     rel_path: &str,
@@ -38,7 +57,14 @@ pub fn delete_batch(
         return Err(AppError::FileNotFound(rel_path.to_string()));
     }
     if !original.is_dir() {
-        return file_ops::delete_path(root, rel_path, recursive);
+        return delete_file_via_gate(
+            root,
+            rel_path,
+            recursive,
+            on_progress,
+            is_cancelled,
+            try_seal_commit,
+        );
     }
     if !recursive && fs::read_dir(&original)?.next().is_some() {
         return Err(AppError::FileExists(format!(
