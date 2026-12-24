@@ -95,11 +95,12 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(theme.defaultText).toBe('跟随系统');
     const font = SETTING_ITEMS.find((i) => i.id === 'appearance.editorFontSize')!;
     expect(font.defaultText).toBe('16px');
-    // M5 接线 5 项 + M6 图谱 5 项 + 附件策略/目录 2 项（D-59）
+    // M5 接线 5 项 + M6 图谱 5 项 + 附件策略/目录 2 项（D-59）+ M7 回收站 2 项（D-68）
     expect(SETTING_ITEMS.filter((i) => i.wired !== undefined).map((i) => i.wired)).toEqual([
       'autosaveDelayMs', 'theme', 'editorFontSize', 'zoomPercent',
       'attachmentPolicy', 'attachmentDir', 'showHidden',
       'graphHops', 'graphThreshold', 'graphColorBy', 'graphShowOrphans', 'graphShowDangling',
+      'trashExpireDays', 'trashAutoExpire',
     ]);
   });
 
@@ -115,6 +116,25 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(wrapper.get('[data-testid="setting-info-about.license"]').text()).toContain('MIT OR Apache-2.0');
     expect(wrapper.get('[data-testid="setting-about.version"]').text()).not.toContain('未接入');
     wrapper.unmount();
+  });
+});
+
+
+describe('M7 回收站设置（D-68）', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it('默认 30 天 / 开启；非法天数回落默认；修改走全局 preference', () => {
+    const store = useSettingsStore();
+    expect(store.trashExpireDays).toBe(30);
+    expect(store.trashAutoExpire).toBe(true);
+    store.setTrashExpireDays(7);
+    expect(store.trashExpireDays).toBe(7);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'trash.expireDays': 7 });
+    store.setTrashExpireDays(0);
+    expect(store.trashExpireDays).toBe(30);
+    store.setTrashAutoExpire(false);
+    expect(store.trashAutoExpire).toBe(false);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'trash.autoExpire': false });
   });
 });
 
@@ -263,7 +283,7 @@ describe('AC-SET-02：Vault 级设置隔离（vault_state，不是 preference）
     for (const global of SETTING_ITEMS.filter((i) => i.scope === 'global')) {
       expect([
         'theme', 'autosaveDelayMs', 'editorFontSize', 'zoomPercent', 'graphHops', 'graphThreshold',
-        'graphColorBy', 'graphShowOrphans', 'graphShowDangling', undefined,
+        'graphColorBy', 'graphShowOrphans', 'graphShowDangling', 'trashExpireDays', 'trashAutoExpire', undefined,
       ]).toContain(global.wired);
     }
   });

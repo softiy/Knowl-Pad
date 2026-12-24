@@ -18,7 +18,7 @@ export interface SettingItem {
   scope: SettingScope;
   wired?: 'theme' | 'autosaveDelayMs' | 'editorFontSize' | 'zoomPercent' | 'showHidden'
     | 'graphHops' | 'graphThreshold' | 'graphColorBy' | 'graphShowOrphans' | 'graphShowDangling'
-    | 'attachmentPolicy' | 'attachmentDir';
+    | 'attachmentPolicy' | 'attachmentDir' | 'trashExpireDays' | 'trashAutoExpire';
   info?: SettingInfo;
 }
 
@@ -59,8 +59,8 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
   { id: 'graph.showOrphans', category: '图谱', label: '显示孤立节点', defaultText: '开', scope: 'global', wired: 'graphShowOrphans' },
   { id: 'graph.showDangling', category: '图谱', label: '显示悬空链接幽灵节点', defaultText: '关', scope: 'global', wired: 'graphShowDangling' },
 
-  { id: 'trash.expireDays', category: '回收站', label: '自动过期天数', defaultText: '30', scope: 'global' },
-  { id: 'trash.autoExpire', category: '回收站', label: '启用自动过期清理', defaultText: '开', scope: 'global' },
+  { id: 'trash.expireDays', category: '回收站', label: '自动过期天数', defaultText: '30', scope: 'global', wired: 'trashExpireDays' },
+  { id: 'trash.autoExpire', category: '回收站', label: '启用自动过期清理', defaultText: '开', scope: 'global', wired: 'trashAutoExpire' },
 
   { id: 'update.autoCheck', category: '更新', label: '自动检查更新', defaultText: '开', scope: 'global' },
   { id: 'update.frequency', category: '更新', label: '检查频率', defaultText: '每天', scope: 'global' },

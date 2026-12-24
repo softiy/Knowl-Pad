@@ -19,6 +19,7 @@ import {
 import { AUTOSAVE_DEFAULT_MS, clampAutosaveDelay, persistAutosaveDelay, readAutosaveDelay } from '@features/editor/stores/editor_settings';
 import { GRAPH_PREF_KEYS } from '@features/graph/logic';
 import { createGraphPrefs } from './graphPrefs';
+import { TRASH_PREF_KEYS, createTrashPrefs } from './trashPrefs';
 
 /**
  * 自动保存防抖的读写注入。
@@ -81,6 +82,7 @@ export const useSettingsStore = defineStore('settings', () => {
     graphHops, graphThreshold, graphColorBy, graphShowOrphans, graphShowDangling, applySaved, setGraphHops,
     setGraphThreshold, setGraphColorBy, setGraphShowOrphans, setGraphShowDangling,
   } = createGraphPrefs();
+  const { trashExpireDays, trashAutoExpire, applySaved: applyTrashSaved, setTrashExpireDays, setTrashAutoExpire } = createTrashPrefs();
   /** 未接线时的回退值；接线后对外展示值以编辑器 store 为准（见 autosaveDelayMs）。 */
   const autosaveFallbackMs = ref(AUTOSAVE_DEFAULT_MS);
   const autosaveScope = shallowRef<AutosaveScope | null>(null);
@@ -96,11 +98,12 @@ export const useSettingsStore = defineStore('settings', () => {
     applyTheme(theme.value);
     systemThemeSync.sync();
     try {
-      const stored = await preferenceGet([PREF_FONT_SIZE, PREF_ZOOM, ...GRAPH_PREF_KEYS]);
+      const stored = await preferenceGet([PREF_FONT_SIZE, PREF_ZOOM, ...GRAPH_PREF_KEYS, ...TRASH_PREF_KEYS]);
       fontSize.value = clampStored(fontSize.value, stored.values[PREF_FONT_SIZE], FONT_SIZE_MIN, FONT_SIZE_MAX);
       zoom.value = clampStored(zoom.value, stored.values[PREF_ZOOM], ZOOM_MIN, ZOOM_MAX);
       applyEditorAppearance({ fontSize: fontSize.value, zoom: zoom.value });
       applySaved(stored.values);
+      applyTrashSaved(stored.values);
     } catch (err) {
       console.warn('外观设置读取失败，使用默认值', asKpError(err).message);
     }
@@ -159,6 +162,7 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     isOpen, theme, fontSize, zoom, autosaveDelayMs, showHidden,
     graphHops, graphThreshold, graphColorBy, graphShowOrphans, graphShowDangling,
+    trashExpireDays, trashAutoExpire, setTrashExpireDays, setTrashAutoExpire,
     configureVaultScope, configureAutosave, loadVaultScope, setShowHidden,
     open, close, init, setTheme, toggleTheme, setFontSize, setZoom, setAutosaveDelay,
     setGraphHops, setGraphThreshold, setGraphColorBy, setGraphShowOrphans, setGraphShowDangling,

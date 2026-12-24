@@ -21,6 +21,7 @@ const settings = useSettingsStore();
 const {
   isOpen, theme, fontSize, zoom, autosaveDelayMs, showHidden,
   graphHops, graphThreshold, graphColorBy, graphShowOrphans, graphShowDangling,
+  trashExpireDays, trashAutoExpire,
 } = storeToRefs(settings);
 
 /** 「关于」只读信息：打开面板时取一次 system_info；失败回退 catalog 默认文本（不阻塞设置页）。 */
@@ -69,6 +70,8 @@ function onGraphColorBy(event: Event): void {
 }
 function onGraphShowOrphans(event: Event): void { settings.setGraphShowOrphans((event.target as HTMLInputElement).checked); }
 function onGraphShowDangling(event: Event): void { settings.setGraphShowDangling((event.target as HTMLInputElement).checked); }
+function onTrashExpireDays(event: Event): void { settings.setTrashExpireDays(Number((event.target as HTMLInputElement).value)); }
+function onTrashAutoExpire(event: Event): void { settings.setTrashAutoExpire((event.target as HTMLInputElement).checked); }
 function persistAttachment(): void {
   void saveAttachmentSettings({ policy: attachmentPolicy.value, dir: normalizeAttachmentDir(attachmentDir.value) })
     .catch((err: unknown) => { console.warn('附件设置保存失败', asKpError(err).message); });
@@ -147,6 +150,13 @@ function onAttachmentDir(event: Event): void {
             </template>
             <template v-else-if="item.wired === 'graphShowDangling'">
               <input class="kp-settings__control" data-testid="settings-graph-show-dangling" type="checkbox" :checked="graphShowDangling" @change="onGraphShowDangling">
+            </template>
+            <template v-else-if="item.wired === 'trashExpireDays'">
+              <input class="kp-settings__control" data-testid="settings-trash-expire-days" type="number" min="1" max="3650" :value="trashExpireDays" @change="onTrashExpireDays">
+              <span class="kp-settings__unit">天</span>
+            </template>
+            <template v-else-if="item.wired === 'trashAutoExpire'">
+              <input class="kp-settings__control" data-testid="settings-trash-auto-expire" type="checkbox" :checked="trashAutoExpire" @change="onTrashAutoExpire">
             </template>
             <template v-else>
               <span class="kp-settings__default" :data-testid="`setting-default-${item.id}`">默认值：{{ item.defaultText }}</span>
