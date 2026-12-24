@@ -77,6 +77,7 @@ fn scalar(pool: &crate::storage::pool::DbPool, sql: &str) -> i64 {
 
 #[test]
 fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
+    use crate::commands::trash_index::{delete_changes, restore_changes};
     use crate::index_engine::full_index;
     use crate::index_watch::{apply_changes, Change};
     use kp_domain::file_ops::delete_path;
@@ -113,13 +114,9 @@ fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
     );
 
     delete_path(root, "folder/A.md", false).expect("移入回收站");
-    apply_changes(
-        &pool,
-        root,
-        &[Change::Removed("folder/A.md".into())],
-        |_| {},
-    )
-    .expect("增量删除");
+    let removals = delete_changes(&pool, "folder/A.md").expect("查删除索引路径");
+    assert_eq!(removals, vec![Change::Removed("folder/A.md".into())]);
+    apply_changes(&pool, root, &removals, |_| {}).expect("增量删除");
     assert_eq!(
         scalar(&pool, "SELECT count(*) FROM link WHERE status='resolved'"),
         0
@@ -145,13 +142,9 @@ fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
         .clone();
     let restored = restore_trash(root, &id, &RestorePolicy::Fail).expect("恢复");
     assert_eq!(restored.rel_path, "folder/A.md");
-    apply_changes(
-        &pool,
-        root,
-        &[Change::Created(restored.rel_path.clone())],
-        |_| {},
-    )
-    .expect("增量恢复");
+    let created = restore_changes(root, &restored.rel_path).expect("查恢复索引路径");
+    assert_eq!(created, vec![Change::Created("folder/A.md".into())]);
+    apply_changes(&pool, root, &created, |_| {}).expect("增量恢复");
     assert_eq!(
         fs::read(root.join("folder/A.md")).unwrap(),
         before,
@@ -172,4 +165,48 @@ fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
         ),
         1
     );
+}
+#[test]
+fn deterministic_delete_and_restore_change_sets_include_directory_subtrees() {
+    use crate::commands::trash_index::{delete_changes, restore_changes};
+    use crate::index_engine::full_index;
+    use crate::index_watch::{apply_changes, Change};
+    use kp_domain::trash_manifest::read_manifest;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("bulk/sub")).unwrap();
+    std::fs::write(root.join("bulk/a.md"), "# a").unwrap();
+    std::fs::write(root.join("bulk/sub/b.md"), "# b").unwrap();
+    let pool = crate::storage::index::open(root).expect("建索引库");
+    full_index(&pool, root, |_, _| {}).expect("首次索引");
+    kp_domain::file_ops::delete_path(root, "bulk", true).expect("移入回收站");
+    let removed = delete_changes(&pool, "bulk").expect("查子树删除路径");
+    assert_eq!(
+        removed,
+        vec![
+            Change::Removed("bulk/a.md".into()),
+            Change::Removed("bulk/sub/b.md".into()),
+        ]
+    );
+    apply_changes(&pool, root, &removed, |_| {}).expect("增量删除目录");
+    assert_eq!(scalar(&pool, "SELECT count(*) FROM file"), 0);
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    let restored =
+        kp_domain::trash_restore::restore_trash(root, &id, &RestorePolicy::Fail).expect("恢复目录");
+    let created = restore_changes(root, &restored.rel_path).expect("查子树恢复路径");
+    assert_eq!(
+        created,
+        vec![
+            Change::Created("bulk/a.md".into()),
+            Change::Created("bulk/sub/b.md".into()),
+        ]
+    );
+    apply_changes(&pool, root, &created, |_| {}).expect("增量恢复目录");
+    assert_eq!(scalar(&pool, "SELECT count(*) FROM file"), 2);
 }

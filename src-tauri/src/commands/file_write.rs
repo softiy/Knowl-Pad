@@ -168,13 +168,20 @@ pub async fn file_move(
 /// 删除 = 软删除，移入回收站（FR-FILE-30；完整回收站流程属 M7）。
 #[tauri::command]
 pub async fn file_delete(
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
     args: FileDeleteArgs,
 ) -> Result<DeleteResult, KpError> {
     let root = root_of(&state)?;
+    let pool = state.index_db();
+    let app_for_sync = app.clone();
     let (rel_path, recursive) = (args.rel_path, args.recursive);
     let outcome = tauri::async_runtime::spawn_blocking(move || {
-        file_ops::delete_path(&root, &rel_path, recursive)
+        let outcome = file_ops::delete_path(&root, &rel_path, recursive)?;
+        if let Some(pool) = pool.as_ref() {
+            super::trash_index::sync_deleted(&app_for_sync, pool, &root, &outcome.rel_path);
+        }
+        Ok::<_, AppError>(outcome)
     })
     .await
     .map_err(join_error)?
