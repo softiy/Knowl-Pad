@@ -106,16 +106,28 @@ pub fn append_intent(root: &Path, record: &TrashRecord) -> Result<(), AppError> 
     append_raw(root, &intent_line(record)?)
 }
 
-pub fn append_commit(root: &Path, id: &str) -> Result<(), AppError> {
+fn append_event(root: &Path, id: &str, kind: &str) -> Result<(), AppError> {
     let _guard = MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     prepare_append(root)?;
-    append_raw(root, &ref_line("commit", id)?)
+    append_raw(root, &ref_line(kind, id)?)
+}
+
+pub fn append_commit(root: &Path, id: &str) -> Result<(), AppError> {
+    append_event(root, id, "commit")
 }
 
 pub fn append_abort(root: &Path, id: &str) -> Result<(), AppError> {
-    let _guard = MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    prepare_append(root)?;
-    append_raw(root, &ref_line("abort", id)?)
+    append_event(root, id, "abort")
+}
+
+/// 恢复成功后移出回收站清单。
+pub fn append_restore(root: &Path, id: &str) -> Result<(), AppError> {
+    append_event(root, id, "restore")
+}
+
+/// 彻底删除（单删/清空/过期）成功后移出回收站清单。
+pub fn append_purge(root: &Path, id: &str) -> Result<(), AppError> {
+    append_event(root, id, "purge")
 }
 
 /// 启动恢复：只有 intent 时按实体实况补 commit / abort；无法判定的保留并告警，不删数据。

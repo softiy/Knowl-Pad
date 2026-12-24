@@ -126,6 +126,9 @@ pub(crate) fn activate_vault(
     state.set_root(Some(prepared.root.clone()));
     state.set_current_vault_id(vault_id);
 
+    // FR-TRASH-07：打开（含恢复）Vault 后跑一次过期清理；失败不阻断打开。
+    crate::commands::trash::cleanup_on_open(state);
+
     // FR-VAULT-06：记住本次打开的 Vault，供下次启动恢复
     if let (Some(id), Some(global)) = (vault_id, state.global_db()) {
         if let Err(err) = crate::storage::global::set_last_vault(&global, id) {

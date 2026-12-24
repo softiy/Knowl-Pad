@@ -24,6 +24,12 @@ pub enum AppError {
     FileNotFound(String),
     #[error("目标已存在：{0}")]
     FileExists(String),
+    /// PRD §5.2 / FR-TRASH-04：恢复目标被占用；`context` 的两条路径经 Debug 只入日志。
+    #[error("恢复目标已存在：{target_rel_path}。请选择「恢复为新名称」或「恢复到其他位置」")]
+    TrashRestoreConflict {
+        original_rel_path: String,
+        target_rel_path: String,
+    },
     #[error("文件已被外部修改，请选择处理方式：{0}")]
     WriteConflict(String),
     #[error("文件被外部程序占用：{0}")]
@@ -96,6 +102,7 @@ impl AppError {
             Self::InvalidFilename(_) => "E_INVALID_FILENAME",
             Self::FileNotFound(_) => "E_FILE_NOT_FOUND",
             Self::FileExists(_) => "E_FILE_EXISTS",
+            Self::TrashRestoreConflict { .. } => "E_TRASH_RESTORE_CONFLICT",
             Self::WriteConflict(_) => "E_WRITE_CONFLICT",
             Self::FileLocked(_) => "E_FILE_LOCKED",
             Self::PermissionDenied(_) => "E_PERMISSION_DENIED",
@@ -167,6 +174,7 @@ impl AppError {
             Self::InvalidFilename(_) => "InvalidFilename",
             Self::FileNotFound(_) => "FileNotFound",
             Self::FileExists(_) => "FileExists",
+            Self::TrashRestoreConflict { .. } => "TrashRestoreConflict",
             Self::WriteConflict(_) => "WriteConflict",
             Self::FileLocked(_) => "FileLocked",
             Self::PermissionDenied(_) => "PermissionDenied",
