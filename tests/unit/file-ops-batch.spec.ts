@@ -42,8 +42,9 @@ describe('目录批删除 UI 链路（FR-TRASH-10 / D-68）', () => {
     const [rel, recursive, opId] = mBatch.mock.calls[0];
     expect([rel, recursive]).toEqual(['dir', true]);
     expect(typeof opId).toBe('string');
-    expect(batchDeleteState.operationId).toBe(opId);
+    expect(batchDeleteState.operationId).toBeNull();
     emit?.({ operationId: opId, phase: 'moving', done: 2, total: 5 });
+    expect(batchDeleteState.operationId).toBe(opId);
     expect(batchDeleteState.done).toBe(2);
     expect(batchDeleteState.total).toBe(5);
     resolve({ relPath: 'dir', trashedCount: 5 });
@@ -62,6 +63,8 @@ describe('目录批删除 UI 链路（FR-TRASH-10 / D-68）', () => {
     const pending = ops.submit();
     await vi.waitFor(() => expect(mBatch).toHaveBeenCalledTimes(1));
     const opId = mBatch.mock.calls[0][2];
+    emit?.({ operationId: opId, phase: 'moving', done: 0, total: 1 });
+    expect(batchDeleteState.operationId).toBe(opId);
     const cancelling = (await import('@features/file-tree/stores/fileOpsBatch')).cancelDirectoryBatch();
     await vi.waitFor(() => expect(mCancel).toHaveBeenCalledWith(opId));
     reject({ code: 'E_CANCELLED', message: '操作已取消' });
