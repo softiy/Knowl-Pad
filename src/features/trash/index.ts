@@ -1,0 +1,1 @@
+export { useTrashStore } from './store';

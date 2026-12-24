@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Ribbon（FR-LAYOUT-02）：只放**真实存在**的入口 —— 文件树、搜索、标签、设置。
- * 图谱 / 回收站视图在 M5 不存在，按 D-44 同口径登记去向（不造占位按钮）。
+ * 图谱入口由 M6 交付；回收站入口由 M7（D-68 / D-50）接入真实视图。
  *
  * 三个开关都按「已打开」高亮（aria-pressed）：搜索/标签是**开关**（再点一次关闭），
  * 右侧面板按钮 ▥ 只在反链可见时高亮 —— 三者在同一时刻至多一个可见（单右栏 dock）。
@@ -15,12 +15,15 @@ const props = defineProps<{
   tagsOpen?: boolean;
   /** 图谱视图当前是否可见（FR-LAYOUT-02 的图谱入口）。 */
   graphOpen?: boolean;
+  /** 回收站视图当前是否可见（FR-LAYOUT-02 的回收站入口）。 */
+  trashOpen?: boolean;
 }>();
 const emit = defineEmits<{
   toggleSidebar: [];
   search: [];
   tags: [];
   graph: [];
+  trash: [];
   settings: [];
   toggleRight: [];
 }>();
@@ -32,6 +35,7 @@ const emit = defineEmits<{
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-search" :aria-pressed="props.searchOpen === true" title="搜索（Mod+Shift+F；再点一次关闭）" @click="emit('search')">⌕</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-tags" :aria-pressed="props.tagsOpen === true" title="标签（Mod+Shift+T；再点一次关闭）" @click="emit('tags')">＃</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-graph" :aria-pressed="props.graphOpen === true" title="知识图谱（再点一次关闭）" @click="emit('graph')">◈</button>
+    <button type="button" class="kp-ribbon__btn" data-testid="ribbon-trash" :aria-pressed="props.trashOpen === true" title="回收站" @click="emit('trash')">♻</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-right" :aria-pressed="props.rightPanelVisible" title="右侧面板（反链；再点一次关闭）" @click="emit('toggleRight')">▥</button>
     <button type="button" class="kp-ribbon__btn" data-testid="ribbon-settings" title="设置" @click="emit('settings')">⚙</button>
   </nav>
