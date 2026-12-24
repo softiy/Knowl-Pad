@@ -190,3 +190,61 @@ fn commit_append_failure_rolls_back_entries_including_empty_dirs() {
         "提交失败回滚也必须保留空目录"
     );
 }
+
+#[test]
+fn normal_pending_directory_is_not_misclassified_as_a_batch() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::create_dir_all(root.join("bulk")).unwrap();
+    fs::write(root.join("bulk/keep.md"), "keep").unwrap();
+    let rec = TrashRecord {
+        id: "normal-1".to_string(),
+        original_rel_path: "bulk".to_string(),
+        is_dir: true,
+        deleted_at_ms: 1,
+        trash_rel_path: ".knowlpad/trash/2024-01/normal-1-bulk".to_string(),
+        batch: false,
+    };
+    append_intent(root, &rec).unwrap();
+    fs::create_dir_all(root.join(&rec.trash_rel_path)).unwrap();
+    fs::write(root.join(&rec.trash_rel_path).join("keep.md"), "old").unwrap();
+    let report = recover_manifest(root).unwrap();
+    assert!(report.aborted.is_empty(), "普通 pending 不得被当半批回滚");
+    assert!(!report.warnings.is_empty(), "两边都在必须告警并保留");
+    assert_eq!(
+        fs::read_to_string(root.join("bulk/keep.md")).unwrap(),
+        "keep"
+    );
+    assert!(
+        root.join(&rec.trash_rel_path).is_dir(),
+        "回收站实体不得被擅动"
+    );
+}
+
+#[test]
+fn commit_failure_on_top_level_empty_directory_restores_the_root() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let bulk = root.join("bulk");
+    fs::create_dir_all(&bulk).unwrap();
+    let mp = manifest_path(root);
+    let mut sabotaged = false;
+    let err = delete_batch(
+        root,
+        "bulk",
+        true,
+        &mut |phase, done, total| {
+            if phase == BatchPhase::Moving && done == total && !sabotaged {
+                sabotaged = true;
+                fs::remove_file(&mp).unwrap();
+                fs::create_dir(&mp).unwrap();
+            }
+        },
+        &|| false,
+        &|| true,
+    )
+    .unwrap_err();
+    assert!(!err.code().is_empty());
+    assert!(bulk.is_dir(), "空的顶层目录在回滚后必须重新存在");
+    assert_eq!(fs::read_dir(&bulk).unwrap().count(), 0);
+}

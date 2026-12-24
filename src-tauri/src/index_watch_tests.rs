@@ -963,8 +963,17 @@ fn stale_removed_event_keeps_a_file_that_exists_again() {
     full_index(&pool, &root, |_, _| {}).expect("首次索引");
     assert_eq!(fts_hits(&pool, "恢复词", "a.md"), 1);
 
-    crate::index_watch::apply_changes(&pool, &root, &[Change::Removed("a.md".into())], |_| {})
-        .expect("迟到 Removed 应用于仍存在的磁盘文件");
+    let events = std::cell::RefCell::new(Vec::new());
+    crate::index_watch::apply_changes(&pool, &root, &[Change::Removed("a.md".into())], |e| {
+        events.borrow_mut().extend_from_slice(e);
+    })
+    .expect("迟到 Removed 应用于仍存在的磁盘文件");
     assert!(file_meta(&pool, "a.md").is_some(), "文件仍在就必须保索引行");
     assert_eq!(fts_hits(&pool, "恢复词", "a.md"), 1);
+    let events = events.into_inner();
+    assert!(
+        events.iter().all(|e| !matches!(e, Change::Removed(_))),
+        "不得再把迟到的 Removed 发布给 UI"
+    );
+    assert!(events.iter().any(|e| matches!(e, Change::Modified(_))));
 }

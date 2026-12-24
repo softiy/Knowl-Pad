@@ -118,6 +118,18 @@ fn index_changed_file(
     Ok(())
 }
 
+/// 恢复/取消回滚后，watcher 可能还排着一个迟到的 Removed；磁盘文件已回来就转为 Modified，
+/// 同时用于写库和 on_event，避免旧事件把已恢复的 UI 树节点删掉。
+fn normalize_stale_removals(root: &Path, changes: &[Change]) -> Vec<Change> {
+    changes
+        .iter()
+        .map(|c| match c {
+            Change::Removed(rel) if root.join(rel).is_file() => Change::Modified(rel.clone()),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 /// 处理一批变更：增量写库 → 事件回调 → 一次裁决与计数重算。
 pub fn apply_changes<F: Fn(&[Change])>(
     pool: &DbPool,
@@ -125,7 +137,7 @@ pub fn apply_changes<F: Fn(&[Change])>(
     changes: &[Change],
     on_event: F,
 ) -> Result<(), AppError> {
-    let changes_owned: Vec<Change> = changes.to_vec();
+    let changes_owned = normalize_stale_removals(root, changes);
     let root_owned = root.to_path_buf();
     let write = pool.with_writer(move |conn| {
         // 用 Transaction 而不是手工 execute_batch("BEGIN")：闭包里任何 `?` 提前返回时
@@ -216,7 +228,8 @@ pub fn apply_changes<F: Fn(&[Change])>(
             // **只有写库成功才告诉前端"文件已更新"**：此前无论成败都发事件，
             // 于是 UI 按"事件到了"去刷新，读到的却还是旧索引（搜索/反链/悬空全旧），
             // 而徽标仍显示"就绪" —— 失败对用户与 CI 都不可见。
-            on_event(changes);
+            let event_changes = normalize_stale_removals(root, changes);
+            on_event(&event_changes);
             Ok(())
         }
         Err(err) => {

@@ -62,10 +62,12 @@ describe('目录批删除 UI 链路（FR-TRASH-10 / D-68）', () => {
     const pending = ops.submit();
     await vi.waitFor(() => expect(mBatch).toHaveBeenCalledTimes(1));
     const opId = mBatch.mock.calls[0][2];
-    await (await import('@features/file-tree/stores/fileOpsBatch')).cancelDirectoryBatch();
-    expect(mCancel).toHaveBeenCalledWith(opId);
+    const cancelling = (await import('@features/file-tree/stores/fileOpsBatch')).cancelDirectoryBatch();
+    await vi.waitFor(() => expect(mCancel).toHaveBeenCalledWith(opId));
     reject({ code: 'E_CANCELLED', message: '操作已取消' });
     await pending;
+    await cancelling;
+    expect(mCancel).toHaveBeenCalledWith(opId);
     expect(hoisted.pathRemoved).not.toHaveBeenCalled();
     expect(ops.dialog).toBeNull();
     expect(ops.notice).toContain('已取消批量删除');

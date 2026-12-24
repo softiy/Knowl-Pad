@@ -50,6 +50,8 @@ pub(crate) fn rollback_processed(
     total: u64,
     on_progress: &mut dyn FnMut(BatchPhase, u64, u64),
 ) -> Result<(), AppError> {
+    // 顶层的空目录不在 processed 里；提交阶段 remove_dir_all 后也必须由回滚重建它。
+    fs::create_dir_all(original)?;
     on_progress(BatchPhase::RollingBack, 0, total);
     let mut done = 0u64;
     for p in processed.iter().rev() {
