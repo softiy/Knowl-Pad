@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// M7 真实窗口回收站 E2E：release + clean profile + CDP 驱动文件树删除/回收站恢复/冲突/彻底删除。
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+const argv = process.argv.slice(2); const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const exe = path.resolve(arg('--exe', 'target/release/knowl-pad.exe')); const jsonOut = arg('--json', '');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ps = (c) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', c], { encoding: 'utf8' }).trim();
+if (!existsSync(exe)) { console.error('release exe not found: ' + exe); process.exit(2); }
+if (ps("@(Get-Process -Name knowl-pad -ErrorAction SilentlyContinue).Count") !== '0') { console.error('knowl-pad already running'); process.exit(2); }
+let root = '', child = null, ws = null; let realConfig = '', profileBackup = '', swapped = false, installed = false;
+const restoreProfile = async () => { if (!realConfig) return; if (!swapped) { if (installed) rmSync(realConfig, { recursive: true, force: true }); return; } for (let i = 0; i < 20; i += 1) { try { rmSync(realConfig, { recursive: true, force: true }); renameSync(profileBackup, realConfig); swapped = false; return; } catch { await sleep(200); } } console.error('PROFILE_RESTORE_FAILED ' + profileBackup); process.exitCode = 1; };
+const cleanup = async () => { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } };
+const report = { probe: 'M7 trash UI E2E', date: new Date().toISOString(), passed: false, steps: [], error: null };
+const mark = (name, detail = '') => report.steps.push({ name, ok: true, detail });
+try {
+  root = mkdtempSync(path.join(os.tmpdir(), 'kp-m7-trash-e2e-')); const appExe = path.join(root, 'knowl-pad.exe'); copyFileSync(exe, appExe);
+  const localApp = path.join(root, 'local'); realConfig = path.join(process.env.APPDATA || '', 'com.knowlpad.desktop'); const vault = path.join(root, 'vault'); if (!process.env.APPDATA) throw new Error('APPDATA missing'); const bc = path.join(root, 'profile-backup'); profileBackup = path.join(bc, 'com.knowlpad.desktop');
+  if (existsSync(realConfig)) { mkdirSync(bc, { recursive: true }); renameSync(realConfig, profileBackup); swapped = true; }
+  mkdirSync(realConfig, { recursive: true }); installed = true; mkdirSync(localApp, { recursive: true }); mkdirSync(vault, { recursive: true }); mkdirSync(path.join(vault, 'archive'), { recursive: true });
+  writeFileSync(path.join(vault, 'alpha.md'), '# Alpha\n\n星河独有 [[beta]] [[gamma]]\n\n#trashprobe\n');
+  writeFileSync(path.join(vault, 'beta.md'), '# Beta\n\nbeta 原内容 [[alpha]]\n\n#trashprobe\n');
+  writeFileSync(path.join(vault, 'gamma.md'), '# Gamma\n\ngamma 原内容\n');
+  writeFileSync(path.join(vault, 'archive', '.keep'), '');
+  const db = new DatabaseSync(path.join(realConfig, 'global.db'));
+  db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
+  db.prepare('INSERT INTO meta(key,value) VALUES(?,?)').run('schema_version', '1'); db.prepare('INSERT INTO vault(abs_path,display_name,last_opened,pinned,trust_level) VALUES(?,?,?,0,?)').run(vault, 'm7-e2e', Date.now(), 'trusted'); db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1'); db.close();
+  const port = await new Promise((resolve, reject) => { const s = createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+  child = spawn(appExe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=*`, WEBVIEW2_USER_DATA_FOLDER: path.join(localApp, 'webview2') }, stdio: 'ignore' });
+  const waitFor = async (fn, ms, label) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch { /* retry */ } await sleep(200); } throw new Error('timeout: ' + label); };
+  const page = await waitFor(async () => { const ls = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); return ls.find((t) => t.type === 'page' && /tauri\.localhost/.test(t.url)) || ls.find((t) => t.type === 'page'); }, 30000, 'cdp page');
+  ws = new WebSocket(page.webSocketDebuggerUrl); let seq = 0; const pending = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); } };
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  const send = (method, params = {}) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
+  const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error('page exception: ' + JSON.stringify(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)); return r.result?.value; };
+  await send('Runtime.enable');
+  await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'workspace');
+  await waitFor(async () => (await ev(`window.__TAURI_INTERNALS__.invoke('index_status')`))?.ready === true, 60000, 'index ready'); await sleep(2000);
+  const inv = (cmd, args) => ev(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}${args === undefined ? '' : ', ' + JSON.stringify({ args })})`);
+  const click = async (sel) => await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e)return false; e.click(); return true;})()`);
+  const exists = (sel) => ev(`!!document.querySelector(${JSON.stringify(sel)})`);
+  const searchTotal = async (q) => (await inv('search_fulltext', { query: q, options: {}, page: { offset: 0, limit: 20 } })).total;
+  const rowExists = (name) => ev(`[...document.querySelectorAll('[data-testid="tree-row"]')].some(r=>r.textContent.includes(${JSON.stringify(name)}))`);
+  if ((await searchTotal('星河独有')) !== 1) throw new Error('baseline search missing');
+  const deleteViaTree = async (name) => {
+    await waitFor(() => rowExists(name), 5000, 'tree row ' + name);
+    const clicked = await ev(`(()=>{const row=[...document.querySelectorAll('[data-testid="tree-row"]')].find(r=>r.textContent.includes(${JSON.stringify(name)})); if(!row)return false; row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20})); return true;})()`); if (!clicked) throw new Error('contextmenu failed');
+    await waitFor(async () => await ev(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='删除')`), 5000, 'context delete');
+    await ev(`(()=>{[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='删除').click(); return true;})()`);
+    await waitFor(() => exists('[data-testid="fileops-dialog"]'), 5000, 'fileops dialog'); await sleep(300);
+    if (!(await click('[data-testid="fileops-submit"]'))) throw new Error('fileops submit missing');
+    await waitFor(async () => !(await exists('[data-testid="fileops-dialog"]')), 10000, 'fileops dialog closed');
+  };
+  const openTrash = async () => { await click('[data-testid="ribbon-trash"]'); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'trash view'); };
+  const closeTrash = async () => { await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'trash closed'); };
+  const trashIds = async () => (await inv('trash_list', { page: 1 })).items.map((x) => x.trashId);
+  const restoreBtn = (id) => ev(`(()=>{const b=[...document.querySelectorAll('[data-testid^="trash-restore-"]')].find(x=>x.dataset.testid===${JSON.stringify('trash-restore-')} + ${JSON.stringify(id)}); if(!b)return false; b.click(); return true;})()`);
+
+  await deleteViaTree('alpha.md');
+  if (existsSync(path.join(vault, 'alpha.md'))) throw new Error('alpha still on disk after UI delete');
+  if ((await searchTotal('星河独有')) !== 0) throw new Error('deleted alpha still searchable');
+  if (await rowExists('alpha.md')) throw new Error('file tree row still exists after delete');
+  mark('UI 文件树删除：磁盘/搜索/文件树均隐藏 alpha');
+  await openTrash(); mark('ribbon-trash 打开回收站视图');
+  let ids = await trashIds(); if (ids.length !== 1) throw new Error('trash list not 1 after delete');
+  if (!(await restoreBtn(ids[0]))) throw new Error('restore button missing');
+  await waitFor(() => existsSync(path.join(vault, 'alpha.md')), 10000, 'alpha restored');
+  await waitFor(async () => (await trashIds()).length === 0, 5000, 'trash empty after restore');
+  await closeTrash(); await waitFor(() => rowExists('alpha.md'), 5000, 'alpha row back'); if ((await searchTotal('星河独有')) !== 1) throw new Error('restored alpha not searchable');
+  mark('UI 恢复 alpha：磁盘/搜索/文件树回来');
+
+  await deleteViaTree('beta.md'); writeFileSync(path.join(vault, 'beta.md'), '# 新 Beta\n\n外部新建\n'); await sleep(500);
+  await openTrash(); ids = await trashIds(); if (!(await restoreBtn(ids[0]))) throw new Error('beta restore button missing');
+  await waitFor(() => exists('[data-testid="trash-conflict"]'), 5000, 'conflict dialog');
+  const cf = await ev(`document.querySelector('[data-testid="trash-conflict"]').innerText`); if (!cf.includes('恢复为新名称') || !cf.includes('恢复到其他位置') || !cf.includes('取消')) throw new Error('conflict three options missing');
+  await click('[data-testid="trash-conflict-rename"]'); await waitFor(async () => !(await exists('[data-testid="trash-conflict"]')), 5000, 'conflict closed');
+  if (!existsSync(path.join(vault, 'beta 1.md'))) throw new Error('renameNew restore file missing'); if (!readFileSync(path.join(vault, 'beta.md'), 'utf8').includes('新 Beta')) throw new Error('conflict overwrote new beta');
+  await closeTrash(); mark('UI 冲突：三选项可见，选重命名保留新 beta 并得到 beta 1.md');
+
+  await deleteViaTree('gamma.md'); writeFileSync(path.join(vault, 'gamma.md'), '# 冲突 Gamma\n'); await sleep(300); await openTrash(); ids = await trashIds(); if (!(await restoreBtn(ids[0]))) throw new Error('gamma restore button missing');
+  await waitFor(() => exists('[data-testid="trash-conflict"]'), 5000, 'gamma conflict'); await click('[data-testid="trash-conflict-relocate"]');
+  await waitFor(() => exists('[data-testid="trash-relocate-dir"]'), 5000, 'relocate input'); await ev(`(()=>{const el=document.querySelector('[data-testid="trash-relocate-dir"]'); el.value='archive'; el.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`);
+  await click('[data-testid="trash-relocate-confirm"]'); await waitFor(() => existsSync(path.join(vault, 'archive', 'gamma.md')), 5000, 'gamma relocated'); await closeTrash(); mark('UI 冲突：选择其他位置 archive 恢复 gamma.md');
+
+  await deleteViaTree('alpha.md'); await openTrash(); ids = await trashIds(); const id = ids[0];
+  await click(`[data-testid="trash-delete-${id}"]`); await waitFor(() => exists('[data-testid="trash-confirm-delete"]'), 3000, 'delete confirm'); await click('[data-testid="trash-confirm-delete-cancel"]'); await waitFor(async () => !(await exists('[data-testid="trash-confirm-delete"]')), 3000, 'delete cancel dialog closed');
+  if (!(await exists(`[data-testid="trash-delete-${id}"]`))) throw new Error('cancel removed item');
+  await click(`[data-testid="trash-delete-${id}"]`); await waitFor(() => exists('[data-testid="trash-confirm-delete"]'), 3000, 'delete confirm2'); await click('[data-testid="trash-confirm-delete-yes"]');
+  await waitFor(async () => (await trashIds()).length === 0, 5000, 'permanent delete removed from list'); if (existsSync(path.join(vault, 'alpha.md'))) throw new Error('permanent alpha still exists');
+  mark('UI 彻底删除：取消不删，确认后磁盘物理删除且清单移除'); await closeTrash();
+  report.passed = true;
+} catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
+finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }

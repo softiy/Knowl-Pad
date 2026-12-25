@@ -1,0 +1,38 @@
+{
+  "probe": "M7 trash UI E2E",
+  "date": "2026-12-25T02:45:43.546Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "UI 文件树删除：磁盘/搜索/文件树均隐藏 alpha",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ribbon-trash 打开回收站视图",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 恢复 alpha：磁盘/搜索/文件树回来",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 冲突：三选项可见，选重命名保留新 beta 并得到 beta 1.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 冲突：选择其他位置 archive 恢复 gamma.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 彻底删除：取消不删，确认后磁盘物理删除且清单移除",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null
+}
