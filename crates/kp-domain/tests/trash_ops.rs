@@ -396,3 +396,36 @@ fn append_restore_failure_rolls_back_the_renamed_file_to_trash() {
     assert!(root.join(&rec.trash_rel_path).exists());
     assert!(read_manifest(root).unwrap().items.contains_key(&rec.id));
 }
+
+#[test]
+fn permanent_delete_works_for_directory_and_attachment_entities() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed(
+        root,
+        "d",
+        "folder",
+        true,
+        1,
+        ".knowlpad/trash/2024-01/d-folder",
+        "D",
+    );
+    seed(
+        root,
+        "pic",
+        "assets/pic.png",
+        false,
+        2,
+        ".knowlpad/trash/2024-01/pic-pic.png",
+        "PNG",
+    );
+    assert!(root
+        .join(".knowlpad/trash/2024-01/d-folder/sub/y.txt")
+        .exists());
+    delete_permanently(root, "d").unwrap();
+    assert!(!root.join(".knowlpad/trash/2024-01/d-folder").exists());
+    assert!(root.join(".knowlpad/trash/2024-01/pic-pic.png").exists());
+    delete_permanently(root, "pic").unwrap();
+    assert!(!root.join(".knowlpad/trash/2024-01/pic-pic.png").exists());
+    assert_eq!(list_trash(root, None).unwrap().total, 0);
+}

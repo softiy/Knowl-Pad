@@ -62,6 +62,7 @@ try {
   const openTrash = async () => { await click('[data-testid="ribbon-trash"]'); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'trash view'); };
   const closeTrash = async () => { await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'trash closed'); };
   const trashIds = async () => (await inv('trash_list', { page: 1 })).items.map((x) => x.trashId);
+  const trashFileOf = (id) => { const lines = readFileSync(path.join(vault, '.knowlpad', 'trash', 'manifest.json'), 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x)); const rec = [...lines].reverse().find((x) => x.kind === 'intent' && x.id === id); if (!rec) throw new Error('no manifest record for ' + id); return path.join(vault, rec.trashRelPath); };
   const restoreBtn = (id) => ev(`(()=>{const b=[...document.querySelectorAll('[data-testid^="trash-restore-"]')].find(x=>x.dataset.testid===${JSON.stringify('trash-restore-')} + ${JSON.stringify(id)}); if(!b)return false; b.click(); return true;})()`);
 
   await deleteViaTree('alpha.md');
@@ -95,11 +96,14 @@ try {
   await click('[data-testid="trash-relocate-confirm"]'); await waitFor(() => existsSync(path.join(vault, 'archive', 'gamma.md')), 5000, 'gamma relocated'); await closeTrash(); mark('UI 冲突：选择其他位置 archive 恢复 gamma.md');
 
   await deleteViaTree('alpha.md'); await openTrash(); ids = await trashIds(); const id = ids[0];
-  await click(`[data-testid="trash-delete-${id}"]`); await waitFor(() => exists('[data-testid="trash-confirm-delete"]'), 3000, 'delete confirm'); await click('[data-testid="trash-confirm-delete-cancel"]'); await waitFor(async () => !(await exists('[data-testid="trash-confirm-delete"]')), 3000, 'delete cancel dialog closed');
-  if (!(await exists(`[data-testid="trash-delete-${id}"]`))) throw new Error('cancel removed item');
+  const tp = trashFileOf(id); if (!existsSync(tp)) throw new Error('trash file missing before confirm');
+  await click(`[data-testid="trash-delete-${id}"]`); await waitFor(() => exists('[data-testid="trash-confirm-delete"]'), 3000, 'delete confirm');
+  const confirmText = await ev(`document.querySelector('[data-testid="trash-confirm-delete"]').innerText`); if (!confirmText.includes('不可恢复') || !confirmText.includes('alpha.md')) throw new Error('confirm dialog missing irreversible warning/path: ' + confirmText);
+  await click('[data-testid="trash-confirm-delete-cancel"]'); await waitFor(async () => !(await exists('[data-testid="trash-confirm-delete"]')), 3000, 'delete cancel dialog closed');
+  if (!(await exists(`[data-testid="trash-delete-${id}"]`))) throw new Error('cancel removed item'); if (!existsSync(tp)) throw new Error('cancel removed trash file');
   await click(`[data-testid="trash-delete-${id}"]`); await waitFor(() => exists('[data-testid="trash-confirm-delete"]'), 3000, 'delete confirm2'); await click('[data-testid="trash-confirm-delete-yes"]');
-  await waitFor(async () => (await trashIds()).length === 0, 5000, 'permanent delete removed from list'); if (existsSync(path.join(vault, 'alpha.md'))) throw new Error('permanent alpha still exists');
-  mark('UI 彻底删除：取消不删，确认后磁盘物理删除且清单移除'); await closeTrash();
+  await waitFor(async () => (await trashIds()).length === 0, 5000, 'permanent delete removed from list'); if (existsSync(path.join(vault, 'alpha.md')) || existsSync(tp)) throw new Error('permanent alpha still exists');
+  mark('UI 彻底删除：确认框有不可恢复提示；取消后回收站实体仍在，确认后磁盘物理删除且清单移除'); await closeTrash();
   report.passed = true;
 } catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }
