@@ -1,10 +1,10 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-25T02:45:43.546Z",
+  "date": "2026-12-25T02:46:27.636Z",
   "passed": true,
   "steps": [
     {
-      "name": "UI 文件树删除：磁盘/搜索/文件树均隐藏 alpha",
+      "name": "UI 文件树删除：磁盘/搜索/图谱/标签/文件树均隐藏 alpha",
       "ok": true,
       "detail": ""
     },
@@ -14,7 +14,7 @@
       "detail": ""
     },
     {
-      "name": "UI 恢复 alpha：磁盘/搜索/文件树回来",
+      "name": "UI 恢复 alpha：磁盘/搜索/图谱/标签/文件树回来",
       "ok": true,
       "detail": ""
     },

@@ -46,6 +46,9 @@ try {
   const searchTotal = async (q) => (await inv('search_fulltext', { query: q, options: {}, page: { offset: 0, limit: 20 } })).total;
   const rowExists = (name) => ev(`[...document.querySelectorAll('[data-testid="tree-row"]')].some(r=>r.textContent.includes(${JSON.stringify(name)}))`);
   if ((await searchTotal('星河独有')) !== 1) throw new Error('baseline search missing');
+  const graph0 = (await inv('graph_full', {})).nodeCount;
+  const tag0 = (await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length;
+  if (!(graph0 >= 3) || tag0 !== 2) throw new Error('baseline graph/tag missing ' + graph0 + '/' + tag0);
   const deleteViaTree = async (name) => {
     await waitFor(() => rowExists(name), 5000, 'tree row ' + name);
     const clicked = await ev(`(()=>{const row=[...document.querySelectorAll('[data-testid="tree-row"]')].find(r=>r.textContent.includes(${JSON.stringify(name)})); if(!row)return false; row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20})); return true;})()`); if (!clicked) throw new Error('contextmenu failed');
@@ -64,14 +67,18 @@ try {
   if (existsSync(path.join(vault, 'alpha.md'))) throw new Error('alpha still on disk after UI delete');
   if ((await searchTotal('星河独有')) !== 0) throw new Error('deleted alpha still searchable');
   if (await rowExists('alpha.md')) throw new Error('file tree row still exists after delete');
-  mark('UI 文件树删除：磁盘/搜索/文件树均隐藏 alpha');
+  if (!((await inv('graph_full', {})).nodeCount < graph0)) throw new Error('graph still shows deleted alpha');
+  if ((await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length !== tag0 - 1) throw new Error('tag probe still counts deleted alpha');
+  mark('UI 文件树删除：磁盘/搜索/图谱/标签/文件树均隐藏 alpha');
   await openTrash(); mark('ribbon-trash 打开回收站视图');
   let ids = await trashIds(); if (ids.length !== 1) throw new Error('trash list not 1 after delete');
   if (!(await restoreBtn(ids[0]))) throw new Error('restore button missing');
   await waitFor(() => existsSync(path.join(vault, 'alpha.md')), 10000, 'alpha restored');
   await waitFor(async () => (await trashIds()).length === 0, 5000, 'trash empty after restore');
   await closeTrash(); await waitFor(() => rowExists('alpha.md'), 5000, 'alpha row back'); if ((await searchTotal('星河独有')) !== 1) throw new Error('restored alpha not searchable');
-  mark('UI 恢复 alpha：磁盘/搜索/文件树回来');
+  if ((await inv('graph_full', {})).nodeCount !== graph0) throw new Error('graph nodes not restored');
+  if ((await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length !== tag0) throw new Error('tag probe not restored');
+  mark('UI 恢复 alpha：磁盘/搜索/图谱/标签/文件树回来');
 
   await deleteViaTree('beta.md'); writeFileSync(path.join(vault, 'beta.md'), '# 新 Beta\n\n外部新建\n'); await sleep(500);
   await openTrash(); ids = await trashIds(); if (!(await restoreBtn(ids[0]))) throw new Error('beta restore button missing');
