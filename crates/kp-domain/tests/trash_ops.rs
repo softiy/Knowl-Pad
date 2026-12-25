@@ -243,3 +243,28 @@ fn cleanup_expired_keeps_thirty_day_boundary_and_younger_items() {
     assert!(root.join(".knowlpad/trash/2024-01/new-new.md").exists());
     assert_eq!(list_trash(root, None).unwrap().total, 1);
 }
+
+#[test]
+fn restore_target_dir_rejects_escape_and_missing_dir_without_moving_entity() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("notes")).unwrap();
+    fs::write(root.join("notes/A.md"), "旧").unwrap();
+    move_to_trash(root, &root.join("notes/A.md"), "notes/A.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    for bad in ["../evil", "notes/../../evil", "missing-dir"] {
+        let result = restore_trash(root, &id, &RestorePolicy::TargetDir(bad.to_string()));
+        assert!(result.is_err(), "targetDir={bad} 必须被拒：{result:?}");
+        assert!(
+            read_manifest(root).unwrap().items.contains_key(&id),
+            "失败不得移出清单"
+        );
+        assert!(!root.join("notes/A.md").exists(), "失败不得留下半恢复");
+    }
+}
