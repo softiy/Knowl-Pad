@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // M7 真实窗口回收站 E2E：release + clean profile + CDP 驱动文件树删除/回收站恢复/冲突/彻底删除。
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,6 +128,11 @@ try {
   if (readFileSync(path.join(vault, 'folder', 'A.md'), 'utf8') !== acBody) throw new Error('AC01 restored bytes differ');
   const backAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (!backAc01) throw new Error('AC01 file_tree missing after restore');
   mark('AC-TRASH-01 精确夹具：Tauri file_delete → 四域隐藏 → trash_restore → 四域/字节/引用方恢复');
+  await sleep(500);
+  const logDir = path.join(realConfig, 'logs'); const logText = existsSync(logDir) ? readdirSync(logDir).filter((n) => n.startsWith('knowl-pad.log')).map((n) => readFileSync(path.join(logDir, n), 'utf8')).join('\n') : '';
+  if (!logText.trim()) throw new Error('SEC-09 runtime log file missing/empty');
+  for (const secret of ['星河独有', '真索引独有', 'trashprobe', '甲'.repeat(20)]) if (logText.includes(secret)) throw new Error('SEC-09 log leaked sensitive marker');
+  report.logAudit = { bytes: logText.length, lines: logText.split('\n').filter(Boolean).length, leakedMarkers: 0 }; mark('SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏');
   report.passed = true;
 } catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }
