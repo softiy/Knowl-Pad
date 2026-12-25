@@ -1,7 +1,9 @@
 //! M7 领域层回收站清单/恢复/彻底删除判据（D-68 §5.3.8.1）。
 use kp_domain::file_trash::move_to_trash;
 use kp_domain::trash_list::list_trash;
-use kp_domain::trash_manifest::{append_commit, append_intent, read_manifest, TrashRecord};
+use kp_domain::trash_manifest::{
+    append_commit, append_intent, manifest_path, read_manifest, TrashRecord,
+};
 use kp_domain::trash_remove::{cleanup_expired, delete_permanently, empty_trash};
 use kp_domain::trash_restore::{restore_trash, RestorePolicy};
 use std::fs;
@@ -267,4 +269,130 @@ fn restore_target_dir_rejects_escape_and_missing_dir_without_moving_entity() {
         );
         assert!(!root.join("notes/A.md").exists(), "失败不得留下半恢复");
     }
+}
+
+#[test]
+fn rename_new_uses_next_free_suffix_for_unicode_and_directory_conflict() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("notes")).unwrap();
+    fs::write(root.join("notes/笔记.md"), "旧 Unicode 正文").unwrap();
+    move_to_trash(root, &root.join("notes/笔记.md"), "notes/笔记.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    fs::write(root.join("notes/笔记.md"), "新 Unicode 正文").unwrap();
+    fs::write(root.join("notes/笔记 1.md"), "占位").unwrap();
+    let restored = restore_trash(root, &id, &RestorePolicy::RenameNew).unwrap();
+    assert_eq!(restored.rel_path, "notes/笔记 2.md");
+    assert!(restored.renamed);
+    assert_eq!(
+        fs::read_to_string(root.join("notes/笔记 2.md")).unwrap(),
+        "旧 Unicode 正文"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("notes/笔记.md")).unwrap(),
+        "新 Unicode 正文"
+    );
+
+    fs::create_dir_all(root.join("目录/sub")).unwrap();
+    fs::write(root.join("目录/meta.txt"), "旧目录内容").unwrap();
+    move_to_trash(root, &root.join("目录"), "目录", true).unwrap();
+    let dir_id = read_manifest(root)
+        .unwrap()
+        .items
+        .values()
+        .find(|r| r.is_dir)
+        .unwrap()
+        .id
+        .clone();
+    fs::create_dir_all(root.join("目录")).unwrap();
+    fs::write(root.join("目录/new.txt"), "新目录占位").unwrap();
+    let restored = restore_trash(root, &dir_id, &RestorePolicy::RenameNew).unwrap();
+    assert_eq!(restored.rel_path, "目录 1");
+    assert!(restored.renamed);
+    assert_eq!(
+        fs::read_to_string(root.join("目录 1/meta.txt")).unwrap(),
+        "旧目录内容"
+    );
+    assert!(root.join("目录/new.txt").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn rename_new_and_fail_treat_case_variants_as_occupied_on_windows() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("A.md"), "旧").unwrap();
+    move_to_trash(root, &root.join("A.md"), "A.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    fs::write(root.join("a.md"), "新").unwrap();
+    assert_eq!(
+        restore_trash(root, &id, &RestorePolicy::Fail)
+            .unwrap_err()
+            .code(),
+        "E_TRASH_RESTORE_CONFLICT"
+    );
+    fs::write(root.join("a 1.md"), "占位").unwrap();
+    let restored = restore_trash(root, &id, &RestorePolicy::RenameNew).unwrap();
+    assert_eq!(restored.rel_path, "A 2.md");
+    assert_eq!(fs::read_to_string(root.join("A 2.md")).unwrap(), "旧");
+    assert_eq!(fs::read_to_string(root.join("a.md")).unwrap(), "新");
+}
+
+#[test]
+fn target_dir_conflict_refuses_without_overwriting_or_consuming_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("archive")).unwrap();
+    fs::write(root.join("A.md"), "旧").unwrap();
+    move_to_trash(root, &root.join("A.md"), "A.md", false).unwrap();
+    let id = read_manifest(root)
+        .unwrap()
+        .items
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    fs::write(root.join("archive/A.md"), "新占位").unwrap();
+    let err = restore_trash(root, &id, &RestorePolicy::TargetDir("archive".into())).unwrap_err();
+    assert_eq!(err.code(), "E_TRASH_RESTORE_CONFLICT");
+    assert_eq!(
+        fs::read_to_string(root.join("archive/A.md")).unwrap(),
+        "新占位"
+    );
+    assert!(read_manifest(root).unwrap().items.contains_key(&id));
+    assert!(!root.join("A.md").exists());
+}
+
+#[test]
+fn append_restore_failure_rolls_back_the_renamed_file_to_trash() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("A.md"), "旧").unwrap();
+    move_to_trash(root, &root.join("A.md"), "A.md", false).unwrap();
+    let rec = read_manifest(root)
+        .unwrap()
+        .items
+        .values()
+        .next()
+        .unwrap()
+        .clone();
+    let lock = manifest_path(root).with_extension("lock");
+    fs::remove_file(&lock).unwrap();
+    fs::create_dir(&lock).unwrap();
+    assert!(restore_trash(root, &rec.id, &RestorePolicy::Fail).is_err());
+    assert!(!root.join("A.md").exists());
+    assert!(root.join(&rec.trash_rel_path).exists());
+    assert!(read_manifest(root).unwrap().items.contains_key(&rec.id));
 }

@@ -25,6 +25,7 @@ try {
   writeFileSync(path.join(vault, 'alpha.md'), '# Alpha\n\n星河独有 [[beta]] [[gamma]]\n\n#trashprobe\n');
   writeFileSync(path.join(vault, 'beta.md'), '# Beta\n\nbeta 原内容 [[alpha]]\n\n#trashprobe\n');
   writeFileSync(path.join(vault, 'gamma.md'), '# Gamma\n\ngamma 原内容\n');
+  const betaOrig = readFileSync(path.join(vault, 'beta.md'), 'utf8');
   writeFileSync(path.join(vault, 'archive', '.keep'), '');
   const db = new DatabaseSync(path.join(realConfig, 'global.db'));
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
@@ -85,7 +86,7 @@ try {
   await waitFor(() => exists('[data-testid="trash-conflict"]'), 5000, 'conflict dialog');
   const cf = await ev(`document.querySelector('[data-testid="trash-conflict"]').innerText`); if (!cf.includes('恢复为新名称') || !cf.includes('恢复到其他位置') || !cf.includes('取消')) throw new Error('conflict three options missing');
   await click('[data-testid="trash-conflict-rename"]'); await waitFor(async () => !(await exists('[data-testid="trash-conflict"]')), 5000, 'conflict closed');
-  if (!existsSync(path.join(vault, 'beta 1.md'))) throw new Error('renameNew restore file missing'); if (!readFileSync(path.join(vault, 'beta.md'), 'utf8').includes('新 Beta')) throw new Error('conflict overwrote new beta');
+  if (readFileSync(path.join(vault, 'beta 1.md'), 'utf8') !== betaOrig) throw new Error('renameNew restored beta bytes differ from original'); if (readFileSync(path.join(vault, 'beta.md'), 'utf8') !== '# 新 Beta\n\n外部新建\n') throw new Error('conflict overwrote new beta');
   await closeTrash(); mark('UI 冲突：三选项可见，选重命名保留新 beta 并得到 beta 1.md');
 
   await deleteViaTree('gamma.md'); writeFileSync(path.join(vault, 'gamma.md'), '# 冲突 Gamma\n'); await sleep(300); await openTrash(); ids = await trashIds(); if (!(await restoreBtn(ids[0]))) throw new Error('gamma restore button missing');
