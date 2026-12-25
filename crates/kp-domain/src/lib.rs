@@ -32,6 +32,7 @@ pub mod trash_batch;
 mod trash_batch_rollback;
 pub mod trash_list;
 pub mod trash_manifest;
+mod trash_manifest_lock;
 mod trash_manifest_write;
 pub mod trash_remove;
 pub mod trash_restore;

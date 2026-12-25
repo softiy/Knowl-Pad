@@ -171,3 +171,35 @@ fn concurrent_intents_are_whole_lines() {
         state.warnings
     );
 }
+
+#[test]
+fn manifest_append_blocks_when_another_handle_holds_os_file_lock() {
+    use std::fs::OpenOptions;
+    use std::time::Duration;
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    let lock_path = manifest_path(&root).with_extension("lock");
+    std::fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
+    let held = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(&lock_path)
+        .unwrap();
+    held.lock().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let root2 = root.clone();
+    std::thread::spawn(move || {
+        let rec = record("blocked", "blocked.md");
+        let result = append_intent(&root2, &rec);
+        let _ = tx.send(result);
+    });
+    assert!(
+        rx.recv_timeout(Duration::from_millis(300)).is_err(),
+        "持锁期间另一个句柄的 append 必须阻塞"
+    );
+    drop(held);
+    rx.recv_timeout(Duration::from_secs(5))
+        .expect("释放 OS 锁后 append 必须继续")
+        .expect("append should succeed after lock released");
+}

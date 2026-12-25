@@ -3,6 +3,7 @@ use crate::error::AppError;
 use crate::trash_manifest::{
     is_legacy_array, manifest_error, manifest_path, read_manifest, TrashRecord,
 };
+use crate::trash_manifest_lock::lock_manifest;
 use serde_json::Value;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -102,12 +103,14 @@ fn append_raw(root: &Path, line: &str) -> Result<(), AppError> {
 /// 先追加 intent 并 fsync；调用方必须在返回成功后才移动实体。
 pub fn append_intent(root: &Path, record: &TrashRecord) -> Result<(), AppError> {
     let _guard = MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = lock_manifest(root)?;
     prepare_append(root)?;
     append_raw(root, &intent_line(record)?)
 }
 
 fn append_event(root: &Path, id: &str, kind: &str) -> Result<(), AppError> {
     let _guard = MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = lock_manifest(root)?;
     prepare_append(root)?;
     append_raw(root, &ref_line(kind, id)?)
 }
