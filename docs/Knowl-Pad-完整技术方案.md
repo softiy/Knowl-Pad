@@ -2857,6 +2857,8 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
 > **`dangerousDisableAssetCspModification: false`**：保持 Tauri 自动为 `asset:` 协议追加 CSP 白名单的行为。若设为 `true`，需手工维护 asset 协议白名单，易漏配导致图片无法显示。
 >
 > **M7 实施状态（D-68，2026-12-23）**：上面是已裁定的 CSP 目标值；当前 `tauri.conf.json` 仍含 `gitee.com` 与 data:/blob:，要在 M7-4 收紧并跑正向回归、AC-SEC-02/03 实测后才算达标。
+>
+> **2026-12-25 更新**：CSP 已按上表收紧。AC-SEC-03 两轮探针发现 WebView2 进程约 5 分钟一次 `substrate.office.com` 背景 sign-in HTTPS 外连（绕过 CDP/代理，仅进程级 TCP 可见）；生产 `additionalBrowserArgs` 增加未公开的 `msOneAuthWAM` 后，第 3 轮 10 分钟探针 CDP/代理/TCP 均 0 外连并通过。证据与 flag 风险见 [M7安全验收证据-2026-12-24.md](./history/M7安全验收证据-2026-12-24.md)。
 
 ### 9.2 第 2 层：路径与文件系统边界
 
