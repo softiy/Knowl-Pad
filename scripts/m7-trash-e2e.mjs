@@ -104,6 +104,30 @@ try {
   await click(`[data-testid="trash-delete-${id}"]`); await waitFor(() => exists('[data-testid="trash-confirm-delete"]'), 3000, 'delete confirm2'); await click('[data-testid="trash-confirm-delete-yes"]');
   await waitFor(async () => (await trashIds()).length === 0, 5000, 'permanent delete removed from list'); if (existsSync(path.join(vault, 'alpha.md')) || existsSync(tp)) throw new Error('permanent alpha still exists');
   mark('UI 彻底删除：确认框有不可恢复提示；取消后回收站实体仍在，确认后磁盘物理删除且清单移除'); await closeTrash();
+
+  // AC-TRASH-01 exact fixture via production Tauri commands (200 字, 5 出链, 10 入链).
+  mkdirSync(path.join(vault, 'folder'), { recursive: true });
+  for (let i = 0; i < 5; i += 1) writeFileSync(path.join(vault, `out${i}.md`), '目标');
+  for (let i = 0; i < 10; i += 1) writeFileSync(path.join(vault, `in${i}.md`), '[[A]]');
+  const acBody = '# A\n\n' + '甲'.repeat(200) + '\n\n' + [0, 1, 2, 3, 4].map((i) => `[[out${i}]]`).join(' ') + '\n\n#trashprobe\n\n真索引独有\n';
+  writeFileSync(path.join(vault, 'folder', 'A.md'), acBody); const inBefore = readFileSync(path.join(vault, 'in0.md'), 'utf8');
+  await waitFor(async () => (await searchTotal('真索引独有')) === 1, 15000, 'AC01 exact fixture indexed');
+  const g1 = (await inv('graph_full', {})).nodeCount; const t1 = (await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length;
+  const hasAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (!hasAc01) throw new Error('AC01 file_tree missing A.md before delete');
+  const acDel = await inv('file_delete', { relPath: 'folder/A.md', recursive: false }); if (acDel.trashedCount !== 1) throw new Error('AC01 file_delete result ' + JSON.stringify(acDel));
+  if ((await searchTotal('真索引独有')) !== 0) throw new Error('AC01 deleted A still searchable');
+  if ((await inv('graph_full', {})).nodeCount >= g1) throw new Error('AC01 deleted A still in graph');
+  if ((await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length !== t1 - 1) throw new Error('AC01 deleted A still counted by tag');
+  const goneAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (goneAc01) throw new Error('AC01 file_tree still has A.md after delete');
+  if (readFileSync(path.join(vault, 'in0.md'), 'utf8') !== inBefore) throw new Error('AC01 referring file bytes changed');
+  ids = await trashIds(); if (ids.length !== 1) throw new Error('AC01 trash list not 1: ' + ids.length);
+  const acRestored = await inv('trash_restore', { trashId: ids[0], onConflict: 'fail' }); if (acRestored.relPath !== 'folder/A.md' || acRestored.renamed) throw new Error('AC01 restore result ' + JSON.stringify(acRestored));
+  await waitFor(async () => (await searchTotal('真索引独有')) === 1, 10000, 'AC01 exact fixture restored search');
+  if ((await inv('graph_full', {})).nodeCount !== g1) throw new Error('AC01 graph not restored');
+  if ((await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length !== t1) throw new Error('AC01 tag not restored');
+  if (readFileSync(path.join(vault, 'folder', 'A.md'), 'utf8') !== acBody) throw new Error('AC01 restored bytes differ');
+  const backAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (!backAc01) throw new Error('AC01 file_tree missing after restore');
+  mark('AC-TRASH-01 精确夹具：Tauri file_delete → 四域隐藏 → trash_restore → 四域/字节/引用方恢复');
   report.passed = true;
 } catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }
