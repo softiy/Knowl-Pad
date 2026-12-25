@@ -1,6 +1,6 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-25T03:41:30.892Z",
+  "date": "2026-12-25T03:42:42.182Z",
   "passed": true,
   "steps": [
     {
@@ -37,7 +37,17 @@
       "name": "AC-TRASH-01 精确夹具：Tauri file_delete → 四域隐藏 → trash_restore → 四域/字节/引用方恢复",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏",
+      "ok": true,
+      "detail": ""
     }
   ],
-  "error": null
+  "error": null,
+  "logAudit": {
+    "bytes": 2444,
+    "lines": 18,
+    "leakedMarkers": 0
+  }
 }
