@@ -59,6 +59,15 @@ for (const key of Object.keys(csp)) if (!(key in wantCsp)) failures.push('CSP �
 if (conf.app?.withGlobalTauri !== false) failures.push('withGlobalTauri 必须为 false');
 if (conf.app?.security?.dangerousDisableAssetCspModification !== false) failures.push('禁止关闭 asset CSP 自动追加');
 
+// AC-SEC-03：WebView2 的 Microsoft 背景 sign-in 会绕过 CDP/代理；M7 加 msOneAuthWAM 后 10 分钟探针 TCP 外连为 0。
+// 该 flag 一旦被删，AC-SEC-03 的进程级证据会复发；所以把生产配置写入门禁，而不是只靠探针记忆。
+const mainWindow = (conf.app?.windows ?? []).find((w) => w.label === 'main');
+const browserArgs = String(mainWindow?.additionalBrowserArgs ?? '');
+const disabledFeatures = (browserArgs.match(/--disable-features=([^\s]+)/)?.[1] ?? '').split(',').filter(Boolean);
+if (!disabledFeatures.includes('msOneAuthWAM')) {
+  failures.push('main additionalBrowserArgs 的 --disable-features 必须含 msOneAuthWAM（AC-SEC-03 / M7）');
+}
+
 if (failures.length) {
   console.error('❌ Capabilities/CSP 白名单审计失败：');
   for (const f of failures) console.error('   - ' + f);

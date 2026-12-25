@@ -1,14 +1,14 @@
 {
-  "date": "2026-12-24T03:38:03.456Z",
+  "date": "2026-12-25T02:22:37.799Z",
   "probe": "AC-SEC-03",
   "profile": "release exe; clean seeded profile (temporary swap of APPDATA config, restored by finally); 100 notes; proxy-forced WebView2; CDP Network + proxy capture + process TCP sampling (state 2 Listen and 100 Bound excluded)",
   "exe": "C:\\DSHpro\\Knowl_Pad\\target\\release\\knowl-pad.exe",
   "noteCount": 100,
   "remoteImageCount": 100,
-  "monitorStartedAt": "2026-12-24T03:28:03.427Z",
-  "monitorEndedAt": "2026-12-24T03:38:03.456Z",
+  "monitorStartedAt": "2026-12-25T02:12:37.767Z",
+  "monitorEndedAt": "2026-12-25T02:22:37.801Z",
   "elapsedSeconds": 600,
-  "passed": false,
+  "passed": true,
   "failures": [],
   "opCounts": {
     "invoke:baseline": 1,
@@ -18,14 +18,14 @@
     "ui:tags": 1,
     "ui:trash": 1,
     "invoke:edit": 1,
-    "invoke:search_fulltext": 477,
-    "invoke:quick_open": 96,
-    "invoke:note_read": 477,
+    "invoke:search_fulltext": 475,
+    "invoke:quick_open": 95,
+    "invoke:note_read": 475,
     "ui:search-query": 29,
     "ui:graph-loop": 10,
     "ui:tags-loop": 7,
     "invoke:edit-loop": 20,
-    "invoke:tag_tree": 96,
+    "invoke:tag_tree": 95,
     "invoke:tag_notes": 95,
     "invoke:graph_local": 95,
     "invoke:edit-restore": 1
@@ -52,23 +52,15 @@
   "cdp": {
     "externalRequests": [],
     "webSocketUrls": [],
-    "internalHttpRequestCount": 2448
+    "internalHttpRequestCount": 2439
   },
   "proxyRequests": [],
   "tcp": {
-    "samples": 96,
+    "samples": 95,
     "errors": 0,
-    "candidateAppSamples": 96,
-    "candidateWebSamples": 96,
-    "external": [
-      {
-        "at": "2026-12-24T03:33:01.103Z",
-        "remote": "2603:1046:c11:804::2:443",
-        "pid": 3360,
-        "state": 5,
-        "kind": "web"
-      }
-    ]
+    "candidateAppSamples": 95,
+    "candidateWebSamples": 95,
+    "external": []
   },
-  "cycles": 477
+  "cycles": 475
 }

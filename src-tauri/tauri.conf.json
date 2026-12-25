@@ -40,7 +40,7 @@
         "height": 800,
         "minWidth": 640,
         "minHeight": 480,
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --in-process-gpu --enable-low-end-device-mode"
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,msOneAuthWAM --autoplay-policy=no-user-gesture-required --in-process-gpu --enable-low-end-device-mode"
       }
     ]
   },
