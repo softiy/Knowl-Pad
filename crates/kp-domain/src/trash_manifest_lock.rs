@@ -17,6 +17,7 @@ pub(crate) fn lock_manifest(root: &Path) -> Result<ManifestLock, AppError> {
     }
     let file = OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(path)?;

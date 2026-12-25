@@ -182,6 +182,7 @@ fn manifest_append_blocks_when_another_handle_holds_os_file_lock() {
     std::fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
     let held = OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(&lock_path)

@@ -38,6 +38,36 @@ fn cleanup_on_open_uses_default_30_days_without_global_db() {
 }
 
 #[test]
+fn cleanup_on_open_honors_days_and_auto_expire_switch() {
+    use crate::storage::global;
+    use std::sync::Arc;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_path_buf();
+    let day = 86_400_000i64;
+    let now = now_ms();
+    seed(&root, "old7", "old7.md", now - 8 * day);
+    seed(&root, "new7", "new7.md", now - 6 * day);
+    let config = tempfile::tempdir().unwrap();
+    let gpool = Arc::new(global::open(config.path()).expect("建全局库"));
+    global::set_preference(&gpool, "trash.expireDays", "7").unwrap();
+    global::set_preference(&gpool, "trash.autoExpire", "false").unwrap();
+    let state = AppState::new();
+    state.set_root(Some(root.clone()));
+    state.set_global_db(gpool.clone());
+    cleanup_on_open(&state);
+    assert_eq!(
+        trash_list::list_trash(&root, None).unwrap().total,
+        2,
+        "关闭时完全跳过"
+    );
+    global::set_preference(&gpool, "trash.autoExpire", "true").unwrap();
+    cleanup_on_open(&state);
+    let page = trash_list::list_trash(&root, None).unwrap();
+    assert_eq!(page.total, 1, "7 天设置立即生效：8 天删、6 天留");
+    assert_eq!(page.items[0].trash_id, "new7");
+}
+
+#[test]
 fn restore_conflict_arg_accepts_three_shapes_and_unknown_is_error() {
     let fail: crate::commands::trash_view::RestoreConflictArg =
         serde_json::from_value(json!("fail")).unwrap();
@@ -77,6 +107,7 @@ fn scalar(pool: &crate::storage::pool::DbPool, sql: &str) -> i64 {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)] // AC 场景本身跨删除/恢复/四域索引断言
 fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
     use crate::commands::trash_index::{delete_changes, restore_changes};
     use crate::index_engine::full_index;
@@ -95,13 +126,53 @@ fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
         fs::write(root.join(&name), "目标").unwrap();
         body.push_str(&format!(" [[out{i}]]"));
     }
+    body.push_str("\n\n#tagprobe\n");
     fs::write(root.join("folder/A.md"), &body).unwrap();
     for i in 0..10 {
         fs::write(root.join(format!("in{i}.md")), "[[A]]").unwrap();
     }
     let before = fs::read(root.join("folder/A.md")).unwrap();
+    let in_before = fs::read(root.join("in0.md")).unwrap();
     let pool = crate::storage::index::open(root).expect("建索引库");
     full_index(&pool, root, |_, _| {}).expect("首次索引");
+    let state = crate::state::AppState::new();
+    state.set_root(Some(root.to_path_buf()));
+    state.set_index_db(Some(std::sync::Arc::new(
+        crate::storage::index::open(root).expect("建查询状态索引库"),
+    )));
+    let search_total = || -> i64 {
+        crate::commands::search_index::search_fulltext_impl(
+            &state,
+            crate::commands::search::SearchFulltextArgs {
+                query: "甲".to_string(),
+                options: Default::default(),
+                page: Default::default(),
+            },
+        )
+        .expect("search")
+        .total
+    };
+    let graph_nodes = || -> usize {
+        match crate::commands::graph::graph_full_impl(
+            &state,
+            crate::commands::graph_view::GraphFullArgs::default(),
+        )
+        .expect("graph")
+        {
+            crate::commands::graph_view::GraphFullResult::Data(d) => d.node_count,
+            crate::commands::graph_view::GraphFullResult::TooLarge(t) => panic!("too large: {t:?}"),
+        }
+    };
+    let tag_count = || {
+        scalar(
+            &pool,
+            "SELECT COALESCE(SUM(ref_count),0) FROM tag WHERE norm='tagprobe'",
+        )
+    };
+    assert_eq!(search_total(), 1, "删除前搜索可见 A");
+    assert!(graph_nodes() > 0, "删除前图谱可见");
+    assert_eq!(tag_count(), 1, "删除前标签计数含 A");
+    let graph_before = graph_nodes();
     assert_eq!(
         scalar(&pool, "SELECT count(*) FROM link WHERE status='resolved'"),
         15
@@ -132,6 +203,18 @@ fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
             "SELECT count(*) FROM file WHERE rel_path='folder/A.md'"
         ),
         0
+    );
+    assert_eq!(
+        search_total(),
+        0,
+        "删除后搜索不可见 A（AC-TRASH-01/FR-TRASH-09）"
+    );
+    assert!(graph_nodes() < graph_before, "删除后图谱少 A");
+    assert_eq!(tag_count(), 0, "删除后标签计数不计 A");
+    assert_eq!(
+        fs::read(root.join("in0.md")).unwrap(),
+        in_before,
+        "引用方原文不动"
     );
 
     let id = read_manifest(root)
@@ -166,6 +249,10 @@ fn ac_trash_01_delete_and_restore_round_trips_content_and_index_links() {
         ),
         1
     );
+    assert_eq!(search_total(), 1, "恢复后搜索再次命中 A");
+    assert_eq!(graph_nodes(), graph_before, "恢复后图谱回到原节点数");
+    assert_eq!(tag_count(), 1, "恢复后标签计数恢复");
+    assert_eq!(fs::read(root.join("in0.md")).unwrap(), in_before);
 }
 #[test]
 fn deterministic_delete_and_restore_change_sets_include_directory_subtrees() {
@@ -210,4 +297,34 @@ fn deterministic_delete_and_restore_change_sets_include_directory_subtrees() {
     );
     apply_changes(&pool, root, &created, |_| {}).expect("增量恢复目录");
     assert_eq!(scalar(&pool, "SELECT count(*) FROM file"), 2);
+}
+
+#[test]
+fn trash_list_and_restore_survive_index_db_deletion() {
+    use crate::index_engine::full_index;
+    use kp_domain::file_ops::delete_path;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.md"), "# A\n\n待恢复内容\n").unwrap();
+    {
+        let pool = crate::storage::index::open(root).expect("建索引库");
+        full_index(&pool, root, |_, _| {}).expect("首次索引");
+        delete_path(root, "a.md", false).expect("移入回收站");
+    }
+    let index = root.join(crate::storage::INDEX_DB_REL);
+    std::fs::remove_file(&index).expect("删 index.db");
+    for suffix in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", index.display()));
+    }
+    let page = trash_list::list_trash(root, None).expect("索引库没了也能 list");
+    assert_eq!(page.total, 1);
+    let id = page.items[0].trash_id.clone();
+    let restored = kp_domain::trash_restore::restore_trash(root, &id, &RestorePolicy::Fail)
+        .expect("索引库没了也能 restore");
+    assert_eq!(restored.rel_path, "a.md");
+    assert_eq!(
+        std::fs::read_to_string(root.join("a.md")).unwrap(),
+        "# A\n\n待恢复内容\n"
+    );
+    assert_eq!(trash_list::list_trash(root, None).unwrap().total, 0);
 }
