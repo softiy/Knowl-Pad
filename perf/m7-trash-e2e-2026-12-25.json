@@ -1,6 +1,6 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-25T03:42:42.182Z",
+  "date": "2026-12-25T03:44:38.154Z",
   "passed": true,
   "steps": [
     {
@@ -39,12 +39,34 @@
       "detail": ""
     },
     {
+      "name": "AC-SEC-02 真机 CSP：响应头严格（script-src 无 unsafe-eval/inline）；外链 fetch 与 img 被 CSP 阻断并触发违规事件",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "SEC-07 真机导航：https 与 file URL 都被 navigation guard 阻止，窗口仍在原页面",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏",
       "ok": true,
       "detail": ""
     }
   ],
   "error": null,
+  "csp": {
+    "fetchOutcome": "blocked",
+    "violations": [
+      "connect-src",
+      "img-src"
+    ],
+    "hasCsp": true,
+    "scriptHasUnsafeEval": false,
+    "scriptHasUnsafeInline": false,
+    "scriptTokenCount": 132,
+    "cspBytes": 7329
+  },
   "logAudit": {
     "bytes": 2444,
     "lines": 18,
