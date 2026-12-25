@@ -1,0 +1,23 @@
+{
+  "probe": "AC-TRASH-04 real-startup expiry E2E",
+  "date": "2026-12-25T03:37:01.171Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "autoExpire=false 首次真实启动：31 天与 29 天项都保留，不清理",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "autoExpire=true 重启：真实启动清理只删 31 天项、29 天项保留；日志有 deleted_count=1 且无正文",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "改 expireDays=28 即时生效：trash_cleanup_expired 删除 29 天项，清单清空，日志仍无正文",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null
+}
