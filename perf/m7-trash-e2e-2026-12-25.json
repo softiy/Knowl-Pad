@@ -1,6 +1,6 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-26T02:16:19.022Z",
+  "date": "2026-12-26T03:00:35.281Z",
   "passed": true,
   "steps": [
     {
@@ -67,18 +67,23 @@
       "name": "SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "V-TRASH 直接 hash 导航 #/trash 打开回收站，关闭后回 #/",
+      "ok": true,
+      "detail": ""
     }
   ],
   "error": null,
   "cspPositive": {
-    "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-ysIk5x%5Cvault%5Casset.png",
+    "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-71h8z3%5Cvault%5Casset.png",
     "naturalWidth": 1,
     "naturalHeight": 1,
     "cspBlockedRemote": false,
     "audio": {
       "ok": true,
       "duration": 0.1,
-      "src": "http://asset.localhost/C%3A%5CUsers%5CSOFTI_~1%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-ysIk5x%5Cvault%5Csound.wav"
+      "src": "http://asset.localhost/C%3A%5CUsers%5CSOFTI_~1%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-71h8z3%5Cvault%5Csound.wav"
     }
   },
   "csp": {

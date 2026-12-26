@@ -73,8 +73,8 @@ try {
     if (!(await click('[data-testid="fileops-submit"]'))) throw new Error('fileops submit missing');
     await waitFor(async () => !(await exists('[data-testid="fileops-dialog"]')), 10000, 'fileops dialog closed');
   };
-  const openTrash = async () => { await click('[data-testid="ribbon-trash"]'); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'trash view'); };
-  const closeTrash = async () => { await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'trash closed'); };
+  const openTrash = async () => { await click('[data-testid="ribbon-trash"]'); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'trash view'); if (!(await ev('location.hash')).includes('/trash')) throw new Error('PERF-03 /trash route hash missing: ' + await ev('location.hash')); };
+  const closeTrash = async () => { await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'trash closed'); await waitFor(async () => !(await ev('location.hash')).includes('/trash'), 3000, 'trash route restored'); };
   const trashIds = async () => (await inv('trash_list', { page: 1 })).items.map((x) => x.trashId);
   const trashFileOf = (id) => { const lines = readFileSync(path.join(vault, '.knowlpad', 'trash', 'manifest.json'), 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x)); const rec = [...lines].reverse().find((x) => x.kind === 'intent' && x.id === id); if (!rec) throw new Error('no manifest record for ' + id); return path.join(vault, rec.trashRelPath); };
   const restoreBtn = (id) => ev(`(()=>{const b=[...document.querySelectorAll('[data-testid^="trash-restore-"]')].find(x=>x.dataset.testid===${JSON.stringify('trash-restore-')} + ${JSON.stringify(id)}); if(!b)return false; b.click(); return true;})()`);
@@ -166,6 +166,7 @@ try {
   if (!logText.trim()) throw new Error('SEC-09 runtime log file missing/empty');
   for (const secret of ['星河独有', '真索引独有', 'trashprobe', '甲'.repeat(20)]) if (logText.includes(secret)) throw new Error('SEC-09 log leaked sensitive marker');
   report.logAudit = { bytes: logText.length, lines: logText.split('\n').filter(Boolean).length, leakedMarkers: 0 }; mark('SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏');
+  await ev(`location.hash='#/trash'`); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'direct /trash route view'); if (!(await ev('location.hash')).includes('/trash')) throw new Error('direct /trash hash missing'); await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'direct /trash close'); await waitFor(async () => !(await ev('location.hash')).includes('/trash'), 3000, 'direct /trash route restored'); mark('V-TRASH 直接 hash 导航 #/trash 打开回收站，关闭后回 #/');
   report.passed = true;
 } catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }

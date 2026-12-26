@@ -88,3 +88,14 @@ describe('App', () => {
     expect(wrapper.text()).not.toContain('Markdown 渲染');
   });
 });
+
+describe('V-TRASH 路由', () => {
+  it('/trash 是真实 name=trash 的懒加载路由，和 / 共用 WorkspaceLayout', () => {
+    const trash = router.resolve('/trash');
+    expect(trash.name).toBe('trash');
+    expect(trash.matched).toHaveLength(1);
+    expect(typeof trash.matched[0].components?.default).toBe('function');
+    const ws = router.resolve('/');
+    expect(trash.matched[0].components?.default).toBe(ws.matched[0].components?.default);
+  });
+});
