@@ -28,7 +28,7 @@ try {
   const betaOrig = readFileSync(path.join(vault, 'beta.md'), 'utf8');
   writeFileSync(path.join(vault, 'asset.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
   const wav = Buffer.alloc(44 + 8820); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8820, 4); wav.write('WAVE', 8); wav.write('fmt ', 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(44100, 24); wav.writeUInt32LE(88200, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8820, 40); writeFileSync(path.join(vault, 'sound.wav'), wav);
-  writeFileSync(path.join(vault, 'pic-note.md'), '# 图片正向\n\n图片正向独有\n\n![本地图](asset.png)\n');
+  writeFileSync(path.join(vault, 'pic-note.md'), '# 图片正向\n\n图片正向独有\n\n![本地图](asset.png)\n\n![[asset.png]]\n');
   writeFileSync(path.join(vault, 'archive', '.keep'), '');
   const db = new DatabaseSync(path.join(realConfig, 'global.db'));
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
@@ -148,6 +148,19 @@ try {
   const href0 = await ev('location.href'); await ev(`location.href='https://example.com/'`); await sleep(800); const href1 = await ev('location.href'); if (href1 !== href0) throw new Error('SEC-07 https navigation not blocked: ' + href1);
   await ev(`location.href='file:///C:/Windows/win.ini'`); await sleep(800); const href2 = await ev('location.href'); if (href2 !== href0) throw new Error('SEC-07 file navigation not blocked: ' + href2);
   mark('SEC-07 真机导航：https 与 file URL 都被 navigation guard 阻止，窗口仍在原页面');
+  await click('[data-testid="unreferenced-attachments"]'); await waitFor(() => exists('[data-testid="unreferenced-dialog"]'), 5000, 'unreferenced dialog');
+  await waitFor(async () => !(await exists('[data-testid="unreferenced-loading"]')), 10000, 'unreferenced loaded');
+  const unrefText = await ev(`document.querySelector('[data-testid="unreferenced-dialog"]').innerText`); if (!unrefText.includes('sound.wav')) throw new Error('FR-ATTACH-09 unreferenced sound.wav missing'); if (unrefText.includes('asset.png')) throw new Error('FR-ATTACH-09 referenced asset.png was mislisted');
+  await ev(`(()=>{window.confirm=()=>true; return true;})()`); await click('[data-testid="unreferenced-delete"]');
+  await waitFor(async () => !JSON.stringify(await inv('attachment_unreferenced_list')).includes('sound.wav'), 10000, 'unreferenced deleted');
+  if (existsSync(path.join(vault, 'sound.wav'))) throw new Error('FR-ATTACH-09 sound.wav still on disk after unreferenced delete');
+  await click('[data-testid="unreferenced-close"]'); await openTrash(); ids = await trashIds(); const sndPage = await inv('trash_list', { page: 1 }); if (!sndPage.items.some((x) => x.originalRelPath === 'sound.wav' && x.sizeBytes === 8864)) throw new Error('FR-ATTACH-09 deleted attachment missing from trash: ' + JSON.stringify(sndPage));
+  if (!(await restoreBtn(sndPage.items.find((x) => x.originalRelPath === 'sound.wav').trashId))) throw new Error('FR-ATTACH-09 attachment restore button missing');
+  await waitFor(() => existsSync(path.join(vault, 'sound.wav')), 10000, 'FR-ATTACH-09 attachment restored'); await closeTrash();
+  if (readFileSync(path.join(vault, 'sound.wav')).length !== 8864) throw new Error('FR-ATTACH-09 restored attachment size wrong');
+  if (!JSON.stringify(await inv('attachment_unreferenced_list')).includes('sound.wav')) throw new Error('FR-ATTACH-09 attachment not unreferenced again after restore');
+  if (!JSON.stringify(await inv('file_tree', {})).includes('sound.wav')) throw new Error('FR-ATTACH-09 restored attachment missing from file tree');
+  mark('FR-ATTACH-09 未引用附件列表：被引用 asset.png 不误列；sound.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来');
   await sleep(500);
   const logDir = path.join(realConfig, 'logs'); const logText = existsSync(logDir) ? readdirSync(logDir).filter((n) => n.startsWith('knowl-pad.log')).map((n) => readFileSync(path.join(logDir, n), 'utf8')).join('\n') : '';
   if (!logText.trim()) throw new Error('SEC-09 runtime log file missing/empty');
