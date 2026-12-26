@@ -104,18 +104,25 @@ describe('TrashView（M7 回收站 UI）', () => {
     expect(api.trashDeletePermanent).toHaveBeenCalledWith('a');
   });
 
-  it('清空回收站也先二次确认', async () => {
+  it('清空回收站也先二次确认，取消不调用，执行中控件禁用', async () => {
     api.trashList.mockResolvedValue(page([item]));
-    api.trashEmpty.mockResolvedValue({ deletedCount: 1 });
+    let resolveEmpty: ((value: { deletedCount: number }) => void) | undefined;
+    api.trashEmpty.mockImplementation(() => new Promise((resolve) => { resolveEmpty = resolve; }));
     const wrapper = mount(TrashView);
     const store = useTrashStore();
     await store.open();
     await flushPromises();
     await wrapper.get('[data-testid="trash-empty"]').trigger('click');
     expect(api.trashEmpty).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="trash-confirm-empty-cancel"]').trigger('click');
+    expect(wrapper.find('[data-testid="trash-confirm-empty"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="trash-empty"]').trigger('click');
     await wrapper.get('[data-testid="trash-confirm-empty-yes"]').trigger('click');
-    await flushPromises();
     expect(api.trashEmpty).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[data-testid="trash-empty"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[data-testid="trash-confirm-empty-yes"]').attributes('disabled')).toBeDefined();
+    resolveEmpty?.({ deletedCount: 1 });
+    await flushPromises();
   });
 
   it('PERF-02：总项 >200 时启用虚拟滚动，只渲染窗口内行且滚动后窗口移动', async () => {
