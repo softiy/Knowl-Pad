@@ -148,6 +148,10 @@ try {
   const href0 = await ev('location.href'); await ev(`location.href='https://example.com/'`); await sleep(800); const href1 = await ev('location.href'); if (href1 !== href0) throw new Error('SEC-07 https navigation not blocked: ' + href1);
   await ev(`location.href='file:///C:/Windows/win.ini'`); await sleep(800); const href2 = await ev('location.href'); if (href2 !== href0) throw new Error('SEC-07 file navigation not blocked: ' + href2);
   mark('SEC-07 真机导航：https 与 file URL 都被 navigation guard 阻止，窗口仍在原页面');
+  await ev(`window.__sec07Hit=0; (()=>{const a=document.createElement('a'); a.href='javascript:window.__sec07Hit=1'; document.body.appendChild(a); a.click(); a.remove(); return true;})()`); await sleep(300); if (await ev('window.__sec07Hit') !== 0) throw new Error('SEC-07 javascript: link executed');
+  await ev(`(()=>{const a=document.createElement('a'); a.href='https://example.com/sec07-anchor'; document.body.appendChild(a); a.click(); a.remove(); return true;})()`); await sleep(800); if ((await ev('location.href')) !== href0) throw new Error('SEC-07 anchor external navigation not blocked');
+  const winOpen = await ev(`(()=>{const w=window.open('https://example.com/sec07-window'); if(w){ w.close(); return 'opened'; } return 'blocked';})()`); if (winOpen === 'opened') throw new Error('SEC-07 window.open opened external window');
+  mark('SEC-07 真机变体：javascript: 链接未执行、https anchor 点击被阻止、window.open 未打开外部窗口');
   await click('[data-testid="unreferenced-attachments"]'); await waitFor(() => exists('[data-testid="unreferenced-dialog"]'), 5000, 'unreferenced dialog');
   await waitFor(async () => !(await exists('[data-testid="unreferenced-loading"]')), 10000, 'unreferenced loaded');
   const unrefText = await ev(`document.querySelector('[data-testid="unreferenced-dialog"]').innerText`); if (!unrefText.includes('sound.wav')) throw new Error('FR-ATTACH-09 unreferenced sound.wav missing'); if (unrefText.includes('asset.png')) throw new Error('FR-ATTACH-09 referenced asset.png was mislisted');

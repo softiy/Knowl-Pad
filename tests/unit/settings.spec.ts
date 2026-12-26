@@ -136,6 +136,24 @@ describe('M7 回收站设置（D-68）', () => {
     expect(store.trashAutoExpire).toBe(false);
     expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'trash.autoExpire': false });
   });
+
+  it('设置面板真控件：修改天数与开关立即改 store 并走同一全局 preference', async () => {
+    const store = useSettingsStore();
+    store.open();
+    const wrapper = mount(SettingsPanel);
+    await flushPromises();
+    const days = wrapper.get('[data-testid="settings-trash-expire-days"]');
+    await days.setValue('7'); await days.trigger('change');
+    expect(store.trashExpireDays).toBe(7);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'trash.expireDays': 7 });
+    const auto = wrapper.get('[data-testid="settings-trash-auto-expire"]');
+    await auto.setValue(false); await auto.trigger('change');
+    expect(store.trashAutoExpire).toBe(false);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'trash.autoExpire': false });
+    await days.setValue('0'); await days.trigger('change');
+    expect(store.trashExpireDays).toBe(30);
+    wrapper.unmount();
+  });
 });
 
 describe('主题系统（FR-SET-20/21）', () => {

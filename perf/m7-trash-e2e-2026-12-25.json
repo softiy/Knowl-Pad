@@ -1,6 +1,6 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-26T03:00:35.281Z",
+  "date": "2026-12-26T03:01:26.713Z",
   "passed": true,
   "steps": [
     {
@@ -59,6 +59,11 @@
       "detail": ""
     },
     {
+      "name": "SEC-07 真机变体：javascript: 链接未执行、https anchor 点击被阻止、window.open 未打开外部窗口",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "FR-ATTACH-09 未引用附件列表：被引用 asset.png 不误列；sound.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来",
       "ok": true,
       "detail": ""
@@ -76,14 +81,14 @@
   ],
   "error": null,
   "cspPositive": {
-    "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-71h8z3%5Cvault%5Casset.png",
+    "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-VylNTS%5Cvault%5Casset.png",
     "naturalWidth": 1,
     "naturalHeight": 1,
     "cspBlockedRemote": false,
     "audio": {
       "ok": true,
       "duration": 0.1,
-      "src": "http://asset.localhost/C%3A%5CUsers%5CSOFTI_~1%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-71h8z3%5Cvault%5Csound.wav"
+      "src": "http://asset.localhost/C%3A%5CUsers%5CSOFTI_~1%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-VylNTS%5Cvault%5Csound.wav"
     }
   },
   "csp": {
