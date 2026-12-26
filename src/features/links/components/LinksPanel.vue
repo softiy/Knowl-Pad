@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import BacklinkPanel from './BacklinkPanel.vue';
 import RewriteConfirmDialog from './RewriteConfirmDialog.vue';
+import LinkFormatDialog from './LinkFormatDialog.vue';
 import NoteContextPanel from './NoteContextPanel.vue';
 import UnlinkedMentionsPanel from './UnlinkedMentionsPanel.vue';
 import { useLinksStore } from '../stores/links';
@@ -161,6 +162,11 @@ onUnmounted(() => links.dispose());
     <details class="kp-links__rewrite">
       <summary>批量改写链接…</summary>
       <RewriteConfirmDialog :rename-from="links.activeRelPath ?? undefined" />
+    </details>
+
+    <details class="kp-links__rewrite" data-testid="link-format-section">
+      <summary>链接格式批量转换…</summary>
+      <LinkFormatDialog />
     </details>
   </aside>
 </template>

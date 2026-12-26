@@ -9,6 +9,7 @@ pub mod file_tree;
 pub mod file_tree_name;
 pub mod find_in_file;
 pub mod fs_atomic;
+pub mod link_format;
 pub mod link_rewrite;
 pub mod link_rewrite_apply;
 pub mod link_rewrite_diff;
