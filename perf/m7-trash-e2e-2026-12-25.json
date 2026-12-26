@@ -1,8 +1,18 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-25T03:44:38.154Z",
+  "date": "2026-12-26T01:59:19.164Z",
   "passed": true,
   "steps": [
+    {
+      "name": "AC-SEC-02 本地图片正向：asset.localhost 图加载 naturalWidth=1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AC-SEC-02 本地音频正向：asset.localhost WAV metadata 加载成功 duration=0.1",
+      "ok": true,
+      "detail": ""
+    },
     {
       "name": "UI 文件树删除：磁盘/搜索/图谱/标签/文件树均隐藏 alpha",
       "ok": true,
@@ -55,6 +65,17 @@
     }
   ],
   "error": null,
+  "cspPositive": {
+    "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-ZRixzV%5Cvault%5Casset.png",
+    "naturalWidth": 1,
+    "naturalHeight": 1,
+    "cspBlockedRemote": false,
+    "audio": {
+      "ok": true,
+      "duration": 0.1,
+      "src": "http://asset.localhost/C%3A%5CUsers%5CSOFTI_~1%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-ZRixzV%5Cvault%5Csound.wav"
+    }
+  },
   "csp": {
     "fetchOutcome": "blocked",
     "violations": [

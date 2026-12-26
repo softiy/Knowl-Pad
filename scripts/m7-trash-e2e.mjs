@@ -26,6 +26,9 @@ try {
   writeFileSync(path.join(vault, 'beta.md'), '# Beta\n\nbeta 原内容 [[alpha]]\n\n#trashprobe\n');
   writeFileSync(path.join(vault, 'gamma.md'), '# Gamma\n\ngamma 原内容\n');
   const betaOrig = readFileSync(path.join(vault, 'beta.md'), 'utf8');
+  writeFileSync(path.join(vault, 'asset.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
+  const wav = Buffer.alloc(44 + 8820); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8820, 4); wav.write('WAVE', 8); wav.write('fmt ', 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(44100, 24); wav.writeUInt32LE(88200, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8820, 40); writeFileSync(path.join(vault, 'sound.wav'), wav);
+  writeFileSync(path.join(vault, 'pic-note.md'), '# 图片正向\n\n图片正向独有\n\n![本地图](asset.png)\n');
   writeFileSync(path.join(vault, 'archive', '.keep'), '');
   const db = new DatabaseSync(path.join(realConfig, 'global.db'));
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
@@ -50,6 +53,17 @@ try {
   const graph0 = (await inv('graph_full', {})).nodeCount;
   const tag0 = (await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length;
   if (!(graph0 >= 3) || tag0 !== 2) throw new Error('baseline graph/tag missing ' + graph0 + '/' + tag0);
+  await click('[data-testid="ribbon-search"]'); await waitFor(() => exists('[data-testid="search-panel"]'), 5000, 'search panel');
+  await ev(`(()=>{const el=document.querySelector('[data-testid="search-input"]'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(el,'图片正向独有'); el.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`);
+  await waitFor(async () => await ev(`document.querySelectorAll('[data-testid="search-result"]').length>0`), 10000, 'image search result'); await click('[data-testid="search-result"]');
+  await waitFor(() => exists('[data-testid="mode-read"]'), 10000, 'editor image note'); await click('[data-testid="mode-read"]');
+  if (await exists('[data-testid="search-close"]')) await click('[data-testid="search-close"]');
+  await waitFor(async () => await ev(`(()=>{const i=document.querySelector('[data-testid="editor-preview"] img'); return !!i && i.complete && i.naturalWidth>0;})()`), 10000, 'local image loaded');
+  const imgInfo = await ev(`(()=>{const i=document.querySelector('[data-testid="editor-preview"] img'); return {src:i.src,naturalWidth:i.naturalWidth,naturalHeight:i.naturalHeight,cspBlockedRemote:!!document.querySelector('.kp-remote-image')};})()`);
+  if (!/asset\.localhost/.test(imgInfo.src) || imgInfo.naturalWidth < 1) throw new Error('AC-SEC-02 local image positive failed: ' + JSON.stringify(imgInfo)); report.cspPositive = imgInfo; mark('AC-SEC-02 本地图片正向：asset.localhost 图加载 naturalWidth=' + imgInfo.naturalWidth);
+  const wavAbs = path.join(vault, 'sound.wav'); const audioInfo = await ev(`new Promise(resolve=>{const a=new Audio(window.__TAURI_INTERNALS__.convertFileSrc(${JSON.stringify(wavAbs)})); let done=false; a.addEventListener('loadedmetadata',()=>{if(!done){done=true; resolve({ok:true,duration:a.duration,src:a.src});}}); a.addEventListener('error',()=>{if(!done){done=true; resolve({ok:false,code:a.error?a.error.code:-1});}}); setTimeout(()=>{if(!done){done=true; resolve({ok:false,timeout:true});}},3000); a.load(); })`);
+  if (!audioInfo.ok) throw new Error('AC-SEC-02 local audio positive failed: ' + JSON.stringify(audioInfo)); report.cspPositive.audio = audioInfo; mark('AC-SEC-02 本地音频正向：asset.localhost WAV metadata 加载成功 duration=' + audioInfo.duration);
+  await click('[data-testid="tab-close"]'); await sleep(300);
   const deleteViaTree = async (name) => {
     await waitFor(() => rowExists(name), 5000, 'tree row ' + name);
     const clicked = await ev(`(()=>{const row=[...document.querySelectorAll('[data-testid="tree-row"]')].find(r=>r.textContent.includes(${JSON.stringify(name)})); if(!row)return false; row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20})); return true;})()`); if (!clicked) throw new Error('contextmenu failed');
