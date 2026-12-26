@@ -9,9 +9,11 @@ pub mod graph_query;
 // 全局库的启动恢复（FR-GLOBAL-01 / DEBT-20）：从 `global` 拆出以守住 CODE-11 的文件长度线
 pub mod global_recovery;
 pub mod index;
+mod index_hash;
 pub mod index_query;
 pub mod index_rebuild;
 pub mod index_schema;
+pub mod link_format_query;
 pub mod link_query;
 pub mod link_query_notes;
 pub mod link_query_types;

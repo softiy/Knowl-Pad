@@ -1582,7 +1582,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **71** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **72** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1647,14 +1647,17 @@ interface KpError {
 - 同名自动编号：`<stem> 1.<ext>`、`<stem> 2.<ext>`…（`stem` 为原文件名去扩展名）；已有任一目标文件存在就递增，**不得覆盖**；最终路径以 `ImportResult.relPath` 为准。
 - `attachment_unreferenced_list`：只列 `deleted=0 AND kind<>note` 的文件，且没有任何 `link`（`dst_file_id=<id>` 且 `status<>'ambiguous'`）引用它；返回按 `relPath` 升序。批量删除前端逐个调用既有 `file_delete`（回收站归 M7，见 D-61）。
 
-#### 5.3.3 链接改写域（4）
+#### 5.3.3 链接改写域（5）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
 | `link_rewrite_preview` | `{ from_ref, to_ref, rename? }` | `RewritePreview` | 预览将改写的文件与处数（FR-FILE-21）。`rename: { from, to }` 时冻结改名规格，供执行阶段与改写合并为同一次可回滚操作 |
 | `link_rewrite_apply` ⚠️ | `{ preview_id, rename? }` | `RewriteResult` | 执行改写（全有或全无）。传入 `rename: { from, to }` 时，**重命名与链接改写属于同一次可回滚操作**（FR-FILE-22、NFR-REL-04） |
+| `link_format_preview` | `{ target_format }` | `LinkFormatPreview` | 只读预览（FR-LINK-23）：把全库可安全转换的 wikilink/embed 切到 `shortest` 或 `fullRelative`；歧义/悬空/锚点/同名候选跳过并列入 skipped，确认用既有 `link_rewrite_apply(preview_id)`（备份/回滚同源） |
 | `link_rewrite_rollback` ⚠️ | `{ operation_id }` | `null` | 从备份回滚指定操作 |
 | `tag_rename_apply` ⚠️ | `{ from_tag, to_tag, preview_id }` | `RewriteResult` | 标签批量重命名（FR-TAG-07） |
+
+> **FR-LINK-23（2026-12-26，M7）**：`LinkFormatPreview` = `previewId`、`targetFormat`（`shortest` | `fullRelative`）、`fileCount`、`spanCount`、`edits`、`skipped`、`createdAtMs`。只读预览后复用 `link_rewrite_apply(previewId)` 与 `link_rewrite_rollback(operationId)`；`targetFormat` 为完整相对路径时生成 `folder/note`（不写 .md），最短形式为唯一可裁决的同名文件（歧义/悬空/锚点/同名候选一律跳过并报告，不猜）。
 
 #### 5.3.4 搜索域（6）
 
@@ -1943,7 +1946,7 @@ interface KpError {
 | `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
-> **统计核对**：9 + 17 + 4 + 6 + 11 + 6 + 5 + 7 + 6 = **71** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。
+> **统计核对**：9 + 17 + 5 + 6 + 11 + 6 + 5 + 7 + 6 = **72** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项，`link_format_preview` 为 FR-LINK-23（M7）补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。
 
 ### 5.4 事件清单
 
@@ -2365,7 +2368,7 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 71 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 72 个 Command 至少 1 个正向 + 1 个错误用例 |
 | **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |

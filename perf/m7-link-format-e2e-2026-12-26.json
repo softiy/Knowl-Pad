@@ -1,0 +1,42 @@
+{
+  "probe": "FR-LINK-23 link format preview/apply/rollback E2E",
+  "date": "2026-12-26T03:45:28.464Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "真机 preview shortest：2 文件 / 3 处；锚点/歧义/悬空逐条 skipped，不含代码块",
+      "ok": true
+    },
+    {
+      "name": "link_rewrite_apply 复用 M4：别名/embed 保留、锚点/代码块未动、备份产生",
+      "ok": true
+    },
+    {
+      "name": "fullRelative 方向：同源 preview→apply 回完整路径；两次 rollback 逐级回到最短与原始内容",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "previewShortest": {
+    "fileCount": 2,
+    "spanCount": 3,
+    "skipped": [
+      "第 1 行：歧义链接不转换",
+      "第 1 行：锚点链接不转换",
+      "第 1 行：悬空链接不转换"
+    ]
+  },
+  "shortest": {
+    "operationId": "op1798256727346-1",
+    "backupDirs": 1
+  },
+  "previewFull": {
+    "fileCount": 2,
+    "spanCount": 3,
+    "skipped": [
+      "第 1 行：歧义链接不转换",
+      "第 1 行：锚点链接不转换",
+      "第 1 行：悬空链接不转换"
+    ]
+  }
+}

@@ -26,6 +26,9 @@ try {
   writeFileSync(path.join(vault, 'beta.md'), '# Beta\n\nbeta 原内容 [[alpha]]\n\n#trashprobe\n');
   writeFileSync(path.join(vault, 'gamma.md'), '# Gamma\n\ngamma 原内容\n');
   const betaOrig = readFileSync(path.join(vault, 'beta.md'), 'utf8');
+  writeFileSync(path.join(vault, 'asset.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
+  const wav = Buffer.alloc(44 + 8820); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8820, 4); wav.write('WAVE', 8); wav.write('fmt ', 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(44100, 24); wav.writeUInt32LE(88200, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8820, 40); writeFileSync(path.join(vault, 'sound.wav'), wav);
+  writeFileSync(path.join(vault, 'pic-note.md'), '# 图片正向\n\n图片正向独有\n\n![本地图](asset.png)\n\n![[asset.png]]\n');
   writeFileSync(path.join(vault, 'archive', '.keep'), '');
   const db = new DatabaseSync(path.join(realConfig, 'global.db'));
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
@@ -50,6 +53,17 @@ try {
   const graph0 = (await inv('graph_full', {})).nodeCount;
   const tag0 = (await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length;
   if (!(graph0 >= 3) || tag0 !== 2) throw new Error('baseline graph/tag missing ' + graph0 + '/' + tag0);
+  await click('[data-testid="ribbon-search"]'); await waitFor(() => exists('[data-testid="search-panel"]'), 5000, 'search panel');
+  await ev(`(()=>{const el=document.querySelector('[data-testid="search-input"]'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(el,'图片正向独有'); el.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`);
+  await waitFor(async () => await ev(`document.querySelectorAll('[data-testid="search-result"]').length>0`), 10000, 'image search result'); await click('[data-testid="search-result"]');
+  await waitFor(() => exists('[data-testid="mode-read"]'), 10000, 'editor image note'); await click('[data-testid="mode-read"]');
+  if (await exists('[data-testid="search-close"]')) await click('[data-testid="search-close"]');
+  await waitFor(async () => await ev(`(()=>{const i=document.querySelector('[data-testid="editor-preview"] img'); return !!i && i.complete && i.naturalWidth>0;})()`), 10000, 'local image loaded');
+  const imgInfo = await ev(`(()=>{const i=document.querySelector('[data-testid="editor-preview"] img'); return {src:i.src,naturalWidth:i.naturalWidth,naturalHeight:i.naturalHeight,cspBlockedRemote:!!document.querySelector('.kp-remote-image')};})()`);
+  if (!/asset\.localhost/.test(imgInfo.src) || imgInfo.naturalWidth < 1) throw new Error('AC-SEC-02 local image positive failed: ' + JSON.stringify(imgInfo)); report.cspPositive = imgInfo; mark('AC-SEC-02 本地图片正向：asset.localhost 图加载 naturalWidth=' + imgInfo.naturalWidth);
+  const wavAbs = path.join(vault, 'sound.wav'); const audioInfo = await ev(`new Promise(resolve=>{const a=new Audio(window.__TAURI_INTERNALS__.convertFileSrc(${JSON.stringify(wavAbs)})); let done=false; a.addEventListener('loadedmetadata',()=>{if(!done){done=true; resolve({ok:true,duration:a.duration,src:a.src});}}); a.addEventListener('error',()=>{if(!done){done=true; resolve({ok:false,code:a.error?a.error.code:-1});}}); setTimeout(()=>{if(!done){done=true; resolve({ok:false,timeout:true});}},3000); a.load(); })`);
+  if (!audioInfo.ok) throw new Error('AC-SEC-02 local audio positive failed: ' + JSON.stringify(audioInfo)); report.cspPositive.audio = audioInfo; mark('AC-SEC-02 本地音频正向：asset.localhost WAV metadata 加载成功 duration=' + audioInfo.duration);
+  await click('[data-testid="tab-close"]'); await sleep(300);
   const deleteViaTree = async (name) => {
     await waitFor(() => rowExists(name), 5000, 'tree row ' + name);
     const clicked = await ev(`(()=>{const row=[...document.querySelectorAll('[data-testid="tree-row"]')].find(r=>r.textContent.includes(${JSON.stringify(name)})); if(!row)return false; row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20})); return true;})()`); if (!clicked) throw new Error('contextmenu failed');
@@ -59,8 +73,8 @@ try {
     if (!(await click('[data-testid="fileops-submit"]'))) throw new Error('fileops submit missing');
     await waitFor(async () => !(await exists('[data-testid="fileops-dialog"]')), 10000, 'fileops dialog closed');
   };
-  const openTrash = async () => { await click('[data-testid="ribbon-trash"]'); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'trash view'); };
-  const closeTrash = async () => { await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'trash closed'); };
+  const openTrash = async () => { await click('[data-testid="ribbon-trash"]'); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'trash view'); if (!(await ev('location.hash')).includes('/trash')) throw new Error('PERF-03 /trash route hash missing: ' + await ev('location.hash')); };
+  const closeTrash = async () => { await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'trash closed'); await waitFor(async () => !(await ev('location.hash')).includes('/trash'), 3000, 'trash route restored'); };
   const trashIds = async () => (await inv('trash_list', { page: 1 })).items.map((x) => x.trashId);
   const trashFileOf = (id) => { const lines = readFileSync(path.join(vault, '.knowlpad', 'trash', 'manifest.json'), 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x)); const rec = [...lines].reverse().find((x) => x.kind === 'intent' && x.id === id); if (!rec) throw new Error('no manifest record for ' + id); return path.join(vault, rec.trashRelPath); };
   const restoreBtn = (id) => ev(`(()=>{const b=[...document.querySelectorAll('[data-testid^="trash-restore-"]')].find(x=>x.dataset.testid===${JSON.stringify('trash-restore-')} + ${JSON.stringify(id)}); if(!b)return false; b.click(); return true;})()`);
@@ -134,11 +148,29 @@ try {
   const href0 = await ev('location.href'); await ev(`location.href='https://example.com/'`); await sleep(800); const href1 = await ev('location.href'); if (href1 !== href0) throw new Error('SEC-07 https navigation not blocked: ' + href1);
   await ev(`location.href='file:///C:/Windows/win.ini'`); await sleep(800); const href2 = await ev('location.href'); if (href2 !== href0) throw new Error('SEC-07 file navigation not blocked: ' + href2);
   mark('SEC-07 真机导航：https 与 file URL 都被 navigation guard 阻止，窗口仍在原页面');
+  await ev(`window.__sec07Hit=0; (()=>{const a=document.createElement('a'); a.href='javascript:window.__sec07Hit=1'; document.body.appendChild(a); a.click(); a.remove(); return true;})()`); await sleep(300); if (await ev('window.__sec07Hit') !== 0) throw new Error('SEC-07 javascript: link executed');
+  await ev(`(()=>{const a=document.createElement('a'); a.href='https://example.com/sec07-anchor'; document.body.appendChild(a); a.click(); a.remove(); return true;})()`); await sleep(800); if ((await ev('location.href')) !== href0) throw new Error('SEC-07 anchor external navigation not blocked');
+  const winOpen = await ev(`(()=>{const w=window.open('https://example.com/sec07-window'); if(w){ w.close(); return 'opened'; } return 'blocked';})()`); if (winOpen === 'opened') throw new Error('SEC-07 window.open opened external window');
+  mark('SEC-07 真机变体：javascript: 链接未执行、https anchor 点击被阻止、window.open 未打开外部窗口');
+  await click('[data-testid="unreferenced-attachments"]'); await waitFor(() => exists('[data-testid="unreferenced-dialog"]'), 5000, 'unreferenced dialog');
+  await waitFor(async () => !(await exists('[data-testid="unreferenced-loading"]')), 10000, 'unreferenced loaded');
+  const unrefText = await ev(`document.querySelector('[data-testid="unreferenced-dialog"]').innerText`); if (!unrefText.includes('sound.wav')) throw new Error('FR-ATTACH-09 unreferenced sound.wav missing'); if (unrefText.includes('asset.png')) throw new Error('FR-ATTACH-09 referenced asset.png was mislisted');
+  await ev(`(()=>{window.confirm=()=>true; return true;})()`); await click('[data-testid="unreferenced-delete"]');
+  await waitFor(async () => !JSON.stringify(await inv('attachment_unreferenced_list')).includes('sound.wav'), 10000, 'unreferenced deleted');
+  if (existsSync(path.join(vault, 'sound.wav'))) throw new Error('FR-ATTACH-09 sound.wav still on disk after unreferenced delete');
+  await click('[data-testid="unreferenced-close"]'); await openTrash(); ids = await trashIds(); const sndPage = await inv('trash_list', { page: 1 }); if (!sndPage.items.some((x) => x.originalRelPath === 'sound.wav' && x.sizeBytes === 8864)) throw new Error('FR-ATTACH-09 deleted attachment missing from trash: ' + JSON.stringify(sndPage));
+  if (!(await restoreBtn(sndPage.items.find((x) => x.originalRelPath === 'sound.wav').trashId))) throw new Error('FR-ATTACH-09 attachment restore button missing');
+  await waitFor(() => existsSync(path.join(vault, 'sound.wav')), 10000, 'FR-ATTACH-09 attachment restored'); await closeTrash();
+  if (readFileSync(path.join(vault, 'sound.wav')).length !== 8864) throw new Error('FR-ATTACH-09 restored attachment size wrong');
+  if (!JSON.stringify(await inv('attachment_unreferenced_list')).includes('sound.wav')) throw new Error('FR-ATTACH-09 attachment not unreferenced again after restore');
+  if (!JSON.stringify(await inv('file_tree', {})).includes('sound.wav')) throw new Error('FR-ATTACH-09 restored attachment missing from file tree');
+  mark('FR-ATTACH-09 未引用附件列表：被引用 asset.png 不误列；sound.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来');
   await sleep(500);
   const logDir = path.join(realConfig, 'logs'); const logText = existsSync(logDir) ? readdirSync(logDir).filter((n) => n.startsWith('knowl-pad.log')).map((n) => readFileSync(path.join(logDir, n), 'utf8')).join('\n') : '';
   if (!logText.trim()) throw new Error('SEC-09 runtime log file missing/empty');
   for (const secret of ['星河独有', '真索引独有', 'trashprobe', '甲'.repeat(20)]) if (logText.includes(secret)) throw new Error('SEC-09 log leaked sensitive marker');
   report.logAudit = { bytes: logText.length, lines: logText.split('\n').filter(Boolean).length, leakedMarkers: 0 }; mark('SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏');
+  await ev(`location.hash='#/trash'`); await waitFor(() => exists('[data-testid="trash-view"]'), 5000, 'direct /trash route view'); if (!(await ev('location.hash')).includes('/trash')) throw new Error('direct /trash hash missing'); await click('[data-testid="trash-close"]'); await waitFor(async () => !(await exists('[data-testid="trash-view"]')), 5000, 'direct /trash close'); await waitFor(async () => !(await ev('location.hash')).includes('/trash'), 3000, 'direct /trash route restored'); mark('V-TRASH 直接 hash 导航 #/trash 打开回收站，关闭后回 #/');
   report.passed = true;
 } catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }

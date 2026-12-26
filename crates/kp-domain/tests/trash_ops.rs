@@ -429,3 +429,40 @@ fn permanent_delete_works_for_directory_and_attachment_entities() {
     assert!(!root.join(".knowlpad/trash/2024-01/pic-pic.png").exists());
     assert_eq!(list_trash(root, None).unwrap().total, 0);
 }
+
+#[test]
+fn empty_trash_removes_parseable_items_but_keeps_corrupt_manifest_evidence() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    seed(
+        root,
+        "good",
+        "good.md",
+        false,
+        1,
+        ".knowlpad/trash/2024-01/good-good.md",
+        "G",
+    );
+    let mf = manifest_path(root);
+    let mut f = fs::OpenOptions::new().append(true).open(&mf).unwrap();
+    f.write_all(b"{broken json line\n").unwrap();
+    drop(f);
+    assert!(read_manifest(root)
+        .unwrap()
+        .warnings
+        .iter()
+        .any(|w| w.contains("损坏")));
+    assert_eq!(empty_trash(root).unwrap().deleted_count, 1);
+    assert!(!root.join(".knowlpad/trash/2024-01/good-good.md").exists());
+    let after = read_manifest(root).unwrap();
+    assert!(after.items.is_empty());
+    assert!(
+        after.warnings.iter().any(|w| w.contains("损坏")),
+        "坏行证据不得被清空操作静默丢掉"
+    );
+    assert!(fs::read_to_string(&mf)
+        .unwrap()
+        .contains("{broken json line"));
+    assert_eq!(empty_trash(root).unwrap().deleted_count, 0);
+}

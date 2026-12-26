@@ -1,9 +1,13 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router';
 
+const loadWorkspace = () => import('../layout/WorkspaceLayout.vue');
+
 /** PRD §7.1 的路由表（M1/M2 复核补齐：V-WELCOME 此前缺失）。 */
 const routes: RouteRecordRaw[] = [
   { path: '/welcome', name: 'welcome', component: () => import('@features/vault/components/VaultList.vue') },
-  { path: '/', name: 'workspace', component: () => import('../layout/WorkspaceLayout.vue') },
+  { path: '/', name: 'workspace', component: loadWorkspace },
+  // PERF-03 / V-TRASH：回收站是真实路由级懒加载入口；同一挂载点复用 WorkspaceLayout，不另造空页面。
+  { path: '/trash', name: 'trash', component: loadWorkspace },
 ];
 
 export const router = createRouter({ history: createWebHashHistory(), routes });

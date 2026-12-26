@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 回收站视图（M7 FR-TRASH-03/04/06/08）：分页列表 + 恢复冲突三态 + 二次确认。
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { asKpError } from '@core/ipc/errors';
 import type { RestoreConflictPolicy, TrashItem } from '@core/ipc/trashCommands';
@@ -15,6 +15,52 @@ const confirmEmpty = ref(false);
 const relocateOpen = ref(false);
 const relocateDir = ref('');
 const actionError = ref<string | null>(null);
+
+/**
+ * PERF-02：总项 >200 时按固定行高做窗口化；TrashPage.pageSize 仍固定 50。
+ * 分页契约不变，虚拟化只限制当前页 50 行的 DOM 数量。
+ */
+const VIRTUAL_THRESHOLD = 200;
+const TRASH_ROW_HEIGHT = 56;
+const TRASH_OVERSCAN = 4;
+const listScrollRef = ref<HTMLElement | null>(null);
+const scrollTop = ref(0);
+const viewportHeight = ref(400);
+const virtual = computed(() => total.value > VIRTUAL_THRESHOLD);
+const startIndex = computed(() =>
+  virtual.value ? Math.max(0, Math.floor(scrollTop.value / TRASH_ROW_HEIGHT) - TRASH_OVERSCAN) : 0,
+);
+const endIndex = computed(() => {
+  if (!virtual.value) return items.value.length;
+  const visible = Math.ceil(viewportHeight.value / TRASH_ROW_HEIGHT) + TRASH_OVERSCAN * 2;
+  return Math.min(items.value.length, startIndex.value + visible);
+});
+const visibleRows = computed(() =>
+  items.value.slice(startIndex.value, endIndex.value).map((item, offset) => ({
+    item,
+    index: startIndex.value + offset,
+  })),
+);
+const listStyle = computed(() =>
+  virtual.value ? { height: `${items.value.length * TRASH_ROW_HEIGHT}px`, position: 'relative' as const } : undefined,
+);
+function rowStyle(index: number) {
+  if (!virtual.value) return undefined;
+  return {
+    position: 'absolute' as const,
+    left: '0',
+    right: '0',
+    top: '0',
+    height: `${TRASH_ROW_HEIGHT}px`,
+    transform: `translateY(${index * TRASH_ROW_HEIGHT}px)`,
+  };
+}
+function onTrashScroll(): void {
+  const el = listScrollRef.value;
+  if (!el) return;
+  scrollTop.value = el.scrollTop;
+  if (el.clientHeight > 0) viewportHeight.value = el.clientHeight;
+}
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -73,16 +119,19 @@ async function doEmpty(): Promise<void> {
     </ul>
     <p v-if="loading" data-testid="trash-loading">正在读取回收站…</p>
     <p v-else-if="items.length === 0 && error === null" data-testid="trash-empty-state">回收站是空的。</p>
-    <ul v-else class="kp-trash__list" data-testid="trash-list">
-      <li v-for="item in items" :key="item.trashId" class="kp-trash__row" :data-trash-id="item.trashId">
-        <div class="kp-trash__meta">
-          <strong>{{ item.originalRelPath }}</strong>
-          <span>{{ item.isDir ? `文件夹 · ${item.childCount} 项` : '文件' }} · {{ formatBytes(item.sizeBytes) }} · {{ formatDate(item.deletedAtMs) }}</span>
-        </div>
-        <button type="button" :data-testid="`trash-restore-${item.trashId}`" :disabled="busy" @click="restore(item)">恢复</button>
-        <button type="button" :data-testid="`trash-delete-${item.trashId}`" :disabled="busy" @click="pendingDelete = item">彻底删除</button>
-      </li>
-    </ul>
+    <div v-else ref="listScrollRef" class="kp-trash__scroll" data-testid="trash-scroll" :data-virtualized="virtual ? 'true' : 'false'" @scroll="onTrashScroll">
+      <ul class="kp-trash__list" data-testid="trash-list" :style="listStyle">
+        <li v-for="row in visibleRows" :key="row.item.trashId" class="kp-trash__row" :data-trash-id="row.item.trashId" :style="rowStyle(row.index)">
+          <div class="kp-trash__meta">
+            <strong>{{ row.item.originalRelPath }}</strong>
+            <span>{{ row.item.isDir ? `文件夹 · ${row.item.childCount} 项` : '文件' }} · {{ formatBytes(row.item.sizeBytes) }} · {{ formatDate(row.item.deletedAtMs) }}</span>
+          </div>
+          <button type="button" :data-testid="`trash-restore-${row.item.trashId}`" :disabled="busy" @click="restore(row.item)">恢复</button>
+          <button type="button" :data-testid="`trash-delete-${row.item.trashId}`" :disabled="busy" @click="pendingDelete = row.item">彻底删除</button>
+        </li>
+      </ul>
+      <p v-if="virtual" class="kp-trash__hint" data-testid="trash-virtual-hint">共 {{ total }} 项，已启用虚拟滚动（本页渲染 {{ visibleRows.length }} / {{ items.length }} 条）</p>
+    </div>
     <footer class="kp-trash__pager">
       <button type="button" data-testid="trash-prev" :disabled="page <= 1 || loading" @click="trash.load(page - 1)">上一页</button>
       <span>第 {{ page }} / {{ totalPages }} 页</span>
@@ -112,7 +161,9 @@ async function doEmpty(): Promise<void> {
 </template>
 
 <style scoped>
-.kp-trash { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 10px; box-sizing: border-box; overflow: auto; font-size: 13px; }
+.kp-trash { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 10px; box-sizing: border-box; overflow: hidden; font-size: 13px; }
+.kp-trash__scroll { flex: 1; min-height: 120px; overflow: auto; }
+.kp-trash__hint { color: var(--kp-muted); font-size: 12px; margin: 4px 0; }
 .kp-trash__head, .kp-trash__pager, .kp-trash__dialog, .kp-trash__row { display: flex; align-items: center; gap: 8px; }
 .kp-trash__head h2 { margin: 0; font-size: 16px; } .kp-trash__meta { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .kp-trash__meta span { color: var(--kp-muted); font-size: 12px; } .kp-trash__list { margin: 0; padding: 0; list-style: none; }
