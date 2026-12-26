@@ -6,6 +6,7 @@ pub mod error;
 pub mod file_ops;
 pub mod file_trash;
 pub mod file_tree;
+pub mod file_tree_name;
 pub mod find_in_file;
 pub mod fs_atomic;
 pub mod link_rewrite;
