@@ -62,6 +62,21 @@ try {
   const afterLines = readFileSync(mf, 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x)); if (!afterLines.some((x) => x.kind === 'abort' && x.id === intent.id)) throw new Error('no abort line after restart');
   const afterSearch = await inv('search_fulltext', { query: '批量强杀唯一词', options: {}, page: { offset: 0, limit: 1 } }); if (afterSearch.total !== 1000) throw new Error('after restart search not 1000: ' + afterSearch.total);
   mark('重启后启动恢复：1000 文件全部回到原位且字节哈希一致，manifest 追加 abort，搜索总数回到 1000，trash_list 0');
+  const clickSel = (sel) => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e)return false; e.click(); return true;})()`);
+  if (!(await ev(`(()=>{const row=[...document.querySelectorAll('[data-testid="tree-row"]')].find(r=>r.textContent.includes('bulk')); if(!row)return false; row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:20,clientY:20})); return true;})()`))) throw new Error('bulk tree row missing');
+  await waitFor(async () => await ev(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='删除')`), 5000, 'context delete');
+  await ev(`(()=>{[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='删除').click(); return true;})()`);
+  await waitFor(async () => await ev(`!!document.querySelector('[data-testid="fileops-dialog"]')`), 5000, 'fileops dialog'); if (!(await clickSel('[data-testid="fileops-submit"]'))) throw new Error('fileops submit missing');
+  await waitFor(async () => await ev(`!!document.querySelector('[data-testid="fileops-batch-progress"]')`), 5000, 'batch progress visible');
+  const progressText = await ev(`document.querySelector('[data-testid="fileops-batch-progress"]').innerText`);
+  if (!(await clickSel('[data-testid="fileops-batch-cancel"]'))) throw new Error('batch cancel button missing');
+  await waitFor(() => countFiles(bulk) === preN, 30000, 'UI cancel restored 1000 files');
+  await waitFor(async () => !(await ev(`!!document.querySelector('[data-testid="fileops-dialog"]')`)), 10000, 'batch dialog closed after cancel');
+  if (hashDir(bulk) !== preHash) throw new Error('UI cancel restored bytes differ');
+  const cancelLines = readFileSync(mf, 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x)); if (!cancelLines.some((x) => x.kind === 'abort')) throw new Error('no abort after UI cancel');
+  if ((await inv('trash_list', { page: 1 })).total !== 0) throw new Error('trash_list not 0 after UI cancel');
+  if ((await inv('search_fulltext', { query: '批量强杀唯一词', options: {}, page: { offset: 0, limit: 1 } })).total !== 1000) throw new Error('search not 1000 after UI cancel');
+  report.uiCancel = { progressText, restoredFiles: countFiles(bulk) }; mark('真 UI 1000 文件批删除：显示进度后点取消，回滚后文件数/hash/搜索回到 1000，trash_list 0');
   report.passed = true;
 } catch (err) { report.error = err instanceof Error ? err.stack : String(err); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); report.date = new Date().toISOString(); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify(report, null, 2)); if (root) console.error('isolated root: ' + root); }
