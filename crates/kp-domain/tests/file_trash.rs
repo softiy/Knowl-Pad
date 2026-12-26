@@ -204,3 +204,28 @@ fn manifest_append_blocks_when_another_handle_holds_os_file_lock() {
         .expect("释放 OS 锁后 append 必须继续")
         .expect("append should succeed after lock released");
 }
+
+#[test]
+fn corrupted_legacy_array_fails_closed_without_modifying_manifest() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path();
+    let path = manifest_path(root);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let old = br#"[{"id":"old","originalRelPath":"old.md","isDir":false,"deletedAtMs":1,"trashRelPath":".knowlpad/trash/2024-01/old-old.md"}, BROKEN]"#;
+    fs::write(&path, old).expect("写损坏旧数组");
+    let before = fs::read(&path).unwrap();
+    let err = read_manifest(root).unwrap_err();
+    assert_eq!(err.code(), "E_IO_FAILURE");
+    assert!(err.to_string().contains("旧数组"));
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        before,
+        "读取失败不得修改原清单字节"
+    );
+    assert!(append_intent(root, &record("new", "new.md")).is_err());
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        before,
+        "无法迁移损坏旧数组时必须原样保留，不得覆盖"
+    );
+}

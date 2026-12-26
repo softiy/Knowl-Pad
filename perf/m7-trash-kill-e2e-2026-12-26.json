@@ -1,0 +1,23 @@
+{
+  "probe": "FR-TRASH-02 OS kill batch recovery E2E",
+  "date": "2026-12-26T02:53:53.248Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "OS taskkill：批删除在 996 个文件仍在原处时被杀，manifest 为未提交 intent（无 commit）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "重启后启动恢复：1000 文件全部回到原位且字节哈希一致，manifest 追加 abort，搜索总数回到 1000，trash_list 0",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "midKill": {
+    "filesBeforeKill": 996,
+    "afterKill": 810,
+    "batchId": "1798253629720-2a7b1a825b04fc23"
+  }
+}
