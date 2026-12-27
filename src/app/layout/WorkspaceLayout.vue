@@ -18,6 +18,7 @@ import {
 } from '@features/layout';
 import VaultList from '@features/vault/components/VaultList.vue';
 import StatusBar from './StatusBar.vue';
+import { router } from '../router';
 
 // PERF-03：图谱是路由级懒加载 chunk；cytoscape/fcose 只在首次打开时加载。
 const GraphView = defineAsyncComponent(() => import('@features/graph/components/GraphView.vue'));
@@ -94,7 +95,9 @@ onMounted(() => {
   void vaultStore.init();
   void workspace.checkGlobalRecovery();
   untrackViewport = workspace.trackViewport(); // FR-LAYOUT-04：只注册一次，卸载注销
-  void workspace.applyVaultScope(vaultStore.current?.vaultId ?? null);
+  void workspace.applyVaultScope(vaultStore.current?.vaultId ?? null).then(() => {
+    if (router.currentRoute.value.path === '/trash') void workspace.openTrash();
+  });
   // 快捷键统一走 core/shortcut（ED-04：组件不自行绑 keydown），卸载时必须注销（ED-01）。
   unbind = bindShortcuts(window, [
     { spec: 'Mod+Shift+F', handler: () => { workspace.openSearch(); focusSearch(); } },
@@ -110,6 +113,19 @@ onUnmounted(() => {
   unbind = null;
   untrackViewport?.();
   untrackViewport = null;
+});
+
+function toggleTrashRoute(): void {
+  if (router.currentRoute.value.path === '/trash') void router.replace('/');
+  else void router.push('/trash');
+}
+function closeTrashView(): void {
+  trash.close();
+  if (router.currentRoute.value.path === '/trash') void router.replace('/');
+}
+watch(() => router.currentRoute.value.path, (path) => {
+  if (path === '/trash') void workspace.openTrash();
+  else if (trash.visible) trash.close();
 });
 
 function onOpen(relPath: string): void {
@@ -219,6 +235,16 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         知道了
       </button>
     </div>
+    <!-- DEBT-41 / D-68 Q8：全局库有界等待耗尽的非模态提示（不是模态框，不阻断） -->
+    <div v-if="workspace.globalDegraded !== null" class="kp-workspace__recovery" data-testid="global-degraded" role="status">
+      <p>
+        全局库暂时不可用，已使用默认设置启动。偏好设置与上次打开的知识库未自动恢复；请关闭占用程序后重启 Knowl Pad。
+        原因：{{ workspace.globalDegraded }}
+      </p>
+      <button type="button" data-testid="global-degraded-dismiss" @click="workspace.dismissGlobalRecovery()">
+        知道了
+      </button>
+    </div>
     <p v-if="workspace.switchError" class="kp-workspace__error" data-testid="workspace-switch-error">
       {{ workspace.switchError }}
     </p>
@@ -234,7 +260,7 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         @search="workspace.toggleSearch()"
         @tags="workspace.toggleTags()"
         @graph="workspace.toggleGraph()"
-        @trash="workspace.toggleTrash()"
+        @trash="toggleTrashRoute()"
         @settings="settings.open()"
         @toggle-right="workspace.toggleRightDock()"
       />
@@ -269,7 +295,7 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
             @open-note="onGraphOpenNote"
             @create-note="onGraphCreateNote"
           />
-          <TrashView v-if="trash.visible" @close="trash.close()" @restored="onTrashRestored" />
+          <TrashView v-if="trash.visible" @close="closeTrashView()" @restored="onTrashRestored" />
         </section>
         <!-- 单一右栏 dock：搜索 / 标签 / 反链同一时刻最多一个（9.6 的并排与重叠问题） -->
         <div v-if="workspace.rightDockPanel !== null" class="kp-workspace__right" data-testid="workspace-right-dock">

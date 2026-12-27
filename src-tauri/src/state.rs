@@ -13,6 +13,8 @@ pub struct AppState {
     /// 全局库在本次启动的**恢复信息**（FR-GLOBAL-01 / DEBT-20）：只在"损坏后重建"时有值，
     /// 供 `system_info` 让前端提示一次；正常启动恒 None（不得产生噪声）。
     global_recovery: Mutex<Option<crate::storage::global::GlobalRecovery>>,
+    /// DEBT-41：启动等待耗尽后全局库不可用的原因；供 system_info 给非模态提示。
+    global_startup_degraded: Mutex<Option<crate::storage::global_startup::GlobalStartupFailure>>,
     /// 当前 Vault 的索引库连接池（M1 PR-2 接入；未打开 Vault 时为 None）。
     index_db: Mutex<Option<Arc<DbPool>>>,
     /// 当前 Vault 在全局库中的注册 id（未注册或全局库不可用时为 None）。
@@ -84,6 +86,25 @@ impl AppState {
     /// 本次启动的全局库恢复信息（没有重建时为 None）。
     pub fn global_recovery(&self) -> Option<crate::storage::global::GlobalRecovery> {
         self.global_recovery
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
+
+    /// 记录启动降级（DEBT-41）；有值 = 本次会话偏好/上次 Vault 未加载。
+    pub fn set_global_startup_degraded(
+        &self,
+        failure: crate::storage::global_startup::GlobalStartupFailure,
+    ) {
+        if let Ok(mut guard) = self.global_startup_degraded.lock() {
+            *guard = Some(failure);
+        }
+    }
+
+    pub fn global_startup_degraded(
+        &self,
+    ) -> Option<crate::storage::global_startup::GlobalStartupFailure> {
+        self.global_startup_degraded
             .lock()
             .ok()
             .and_then(|guard| guard.clone())

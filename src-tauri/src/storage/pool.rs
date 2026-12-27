@@ -10,6 +10,7 @@ use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::Mutex;
+use std::time::Duration;
 
 /// 写线程任务：一个持有写连接可变引用的闭包。
 type Job = Box<dyn FnOnce(&mut Connection) + Send + 'static>;
@@ -32,10 +33,18 @@ pub struct DbPool {
 }
 
 impl DbPool {
+    /// r2d2 的默认值：普通打开（索引库等）仍用 30s（DEBT-41 只在启动全局库时改成有界）。
+    const DEFAULT_CONNECTION_TIMEOUT: Duration = Duration::from_secs(30);
+
     /// 打开（或创建）全局库：应用 PRAGMA → 执行**版本化迁移** → 启动写线程。
     pub fn open(path: &Path) -> Result<Self, AppError> {
+        Self::open_bounded(path, Self::DEFAULT_CONNECTION_TIMEOUT)
+    }
+
+    /// 启动全局库用：连接池建连与 SQLite busy wait 共用 `connection_timeout`（DEBT-41）。
+    pub fn open_bounded(path: &Path, connection_timeout: Duration) -> Result<Self, AppError> {
         let db_path = path.to_path_buf();
-        Self::open_with(path, move |conn| {
+        Self::open_with_timeout(path, connection_timeout, move |conn| {
             // DEBT-24①：**真正的升级**（已有库且版本低于目标）之前先把库备份出来。
             // 新建库（version 0）不需要备份；版本已是最新时也不产生多余文件。
             let from = super::migrate::schema_version(conn)?;
@@ -54,15 +63,31 @@ impl DbPool {
     where
         B: FnOnce(&mut Connection) -> Result<(), AppError> + Send + 'static,
     {
+        Self::open_with_timeout(path, Self::DEFAULT_CONNECTION_TIMEOUT, bootstrap)
+    }
+
+    fn open_with_timeout<B>(
+        path: &Path,
+        connection_timeout: Duration,
+        bootstrap: B,
+    ) -> Result<Self, AppError>
+    where
+        B: FnOnce(&mut Connection) -> Result<(), AppError> + Send + 'static,
+    {
+        let busy_timeout = connection_timeout.min(Duration::from_millis(
+            pragma::DEFAULT_BUSY_TIMEOUT_MS as u64,
+        ));
         // DEBT-40：WAL 转换必须先由**单条**连接完成，再让池的并发连接建连（详见 prepare_wal）。
-        prepare_wal(path)?;
-        let manager = SqliteConnectionManager::file(path).with_init(init_connection);
+        prepare_wal(path, busy_timeout)?;
+        let manager = SqliteConnectionManager::file(path)
+            .with_init(move |conn| init_connection_bounded(conn, busy_timeout));
         let readers = r2d2::Pool::builder()
             .max_size(READER_POOL_SIZE)
+            .connection_timeout(connection_timeout)
             .build(manager)
             .map_err(|err| {
                 tracing::warn!(error = %err, "读连接池创建失败");
-                AppError::db("初始化数据库读连接")
+                AppError::db_with("初始化数据库读连接", &err)
             })?;
 
         let (writer_tx, writer_rx) = sync_channel::<Job>(64);
@@ -79,7 +104,7 @@ impl DbPool {
                         return;
                     }
                 };
-                if let Err(err) = pragma::apply(&conn) {
+                if let Err(err) = pragma::apply_with_busy_timeout(&conn, busy_timeout) {
                     let _ = ready_tx.send(Err(err));
                     return;
                 }
@@ -178,11 +203,17 @@ impl DbPool {
 
 /// 池内每条连接创建时调用的初始化钩子：应用一次 PRAGMA（幂等）。
 ///
-/// 抽成具名函数有两个理由：① 让 pool_tests 的 DEBT-40 回归用例能用**与生产逐字相同**的钩子建连，
-/// 而不是把 PRAGMA 序列与错误映射在测试里抄一份（副本会随生产漂移而静默失守）；
-/// ② 把「错误怎么映射给 r2d2」这件事收在一处。
-fn init_connection(conn: &mut Connection) -> Result<(), rusqlite::Error> {
-    pragma::apply(conn).map_err(|err| {
+/// 抽成具名函数：让 pool_tests 的 DEBT-40 回归用例能用**与生产逐字相同**的钩子建连；
+/// 也把「错误怎么映射给 r2d2」收在一处。DEBT-41 令 busy_timeout 由本次启动预算决定。
+fn init_connection_bounded(
+    conn: &mut Connection,
+    busy_timeout: Duration,
+) -> Result<(), rusqlite::Error> {
+    map_init_error(pragma::apply_with_busy_timeout(conn, busy_timeout))
+}
+
+fn map_init_error(result: Result<(), AppError>) -> Result<(), rusqlite::Error> {
+    result.map_err(|err| {
         // r2d2 只认 rusqlite 错误类型：把 AppError 的文案塞进 SqliteFailure，
         // 这样它落到日志里仍是 SQLite 原文（ERR-04），而不是被压成一句中文丢在池里。
         rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(1), Some(err.to_string()))
@@ -199,14 +230,14 @@ fn init_connection(conn: &mut Connection) -> Result<(), rusqlite::Error> {
 /// r2d2 的默认错误处理器把失败打成 ERROR r2d2: database is locked（经 tracing-log 桥接后与项目
 /// 日志同流），并以 400 ms 起步退避重试 ⇒ 首次启动白等约 400 ms（真机实测「启动 → 全局库已就绪」423 ms）。
 /// 先由单连接转换后，池的并发连接看到的是**已是 WAL** 的库，该 PRAGMA 退化为读头部（实测约 7.7 µs）。
-fn prepare_wal(path: &Path) -> Result<(), AppError> {
+fn prepare_wal(path: &Path, busy_timeout: Duration) -> Result<(), AppError> {
     let conn = Connection::open(path).map_err(|err| {
         tracing::warn!(error = %err, "读连接池建池前打开数据库失败");
-        AppError::db("初始化数据库连接")
+        AppError::db_with("初始化数据库连接", &err)
     })?;
-    pragma::apply(&conn).map_err(|err| {
-        tracing::warn!(error = %err, "读连接池建池前的 WAL 准备失败");
-        AppError::db("初始化数据库连接")
+    pragma::apply_with_busy_timeout(&conn, busy_timeout).map_err(|err| {
+        tracing::warn!(error = %err, detail = err.log_detail().unwrap_or(""), "读连接池建池前的 WAL 准备失败");
+        AppError::db_with("初始化数据库连接", &err)
     })
 }
 

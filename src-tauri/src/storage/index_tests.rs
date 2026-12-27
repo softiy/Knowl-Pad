@@ -4,6 +4,7 @@
 use super::*;
 use crate::storage::index_rebuild::{ensure_index_db, RebuildOutcome};
 use crate::storage::migrate;
+use sha2::{Digest, Sha256};
 
 fn temp_vault() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("临时目录应可创建");

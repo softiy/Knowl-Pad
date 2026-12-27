@@ -137,6 +137,25 @@ describe('WorkspaceLayout（M2 接线）', () => {
     await rebuilt.find('[data-testid="global-recovered-dismiss"]').trigger('click');
     expect(rebuilt.find('[data-testid="global-recovered"]').exists()).toBe(false);
   });
+  it('DEBT-41：全局库启动降级时显示非模态提示（含原因），可关闭', async () => {
+    const { systemInfo } = await import('@core/ipc/commands');
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'windows', arch: 'x86_64', version: '0.1.0',
+      globalDbDegraded: true,
+      globalDbDegradedReason: '初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。',
+    });
+    const wrapper = mountLayout();
+    await flushPromises();
+    const banner = wrapper.find('[data-testid="global-degraded"]');
+    expect(banner.exists()).toBe(true);
+    expect(banner.attributes('role')).toBe('status');
+    expect(banner.text()).toContain('默认设置启动');
+    expect(banner.text()).toContain('上次打开的知识库未自动恢复');
+    expect(banner.text()).toContain('检查应用数据目录');
+    await wrapper.find('[data-testid="global-degraded-dismiss"]').trigger('click');
+    expect(wrapper.find('[data-testid="global-degraded"]').exists()).toBe(false);
+  });
   it('未打开 Vault 时展示 Vault 列表', async () => {
     vi.mocked(vaultCurrent).mockResolvedValue(null);
     const wrapper = mountLayout();

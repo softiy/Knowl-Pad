@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { systemInfo } from '@core/ipc/commands';
+import { asKpError } from '@core/ipc/errors';
 import { useVaultStore } from '../stores/vault';
 import type { VaultListItem } from '../types';
 
@@ -15,9 +17,17 @@ const store = useVaultStore();
 const router = useRouter();
 const renaming = ref<{ id: number; value: string } | null>(null);
 const pendingRemove = ref<VaultListItem | null>(null);
+/** DEBT-41：降级启动会被路由守卫带到欢迎页；提示必须在这里也可见。 */
+const degradedReason = ref<string | null>(null);
 
-onMounted(() => {
-  void store.init();
+onMounted(async () => {
+  await store.init();
+  try {
+    const info = await systemInfo();
+    if (info.globalDbDegraded === true) degradedReason.value = info.globalDbDegradedReason ?? '原因未提供';
+  } catch (err) {
+    console.warn('全局库状态读取失败（不影响主流程）', asKpError(err).message);
+  }
 });
 
 function formatTime(ms?: number): string {
@@ -63,6 +73,14 @@ async function confirmRemove(): Promise<void> {
   <section class="kp-welcome" data-testid="vault-welcome">
     <h1 class="kp-welcome__title">Knowl Pad</h1>
     <p class="kp-welcome__subtitle">本地优先的 Markdown 知识库</p>
+
+    <div v-if="degradedReason !== null" class="kp-welcome__degraded" data-testid="welcome-global-degraded" role="status">
+      <p>
+        全局库暂时不可用，已使用默认设置启动。偏好设置与上次打开的知识库未自动恢复；请关闭占用程序后重启 Knowl Pad。
+        原因：{{ degradedReason }}
+      </p>
+      <button type="button" data-testid="welcome-global-degraded-dismiss" @click="degradedReason = null">知道了</button>
+    </div>
 
     <div class="kp-welcome__actions">
       <button type="button" data-testid="vault-open" @click="openExisting">打开已有文件夹</button>

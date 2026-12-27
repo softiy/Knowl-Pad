@@ -148,3 +148,18 @@ export const linkRewriteApply = (previewId: string, rename?: RenameSpec): Promis
 /** 从备份回滚某次改写（AC-FILE-02）。 */
 export const linkRewriteRollback = (operationId: string): Promise<void> =>
   callVoid('link_rewrite_rollback', { operationId });
+
+/** FR-LINK-23：链接格式批量转换（只读预览；之后复用 linkRewriteApply / linkRewriteRollback）。 */
+export type LinkFormatTarget = 'shortest' | 'fullRelative';
+export interface LinkFormatPreview {
+  previewId: string;
+  targetFormat: LinkFormatTarget;
+  fileCount: number;
+  spanCount: number;
+  edits: RewritePreview['edits'];
+  /** 未纳入转换的链接/文件及原因（锚点、歧义、悬空、同名候选、读取失败等）。 */
+  skipped: string[];
+  createdAtMs: number;
+}
+export const linkFormatPreview = (targetFormat: LinkFormatTarget): Promise<LinkFormatPreview> =>
+  call<LinkFormatPreview>('link_format_preview', { targetFormat });

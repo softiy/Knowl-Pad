@@ -9,6 +9,7 @@ use super::GLOBAL_DB_FILE;
 use crate::storage::global::{db_path, open};
 use kp_domain::error::AppError;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// 全局库本次启动的**恢复结果**（FR-GLOBAL-01 / DEBT-20）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -63,14 +64,39 @@ pub struct GlobalDb {
 ///    作为降级库 —— 应用仍能启动，恢复信息里带上失败原因；
 /// 4. 连降级库都建不出来 ⇒ 返回 `Err`，调用方（`main.rs`）按既有 FR-GLOBAL-01 的兜底**继续启动**
 ///    （只是没有全局库：Vault 列表不可用，笔记数据在 Vault 内、不受影响）。
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn open_with_recovery(config_dir: &Path) -> Result<GlobalDb, AppError> {
+    open_with_recovery_timeout(config_dir, None)
+}
+
+/// DEBT-41：启动用有界尝试（每次尝试的建连/busy 等待上限由调用方的重试预算决定）。
+pub fn open_with_recovery_bounded(
+    config_dir: &Path,
+    connection_timeout: Duration,
+) -> Result<GlobalDb, AppError> {
+    open_with_recovery_timeout(config_dir, Some(connection_timeout))
+}
+
+fn open_with_recovery_timeout(
+    config_dir: &Path,
+    connection_timeout: Option<Duration>,
+) -> Result<GlobalDb, AppError> {
     // 首次尝试复用严格打开（`open` 里已含"确保配置目录存在"），失败才进入保留逻辑
-    match open(config_dir) {
+    let first = match connection_timeout {
+        Some(timeout) => crate::storage::global::open_bounded(config_dir, timeout),
+        None => open(config_dir),
+    };
+    match first {
         Ok(pool) => Ok(GlobalDb {
             pool,
             outcome: GlobalOpenOutcome::default(),
         }),
         Err(first) => {
+            // 数据库被别的进程占用不是损坏：不要拿它走「保留原文件并重建」；
+            // 让启动重试层有界等待，最终显式降级（DEBT-41）。
+            if crate::storage::global_startup::is_lock_contention(&first) {
+                return Err(first);
+            }
             let reason = first.to_string();
             tracing::error!(error = %reason, "全局库不可用：将保留原文件并重建（FR-GLOBAL-01）");
             let stamp = unix_stamp();
@@ -85,8 +111,11 @@ pub fn open_with_recovery(config_dir: &Path) -> Result<GlobalDb, AppError> {
             if let Some(problem) = preserve.problem {
                 detail = format!("{detail}；{problem}");
             }
-            let pool =
-                DbPool::open(&target).map_err(|err| AppError::db_with("重建全局库", &err))?;
+            let pool = match connection_timeout {
+                Some(timeout) => DbPool::open_bounded(&target, timeout),
+                None => DbPool::open(&target),
+            }
+            .map_err(|err| AppError::db_with("重建全局库", &err))?;
             Ok(GlobalDb {
                 pool,
                 outcome: GlobalOpenOutcome {

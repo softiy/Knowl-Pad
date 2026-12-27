@@ -431,3 +431,91 @@ fn rollback_reports_missing_backup() {
         "文件内容不应被这次调用改动"
     );
 }
+
+#[test]
+fn link_format_shortest_preview_apply_backup_rollback_roundtrip() {
+    let (dir, state) = fixture(&[
+        ("folder/note.md", "# 目标\n"),
+        ("index.md", "见 [[folder/note]] 与 ![[folder/note|别名]]\n"),
+    ]);
+    let root = dir.path();
+    let p = crate::commands::link_format::link_format_preview_impl(&state, "shortest".into())
+        .expect("预览");
+    assert_eq!((p.file_count, p.span_count), (1, 2));
+    assert_eq!(p.target_format, "shortest");
+    assert!(p.edits[0]
+        .occurrences
+        .iter()
+        .any(|o| o.after.contains("[[note]]")));
+    assert!(p.edits[0]
+        .occurrences
+        .iter()
+        .any(|o| o.after.contains("![[note|别名]]")));
+    let r = link_rewrite_apply_impl(&state, p.preview_id.clone(), None).expect("执行");
+    assert_eq!(read(root, "index.md"), "见 [[note]] 与 ![[note|别名]]\n");
+    assert!(root
+        .join(".knowlpad/backup")
+        .read_dir()
+        .unwrap()
+        .next()
+        .is_some());
+    link_rewrite_rollback_impl(&state, r.operation_id).expect("回滚");
+    assert_eq!(
+        read(root, "index.md"),
+        "见 [[folder/note]] 与 ![[folder/note|别名]]\n"
+    );
+}
+
+#[test]
+fn link_format_full_relative_converts_bare_links() {
+    let (dir, state) = fixture(&[
+        ("folder/note.md", "# 目标\n"),
+        ("index.md", "[[note]] ![[note|别名]]\n"),
+    ]);
+    let p = crate::commands::link_format::link_format_preview_impl(&state, "fullRelative".into())
+        .expect("预览");
+    assert_eq!((p.file_count, p.span_count), (1, 2));
+    link_rewrite_apply_impl(&state, p.preview_id, None).expect("执行");
+    assert_eq!(
+        read(dir.path(), "index.md"),
+        "[[folder/note]] ![[folder/note|别名]]\n"
+    );
+}
+
+#[test]
+fn link_format_skips_anchor_code_and_ambiguous_or_collision_links() {
+    let (dir, state) = fixture(&[
+        ("folder/note.md", "# 目标\n"),
+        ("index.md", "[[folder/note]] [[folder/note#标题]]\n\n`[[folder/note]]`\n\n```\n[[folder/note]]\n```\n"),
+    ]);
+    let p = crate::commands::link_format::link_format_preview_impl(&state, "shortest".into())
+        .expect("预览");
+    assert_eq!((p.file_count, p.span_count), (1, 1));
+    assert!(p.skipped.iter().any(|s| s.contains("锚点")));
+    link_rewrite_apply_impl(&state, p.preview_id, None).expect("执行");
+    let after = read(dir.path(), "index.md");
+    assert!(after.contains("[[note]]"), "安全链接转换为最短名");
+    assert!(after.contains("[[folder/note#标题]]"), "锚点链接原样保持");
+    assert!(after.contains("`[[folder/note]]`"), "行内代码不动");
+    assert!(after.contains("```\n[[folder/note]]\n```"), "围栏代码不动");
+
+    let (dir2, state2) = fixture(&[
+        ("folder/note.md", "# 目标\n"),
+        ("other/note.md", "# 另一个\n"),
+        ("index.md", "[[folder/note]] [[note]]\n"),
+    ]);
+    let p2 = crate::commands::link_format::link_format_preview_impl(&state2, "shortest".into())
+        .expect("预览");
+    assert_eq!((p2.file_count, p2.span_count), (0, 0), "碰撞与歧义不得转");
+    assert!(p2.skipped.iter().any(|s| s.contains("同名候选")));
+    assert!(p2.skipped.iter().any(|s| s.contains("歧义")));
+    assert_eq!(read(dir2.path(), "index.md"), "[[folder/note]] [[note]]\n");
+}
+
+#[test]
+fn link_format_rejects_unknown_target() {
+    let (_dir, state) = fixture(&[("a.md", "# a\n")]);
+    let err = crate::commands::link_format::link_format_preview_impl(&state, "weird".into())
+        .expect_err("未知格式必须报错");
+    assert_eq!(err.0.code(), "E_REWRITE_FAILED");
+}

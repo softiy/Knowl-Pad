@@ -1582,7 +1582,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **71** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **72** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1647,14 +1647,17 @@ interface KpError {
 - 同名自动编号：`<stem> 1.<ext>`、`<stem> 2.<ext>`…（`stem` 为原文件名去扩展名）；已有任一目标文件存在就递增，**不得覆盖**；最终路径以 `ImportResult.relPath` 为准。
 - `attachment_unreferenced_list`：只列 `deleted=0 AND kind<>note` 的文件，且没有任何 `link`（`dst_file_id=<id>` 且 `status<>'ambiguous'`）引用它；返回按 `relPath` 升序。批量删除前端逐个调用既有 `file_delete`（回收站归 M7，见 D-61）。
 
-#### 5.3.3 链接改写域（4）
+#### 5.3.3 链接改写域（5）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
 | `link_rewrite_preview` | `{ from_ref, to_ref, rename? }` | `RewritePreview` | 预览将改写的文件与处数（FR-FILE-21）。`rename: { from, to }` 时冻结改名规格，供执行阶段与改写合并为同一次可回滚操作 |
 | `link_rewrite_apply` ⚠️ | `{ preview_id, rename? }` | `RewriteResult` | 执行改写（全有或全无）。传入 `rename: { from, to }` 时，**重命名与链接改写属于同一次可回滚操作**（FR-FILE-22、NFR-REL-04） |
+| `link_format_preview` | `{ target_format }` | `LinkFormatPreview` | 只读预览（FR-LINK-23）：把全库可安全转换的 wikilink/embed 切到 `shortest` 或 `fullRelative`；歧义/悬空/锚点/同名候选跳过并列入 skipped，确认用既有 `link_rewrite_apply(preview_id)`（备份/回滚同源） |
 | `link_rewrite_rollback` ⚠️ | `{ operation_id }` | `null` | 从备份回滚指定操作 |
 | `tag_rename_apply` ⚠️ | `{ from_tag, to_tag, preview_id }` | `RewriteResult` | 标签批量重命名（FR-TAG-07） |
+
+> **FR-LINK-23（2026-12-26，M7）**：`LinkFormatPreview` = `previewId`、`targetFormat`（`shortest` | `fullRelative`）、`fileCount`、`spanCount`、`edits`、`skipped`、`createdAtMs`。只读预览后复用 `link_rewrite_apply(previewId)` 与 `link_rewrite_rollback(operationId)`；`targetFormat` 为完整相对路径时生成 `folder/note`（不写 .md），最短形式为唯一可裁决的同名文件（歧义/悬空/锚点/同名候选一律跳过并报告，不猜）。
 
 #### 5.3.4 搜索域（6）
 
@@ -1940,10 +1943,10 @@ interface KpError {
 | `preference_set` ⚠️ | `{ entries }` | `null` | 批量写入偏好 |
 | `vault_state_get` | `{ keys? }` | `Record<string, unknown>` | 读取**当前 Vault** 的界面状态（文件树展开、滚动位置等；**勘误 D-13 补齐**） |
 | `vault_state_set` ⚠️ | `{ entries }` | `null` | 批量写入当前 Vault 的界面状态（界面防抖后调用） |
-| `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
+| `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`）。**DEBT-41（2026-12-27）**：追加 `globalDbDegraded` / `globalDbDegradedReason` —— 启动有界等待耗尽后的非模态降级提示（正常启动恒 false/缺省） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
-> **统计核对**：9 + 17 + 4 + 6 + 11 + 6 + 5 + 7 + 6 = **71** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。
+> **统计核对**：9 + 17 + 5 + 6 + 11 + 6 + 5 + 7 + 6 = **72** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项，`link_format_preview` 为 FR-LINK-23（M7）补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。
 
 ### 5.4 事件清单
 
@@ -2333,7 +2336,7 @@ interface KpError {
 | `CODE-08` | 每个 feature 模块与 Rust domain 模块必须有 `README.md` 说明职责边界（对应 FE/RS 约束） |
 | `CODE-09` | Git 提交遵循 Conventional Commits（见技术方案 §9）；**禁止**直接推送到 `main`，须经 PR + Code Review |
 | `CODE-10` | 代码注释解释「为什么」而非「做什么」；复杂算法（链接改写、分词、索引一致性）必须有设计说明注释 |
-| `CODE-11` | **单文件与单函数规模限制**（2026-10-13 重写，修掉 5 类盲点：口径未定义、无函数级约束、豁免粒度粗、豁免不可见、语义不可分无出路）。<br>**口径**：主指标 **SLOC ＝非空且非纯注释行**（行首为 `//`、`///`、`/*`、`*`、`*/` 之一；`use`/`import` 计入；行尾注释按代码计），副指标 **物理行 ≤ 600**（防「把代码压成一行」绕过主指标）。<br>**文件级**：SLOC > 200 warning、SLOC > 350 error；预警区受「**只降不升**」的预算 `WARN_BUDGET` 约束 —— 初始值 ＝ ⌈实测 × 1.2⌉（2026-10-13 实测预警 15 个 ⇒ **18**），**M7 完成后再实测一次并按同一公式复核**。<br>**预算耗尽的语义**：新增或膨胀一个 200+ 文件即 **CI 失败** —— 这是**有意**的门禁，不是提醒。<br>**函数级**（与文件级同一门禁）：Rust 用 `clippy::too_many_lines`（阈值 100，配置在 `clippy.toml`；clippy 的计数**本身不计注释行**，与主口径同源）；TS/Vue 用 ESLint `max-lines-per-function`（80，`skipBlankLines`/`skipComments`；Pinia 的 setup store 是**容器**而非巨型函数，单独上限 **220**）；**测试函数豁免**。<br>**豁免（路径 + 内容，匹配方式写明）**：① 测试目录**只认三处** —— `tests/`、`crates/*/tests/`、`src-tauri/tests/`（不再「任意层级含 `/tests/`」，堵住「生产目录改名即豁免」）；② 文件名 `*_tests?.rs`、`*.spec.ts`、`*.d.ts`、`schema(_vN)?.rs`；③ **内容特征**：`#[cfg(test)]` 起至文件末尾的行占比 ≥ 50% 按测试文件处理；④ 豁免对**两级阈值均生效**（把既有实现口径升格为规范，消除与实现的偏差）。<br>**行内豁免**：文件前 5 行内可写 `// code11-allow-file: <类别> — <理由>`；类别取自枚举 `state-machine`／`ffi`／`macro-heavy`／`trait-impls`；**理由必填**（≤120 字符）；行内豁免另受 **≤5** 预算约束；**不适用于函数级**（函数可以抽，语义不可分通常发生在文件层面）。<br>**可见性（豁免不得成为黑洞）**：每次运行必须输出预警清单、**豁免明细**（分类计数 + 前 10，`--verbose` 全量）与**行内豁免明细**（文件 + 类别 + 理由），汇总行含豁免数／行内豁免数／预算。<br>**扫描范围**：`src-tauri/src`、`crates`、`src`、`scripts` 与根目录配置文件，扩展名 `.rs .ts .vue .mjs .js`。<br>实现见 `scripts/check-file-length.mjs`（带自检）；目的仍是让单文件职责单一、便于审查与拆分（§2.5）—— **200 与 350 是经验阈值，不是测量结论**。 |
+| `CODE-11` | **单文件与单函数规模限制**（2026-10-13 重写，修掉 5 类盲点：口径未定义、无函数级约束、豁免粒度粗、豁免不可见、语义不可分无出路）。<br>**口径**：主指标 **SLOC ＝非空且非纯注释行**（行首为 `//`、`///`、`/*`、`*`、`*/` 之一；`use`/`import` 计入；行尾注释按代码计），副指标 **物理行 ≤ 600**（防「把代码压成一行」绕过主指标）。<br>**文件级**：SLOC > 200 warning、SLOC > 350 error；预警区受「**只降不升**」的预算 `WARN_BUDGET` 约束 —— 初始值 ＝ ⌈实测 × 1.2⌉（2026-10-13 实测预警 15 个 ⇒ **18**），**M7 完成后再实测一次并按同一公式复核**（M7 收尾 2026-12-27 实测 15 个预警、WARN_BUDGET 18 沿用 ⌈15×1.2⌉=18，未上调）。<br>**预算耗尽的语义**：新增或膨胀一个 200+ 文件即 **CI 失败** —— 这是**有意**的门禁，不是提醒。<br>**函数级**（与文件级同一门禁）：Rust 用 `clippy::too_many_lines`（阈值 100，配置在 `clippy.toml`；clippy 的计数**本身不计注释行**，与主口径同源）；TS/Vue 用 ESLint `max-lines-per-function`（80，`skipBlankLines`/`skipComments`；Pinia 的 setup store 是**容器**而非巨型函数，单独上限 **200**（M7 实测当前最大 181，DEBT-36 收尾时将 220 下调为 200））；**测试函数豁免**。<br>**豁免（路径 + 内容，匹配方式写明）**：① 测试目录**只认三处** —— `tests/`、`crates/*/tests/`、`src-tauri/tests/`（不再「任意层级含 `/tests/`」，堵住「生产目录改名即豁免」）；② 文件名 `*_tests?.rs`、`*.spec.ts`、`*.d.ts`、`schema(_vN)?.rs`；③ **内容特征**：`#[cfg(test)]` 起至文件末尾的行占比 ≥ 50% 按测试文件处理；④ 豁免对**两级阈值均生效**（把既有实现口径升格为规范，消除与实现的偏差）。<br>**行内豁免**：文件前 5 行内可写 `// code11-allow-file: <类别> — <理由>`；类别取自枚举 `state-machine`／`ffi`／`macro-heavy`／`trait-impls`；**理由必填**（≤120 字符）；行内豁免另受 **≤5** 预算约束；**不适用于函数级**（函数可以抽，语义不可分通常发生在文件层面）。<br>**可见性（豁免不得成为黑洞）**：每次运行必须输出预警清单、**豁免明细**（分类计数 + 前 10，`--verbose` 全量）与**行内豁免明细**（文件 + 类别 + 理由），汇总行含豁免数／行内豁免数／预算。<br>**扫描范围**：`src-tauri/src`、`crates`、`src`、`scripts` 与根目录配置文件，扩展名 `.rs .ts .vue .mjs .js`。<br>实现见 `scripts/check-file-length.mjs`（带自检）；目的仍是让单文件职责单一、便于审查与拆分（§2.5）—— **200 与 350 是经验阈值，不是测量结论**。 |
 
 ### 8.2 禁止事项（红线）
 
@@ -2365,7 +2368,7 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 71 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 72 个 Command 至少 1 个正向 + 1 个错误用例 |
 | **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |
@@ -2580,6 +2583,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-66 | **DEBT-26 歧义候选未随关系数据落库**（`link` 表无候选列，候选只能查询期按 stem 重算；`ambiguous` 判定按源目录可能不同）。 | **关闭（2026-12-18，M6）**：索引 schema **2→3**，`link` 增 `ambiguous_candidates TEXT NOT NULL DEFAULT '[]'`（候选 `file.id` 的 JSON 数组，按 rel_path 升序）；裁决 resolved/dangling 时清空、ambiguous 时写入；`link_ambiguous_list` 优先读此列（空数组才回退旧查询兼容夹具）。`SCHEMA_VERSION` 变化令旧索引按 MIG-01 丢弃全量重建，不新增额外迁移；重建一致性由全量测试与 AC-REL-03 回归负责。 | DEBT-26、§3.2.1、§3.6 |
 | D-67 | **M6 收尾裁定（2026-12-23，业主确认“按推荐建议进行”）**：NFR-PERF-12 大库 20k<2s 两次尝试均 120s 无 layoutstop；FR-GRAPH-03 layoutstop 后 renderer rAF 约165–167/s；AC-GRAPH-04 缺阈值/RSS；chunk 超200KB；DEBT-39/51 未闭合。 | **裁定**：① NFR-PERF-12 保留标准库（≤3000节点）release冷开P95<1s；大库/压力库不要求整图渲染，验 FR-GRAPH-09 默认降级（阈值默认3000，TooLarge/过滤器/局部图）；D-60大库<2s判据由本行替代。② FR-GRAPH-03 “稳定后停止迭代”以 fcose `layoutstop` 为判据；Cytoscape canvas renderer 自身常驻 rAF 不属布局迭代。③ AC-GRAPH-04收口判据：20→40轮 JS heap增长≤1MB、close后无 graph-canvas且 rAF=0，并补进程RSS观测。实测试跑 JS heap 20→40 −0.07MB，release measurement build process-tree working set 20轮491.8MB→40轮480.4MB（−11.45MB，6进程不变），全量关闭后正常。④ 懒加载 chunk预算改按 gzip <200KB（vendor-graph gzip170.25KB）。⑤ DEBT-39门禁13同类盲区转入M7；DEBT-51 M6以edit5 release<500MB证据关闭，图谱后RSS继续作为M8观察项（非M6闸）。 | NFR-PERF-12、FR-GRAPH-03、AC-GRAPH-04、FR-GRAPH-11、DEBT-39、DEBT-51、技术方案§7.5 |
 | D-68 | **M7 开工前裁定（M7-Q1~Q8，2026-12-23 业主确认采用全部推荐口径）**：PRD §9.1 把 AC-SEC-05 列在 M7 DoD，但它是 M9 更新签名；FR-TRASH-02「追加写 + fsync / 逐条降级」与合法 JSON 数组及 §6.2.1 整文件原子写冲突；§5.3.8 缺 Trash 返回形状；FR-TRASH-10 大目录进度/取消无命令或事件；CSP 与 SEC-13 有差额；技术方案 §9.5 的绝对路径例外与 PRD SEC-09 冲突；FR-EDITOR-33/NFR-REL-06 与 FR-LINK-23 只是旧报告提到 M7、未正式落位；DEBT-41 待裁。 | **裁定（2026-12-23，采用 M7 计划 §4 的推荐口径）**：① AC-SEC-05 正式归 M9（与 AC-UPDATE 同验）；M7 安全 DoD 改为 AC-SEC-02~04 全通过 + AC-SEC-01 回归 + DOMPurify 启动自检。② `manifest.json` 改为每行一条 JSON 对象（JSONL，文件名不变）的追加日志：只追加 + fsync、intent→移动→commit、启动幂等恢复、坏行逐条降级并有可见告警；这是 §6.2.1 整文件原子协议的明示例外。③ §5.3.8.1 冻结 Trash 类型、分页与 `on_conflict` 三态（默认 fail；绝不 overwrite）。④ 增 `trash_delete_batch`、`trash_delete_cancel` 与 `kp://trash/progress`，批删除可取消并回滚；命令 69→71（写操作 26→27）、事件表实际 14→15（原「13 个」标题与实表不符，已校正），门禁 17 随实现同步。⑤ CSP 去掉 `connect-src` 的 gitee.com 及 img/media/font 无必要的 data:/blob:，`style-src 'unsafe-inline'` 保留为 DEBT-02；AC-SEC-03 用 release + 干净 profile + 100 篇含远程图片的 10 分钟完整操作，CDP + 进程级/代理双证据。⑥ 日志不记录 Vault 绝对路径（用 vault id/短哈希），同步删技术方案 §9.5 的一次例外并补运行时审计/更宽静态扫描。⑦ `FR-EDITOR-33`/`NFR-REL-06` → M8；`FR-LINK-23` → M7（P2）；M1 报告提到的 `vault.trust_level`/SEC-10「受限模式」无需求/命令/AC，不立项、不实现（列保留）。⑧ DEBT-41 按 Q8 最小闭合：有上限的后台等待/重试 + 经 `system_info` 的非模态可见提示 + WARN 升 ERROR 带底层细节；不做完整「重选 Vault 向导」（DEBT-20 边界保留）。 | M7-Q1~Q8、M7 计划 §4、§5.3.8、§5.4、§6.2.1、§6.3、§9.1、§9.1.1、技术方案 §9.1.2/§9.5/§13.1 |
+| D-69 | **M7 收尾剩余归属（2026-12-27）**：DEBT-33/36/39/41 已在 M7 关闭；**SEC-14** 无单独 AC，按 M7 计划 §2 的既有建议：M7 只做**构建级核验**（`vite.config.ts` sourcemap:false、`dist` 0 个 .map、release `strip=true`/`debug=false`、cargo feature 图无 devtools、`withGlobalTauri:false`），**完整生产发布包核对归 M9 §11.6**。**未闭合反证**：release exe 嵌入 Tauri 配置的字节仍含 `localhost:1420`（devUrl）；M7 不宣称「devUrl 不出现在生产包」，该完整包检查由 M9 §11.6 第14项执行。 | 技术方案 §11.6 第14项已同步补 devUrl 与 M9 去向；M7 完成报告如实登记此遗留，不伪造 P0 全绿 |
 ---
 
 ## 附录 A：技术栈风险与降级预案

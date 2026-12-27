@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import { asKpError } from '@core/ipc/errors';
 import { noteRead, noteWrite } from '@core/ipc/commands';
 import { clampAutosaveDelay, persistAutosaveDelay, readAutosaveDelay } from './editor_settings';
+import { createEditorTabs } from './editor_tabs';
 
 // 常量与键名在 `editor_settings.ts`（设置 I/O 与编辑状态机分开，见那里的模块注释）；
 // 这里再导出，保证既有引用（`@features/editor` 的 index）不用改。
@@ -49,13 +50,7 @@ export interface EditorBuffer {
   diff: DiffLine[] | null;
 }
 
-/** 自动保存防抖默认值（FR-EDITOR-30：默认 1s，可配 0.5–5s）。 */
-/**
- * 「基线未知」哨兵：重命名等场景下磁盘 mtime 已变、不能再用旧值做冲突检测。
- * ⚠️ **绝不能把这个值发给 Rust**——它按 epoch 毫秒比较，Some(-1) 会永远判为冲突（B1）。
- * 保存时必须以 undefined（即 Rust 的 None）表达「不做基线检测」。
- */
-export const MTIME_UNKNOWN = -1;
+export { MTIME_UNKNOWN } from './editor_tabs';
 
 import { AUTOSAVE_DEFAULT_MS } from './editor_settings';
 import { createEditorScrollMemory } from './editorScrollMemory';
@@ -138,19 +133,6 @@ const pendingReveal = ref<RevealRequest | null>(null);
     });
   }
 
-  function activate(relPath: string): void {
-    if (find(relPath)) activeRelPath.value = relPath;
-  }
-
-  /** 关闭标签（脏内容由调用方先确认；这里只负责清定时器与移除）。 */
-  function closeNote(relPath: string): void {
-    cancelAutosave(relPath); scroll.forgetScroll(relPath);
-    buffers.value = buffers.value.filter((b) => b.relPath !== relPath);
-    if (activeRelPath.value === relPath) {
-      activeRelPath.value = buffers.value.at(-1)?.relPath ?? null;
-    }
-  }
-
   function isDirty(relPath: string): boolean {
     const buffer = find(relPath);
     return buffer ? buffer.content !== buffer.savedContent : false;
@@ -159,6 +141,8 @@ const pendingReveal = ref<RevealRequest | null>(null);
   function hasUnsaved(): boolean {
     return buffers.value.some((b) => b.content !== b.savedContent);
   }
+
+  const tabs = createEditorTabs({ buffers, activeRelPath, scroll, cancelAutosave, isDirty });
 
   /** 内容变更：更新缓冲、安排防抖保存（FR-EDITOR-30）。 */
   function updateContent(relPath: string, content: string): void {
@@ -218,92 +202,6 @@ const pendingReveal = ref<RevealRequest | null>(null);
     await resolveConflictWith(find, save, relPath, choice);
   }
 
-  /** 编辑器跟随重命名（FR-FILE-28 / AC-FILE-05）：不丢未保存内容、不报「文件不存在」。 */
-  function followRename(oldRelPath: string, newRelPath: string): void {
-    const buffer = find(oldRelPath);
-    if (!buffer) return;
-    cancelAutosave(oldRelPath);
-    buffer.relPath = newRelPath; scroll.moveScroll(oldRelPath, newRelPath);
-    // 重命名后磁盘 mtime 变化，基线置空由下次保存刷新（内容与 dirty 状态保持不变）
-    buffer.mtimeMs = MTIME_UNKNOWN;
-    if (activeRelPath.value === oldRelPath) activeRelPath.value = newRelPath;
-  }
-
-  /**
-   * **目录重命名时跟随子树**（M1/M2 复核 major：此前只有精确匹配的 `followRename`，
-   * 打开中的 `dir/a.md` 仍指向旧路径，之后的自动保存会以不存在的路径写盘 → 报「文件不存在」，
-   * FR-FILE-28 明文禁止）。与 `closeUnder` 对称：按前缀改写所有受影响的标签。
-   *
-   * 返回改写的标签数（调用方可据此提示）。
-   */
-  function followRenameUnder(oldRelPath: string, newRelPath: string): number {
-    const prefix = oldRelPath + '/';
-    let changed = 0;
-    for (const buffer of buffers.value) {
-      if (buffer.relPath === oldRelPath) {
-        cancelAutosave(buffer.relPath);
-        buffer.relPath = newRelPath; scroll.moveScroll(oldRelPath, newRelPath);
-        buffer.mtimeMs = MTIME_UNKNOWN;
-        if (activeRelPath.value === oldRelPath) activeRelPath.value = newRelPath;
-        changed += 1;
-      } else if (buffer.relPath.startsWith(prefix)) {
-        const rest = buffer.relPath.slice(prefix.length);
-        const next = `${newRelPath}/${rest}`;
-        cancelAutosave(buffer.relPath); scroll.moveScroll(buffer.relPath, next);
-        if (activeRelPath.value === buffer.relPath) activeRelPath.value = next;
-        buffer.relPath = next;
-        buffer.mtimeMs = MTIME_UNKNOWN;
-        changed += 1;
-      }
-    }
-    return changed;
-  }
-
-  /** 关闭某个路径及其**子树**下的全部标签（删除文件夹时用，M1/M2 复核）。 */
-  function closeUnder(relPath: string): number {
-    const prefix = relPath + '/';
-    const targets = buffers.value
-      .filter((b) => b.relPath === relPath || b.relPath.startsWith(prefix))
-      .map((b) => b.relPath);
-    for (const p of targets) closeNote(p);
-    return targets.length;
-  }
-
-  /** 标签重排（FR-EDITOR-35 的拖拽排序）：越界索引忽略，不做部分移动。 */
-  function reorderTab(fromIndex: number, toIndex: number): void {
-    const list = [...buffers.value];
-    if (fromIndex === toIndex || fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length) return;
-    const [moved] = list.splice(fromIndex, 1);
-    list.splice(toIndex, 0, moved);
-    buffers.value = list;
-  }
-
-  /** 关闭其他标签（FR-EDITOR-35）；未保存内容由调用方先确认。 */
-  function closeOthers(relPath: string): void {
-    if (!find(relPath)) return;
-    for (const buffer of buffers.value) {
-      if (buffer.relPath !== relPath) cancelAutosave(buffer.relPath);
-    }
-    buffers.value = buffers.value.filter((b) => b.relPath === relPath);
-    activeRelPath.value = relPath;
-  }
-
-  /** 关闭右侧标签（FR-EDITOR-35）；未保存内容由调用方先确认。 */
-  function closeToTheRight(relPath: string): void {
-    const index = buffers.value.findIndex((b) => b.relPath === relPath);
-    if (index < 0) return;
-    for (const buffer of buffers.value.slice(index + 1)) cancelAutosave(buffer.relPath);
-    buffers.value = buffers.value.slice(0, index + 1);
-    if (!buffers.value.some((b) => b.relPath === activeRelPath.value)) {
-      activeRelPath.value = relPath;
-    }
-  }
-
-  /** 给定标签集合里的未保存项（供批量关闭前一次性确认，FR-EDITOR-32）。 */
-  function dirtyAmong(relPaths: string[]): string[] {
-    return relPaths.filter((relPath) => isDirty(relPath));
-  }
-
   /** 自动保存防抖时长（FR-EDITOR-30：0.5–5s 夹取）；立刻生效并**持久化**（DEBT-30）。 */
   function setAutosaveDelay(ms: number): void {
     const clamped = clampAutosaveDelay(ms);
@@ -325,13 +223,6 @@ const pendingReveal = ref<RevealRequest | null>(null);
 
   function setMode(next: EditorMode): void {
     mode.value = next;
-  }
-
-  /** 关闭全部（清定时器，避免卸载后仍触发保存）。 */
-  function closeAll(): void {
-    for (const buffer of buffers.value) cancelAutosave(buffer.relPath);
-    buffers.value = [];
-    activeRelPath.value = null; scroll.clearScrolls();
   }
 
   /**
@@ -365,22 +256,13 @@ const pendingReveal = ref<RevealRequest | null>(null);
     autosaveDelayMs,
     openNote,
     openNoteInNewTab,
-    activate,
-    closeNote,
-    closeAll,
     isDirty,
     hasUnsaved,
     updateContent,
     save,
     saveAll,
     resolveConflict,
-    followRename,
-    followRenameUnder,
-    reorderTab,
-    closeUnder,
-    closeOthers,
-    closeToTheRight,
-    dirtyAmong,
+    ...tabs,
     setAutosaveDelay,
     loadAutosaveDelay,
     setMode,

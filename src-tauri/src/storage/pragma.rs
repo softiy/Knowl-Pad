@@ -2,12 +2,15 @@
 
 use kp_domain::error::AppError;
 use rusqlite::Connection;
+use std::time::Duration;
+
+/// `PRAGMA busy_timeout` 的默认值（毫秒）。DEBT-41 的启动有界尝试可以临时覆盖它。
+pub const DEFAULT_BUSY_TIMEOUT_MS: u32 = 5000;
 
 /// 设置后不返回结果行的 PRAGMA。
 const PLAIN_PRAGMAS: &[&str] = &[
     "PRAGMA foreign_keys = ON", // 必须显式开启：rusqlite 默认关闭，否则 ON DELETE CASCADE 失效
     "PRAGMA synchronous = NORMAL", // WAL 下 NORMAL 已保证进程崩溃一致性；FULL 会显著拖慢索引
-    "PRAGMA busy_timeout = 5000",
     "PRAGMA cache_size = -64000",
     "PRAGMA temp_store = MEMORY",
     "PRAGMA wal_autocheckpoint = 1000",
@@ -45,6 +48,12 @@ pub fn checkpoint_truncate(conn: &Connection) -> Result<(i64, i64, i64), AppErro
 
 /// 应用全部 PRAGMA（幂等，可对同一连接重复调用）。
 pub fn apply(conn: &Connection) -> Result<(), AppError> {
+    apply_with_busy_timeout(conn, Duration::from_millis(DEFAULT_BUSY_TIMEOUT_MS as u64))
+}
+
+/// 同 `apply`，但给本连接的 SQLite `busy_timeout` 使用调用方预算（DEBT-41 启动尝试）。
+pub fn apply_with_busy_timeout(conn: &Connection, busy_timeout: Duration) -> Result<(), AppError> {
+    conn.busy_timeout(busy_timeout).map_err(map_err)?;
     for sql in PLAIN_PRAGMAS {
         conn.execute_batch(sql).map_err(map_err)?;
     }

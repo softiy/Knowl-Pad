@@ -16,6 +16,7 @@ pub mod index;
 #[cfg(test)]
 mod index_tests;
 pub mod link;
+pub mod link_format;
 pub mod link_list;
 pub mod link_resolve;
 pub mod link_rewrite;

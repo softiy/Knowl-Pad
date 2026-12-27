@@ -1,12 +1,12 @@
 //! 索引库 index.db：DDL、签名比对与「丢弃重建」（PRD §3.2 / §3.6 MIG-01；技术方案 §4.4 / §4.6）。
 //! ④ 存在未完成的 重建标记（FR-SIG-03，中断后可重新开始，绝不把半索引当有效索引）。
 
+use super::index_hash::sha256_hex;
 use super::index_schema::DDL_V1;
 use super::pool::DbPool;
 use super::INDEX_DB_REL;
 use kp_domain::error::AppError;
 use rusqlite::Connection;
-use sha2::{Digest, Sha256};
 use std::path::Path;
 
 /// 索引库 schema 版本：**任何 DDL 变更都必须递增**（技术方案 §4.6 版本维护纪律）。
@@ -155,17 +155,6 @@ impl IndexSignature {
             diffs.join("；")
         }
     }
-}
-
-/// SHA-256 十六进制（sha2 0.11 的 finalize() 不再实现 LowerHex，需手动编码）。
-fn sha256_hex(input: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(input.as_bytes());
-    hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// 打开索引库：签名一致则直接使用；否则**丢弃重建**（MIG-01）。

@@ -50,9 +50,9 @@ export default tseslint.config(
       ],
     },
   },
-  // Pinia 的 setup store 是「容器」而不是「巨型函数」：C11.3 给它单独上限 220（当前最大 208）。
-  // 记录理由而不是关掉规则：这些 store 另登记为 DEBT-36 逐步拆分。
-  { files: ['src/**/stores/*.ts'], rules: { 'max-lines-per-function': ['error', { max: 220, skipBlankLines: true, skipComments: true }] } },
+  // Pinia 的 setup store 是「容器」而不是「巨型函数」：C11.3 给它单独上限 200（当前最大 181，workspace.ts）。
+  // DEBT-36 收尾：2026-12-27 由 220 下调至 200（不得再上调）。
+  { files: ['src/**/stores/*.ts'], rules: { 'max-lines-per-function': ['error', { max: 200, skipBlankLines: true, skipComments: true }] } },
   { files: ['src/core/ipc/**/*.ts'], rules: { 'no-restricted-imports': 'off' } },
   { files: ['src/core/markdown/**/*.vue', 'src/shared/components/KpSafeHtml.vue'], rules: { 'vue/no-v-html': 'off' } },
   // CODE-11 C11.4/C11.3：`scripts/**` 也纳入 lint —— 此前被全局 ignores 排除，于是 `main()` 长到 117 SLOC 无人报警。

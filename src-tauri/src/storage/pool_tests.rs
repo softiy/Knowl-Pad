@@ -177,14 +177,14 @@ fn dropping_pool_releases_database_file() {
 /// 修复前：建池前无人先把库切成 WAL（缺 prepare_wal），而这 4 条连接正是池会并发建立的那批
 /// （r2d2 用 3 线程池派发建连任务）⇒ 首次建库时 1 条赢、2 条输
 /// （ERROR r2d2: database is locked + 400 ms 退避，真机首启因此多花约 400 ms）。
-/// 这里复用的 init_connection 与生产**逐字相同**，避免测试另抄一份副本后静默漂移。
+/// 这里复用的 init_connection_bounded 与生产**逐字相同**，避免测试另抄一份副本后静默漂移。
 #[test]
 fn concurrent_connections_on_prepared_wal_db_all_succeed() {
     use r2d2::ManageConnection as _;
 
     let dir = tempfile::tempdir().expect("临时目录应可创建");
     let path = dir.path().join("global.db");
-    prepare_wal(&path).expect("单连接准备 WAL 应成功");
+    prepare_wal(&path, Duration::from_millis(5000)).expect("单连接准备 WAL 应成功");
 
     let barrier = Arc::new(Barrier::new(4));
     let handles: Vec<_> = (0..4)
@@ -192,7 +192,8 @@ fn concurrent_connections_on_prepared_wal_db_all_succeed() {
             let path = path.clone();
             let barrier = Arc::clone(&barrier);
             std::thread::spawn(move || {
-                let manager = SqliteConnectionManager::file(&path).with_init(init_connection);
+                let manager = SqliteConnectionManager::file(&path)
+                    .with_init(|conn| init_connection_bounded(conn, Duration::from_millis(5000)));
                 // 先对齐再建连：把「并发」从概率性拉成必然（否则慢机器上可能串行化而掩盖竞争）。
                 barrier.wait();
                 manager.connect().map(|_| ()).map_err(|err| err.to_string())

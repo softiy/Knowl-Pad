@@ -21,6 +21,10 @@ pub struct SystemInfo {
     pub global_db_backup: Option<String>,
     /// 重建原因摘要（中文可读；正常启动为 None）。
     pub global_db_reason: Option<String>,
+    /// **DEBT-41 / D-68 Q8**：启动有界等待耗尽后以默认配置继续。
+    pub global_db_degraded: bool,
+    /// 降级原因（中文可读，不含底层细节）；正常启动为 None。
+    pub global_db_degraded_reason: Option<String>,
 }
 
 /// 平台/版本信息（PRD §5.3.9）。
@@ -29,9 +33,9 @@ pub struct SystemInfo {
 /// 前端在布局挂载时取一次即可，不需要新事件（事件可能在 webview 就绪前发出而丢失）。
 // 同步命令：读取内存里的恢复标记，没有 IO（async + `State<'_>` 会被 Tauri 要求返回 Result，
 // 而这里"取不到"不是错误 —— 保持无错误的同步签名更贴合语义）。
-#[tauri::command]
-pub fn system_info(state: tauri::State<'_, AppState>) -> SystemInfo {
+fn system_info_of(state: &AppState) -> SystemInfo {
     let recovery = state.global_recovery();
+    let degraded = state.global_startup_degraded();
     SystemInfo {
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -39,7 +43,14 @@ pub fn system_info(state: tauri::State<'_, AppState>) -> SystemInfo {
         global_db_rebuilt: recovery.is_some(),
         global_db_backup: recovery.as_ref().and_then(|r| r.preserved_file.clone()),
         global_db_reason: recovery.map(|r| r.reason),
+        global_db_degraded: degraded.is_some(),
+        global_db_degraded_reason: degraded.map(|d| d.reason),
     }
+}
+
+#[tauri::command]
+pub fn system_info(state: tauri::State<'_, AppState>) -> SystemInfo {
+    system_info_of(&state)
 }
 
 /// **E2 / FR-ATTACH-11 / SEC-07 / SEC-08**：允许交给系统默认浏览器的 scheme 白名单。
@@ -163,5 +174,25 @@ rm -rf /",
     fn rejects_overlong_url() {
         let long = format!("https://example.com/{}", "a".repeat(MAX_EXTERNAL_URL_LEN));
         assert!(checked_external_url(&long).is_err(), "超长 URL 应被拒绝");
+    }
+
+    #[test]
+    fn system_info_exposes_bounded_startup_degradation() {
+        let state = AppState::new();
+        let normal = system_info_of(&state);
+        assert!(!normal.global_db_degraded);
+        assert!(normal.global_db_degraded_reason.is_none());
+        state.set_global_startup_degraded(crate::storage::global_startup::GlobalStartupFailure {
+            reason: "数据库暂时不可用".into(),
+            detail: Some("database is locked".into()),
+            attempts: 3,
+            waited_ms: 2450,
+        });
+        let degraded = system_info_of(&state);
+        assert!(degraded.global_db_degraded);
+        assert_eq!(
+            degraded.global_db_degraded_reason.as_deref(),
+            Some("数据库暂时不可用")
+        );
     }
 }

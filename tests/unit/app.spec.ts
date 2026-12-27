@@ -24,6 +24,7 @@ vi.mock('@core/ipc/commands', () => ({
   preferenceSet: vi.fn(async () => undefined),
   vaultList: vi.fn().mockResolvedValue([]),
   vaultCurrent: vi.fn().mockResolvedValue(null),
+  systemInfo: vi.fn(async () => ({ platform: 'win32', arch: 'x64', version: '0.1.0' })),
 }));
 
 // 卸载 flush 钩子的真实行为由 preferences-debounce.spec 钉住；这里只验证启动编排调用它一次。
@@ -86,5 +87,16 @@ describe('App', () => {
     // App 层已无脚手架：没有 <main> 包裹，也没有演示段落
     expect(wrapper.find('main').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Markdown 渲染');
+  });
+});
+
+describe('V-TRASH 路由', () => {
+  it('/trash 是真实 name=trash 的懒加载路由，和 / 共用 WorkspaceLayout', () => {
+    const trash = router.resolve('/trash');
+    expect(trash.name).toBe('trash');
+    expect(trash.matched).toHaveLength(1);
+    expect(typeof trash.matched[0].components?.default).toBe('function');
+    const ws = router.resolve('/');
+    expect(trash.matched[0].components?.default).toBe(ws.matched[0].components?.default);
   });
 });

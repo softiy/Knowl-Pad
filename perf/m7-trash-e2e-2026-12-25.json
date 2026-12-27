@@ -1,8 +1,18 @@
 {
   "probe": "M7 trash UI E2E",
-  "date": "2026-12-25T03:44:38.154Z",
+  "date": "2026-12-26T03:01:26.713Z",
   "passed": true,
   "steps": [
+    {
+      "name": "AC-SEC-02 本地图片正向：asset.localhost 图加载 naturalWidth=1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AC-SEC-02 本地音频正向：asset.localhost WAV metadata 加载成功 duration=0.1",
+      "ok": true,
+      "detail": ""
+    },
     {
       "name": "UI 文件树删除：磁盘/搜索/图谱/标签/文件树均隐藏 alpha",
       "ok": true,
@@ -49,12 +59,38 @@
       "detail": ""
     },
     {
+      "name": "SEC-07 真机变体：javascript: 链接未执行、https anchor 点击被阻止、window.open 未打开外部窗口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "FR-ATTACH-09 未引用附件列表：被引用 asset.png 不误列；sound.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "V-TRASH 直接 hash 导航 #/trash 打开回收站，关闭后回 #/",
       "ok": true,
       "detail": ""
     }
   ],
   "error": null,
+  "cspPositive": {
+    "src": "http://asset.localhost/C%3A%5CUsers%5Csofti_9jht8c5%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-VylNTS%5Cvault%5Casset.png",
+    "naturalWidth": 1,
+    "naturalHeight": 1,
+    "cspBlockedRemote": false,
+    "audio": {
+      "ok": true,
+      "duration": 0.1,
+      "src": "http://asset.localhost/C%3A%5CUsers%5CSOFTI_~1%5CAppData%5CLocal%5CTemp%5Ckp-m7-trash-e2e-VylNTS%5Cvault%5Csound.wav"
+    }
+  },
   "csp": {
     "fetchOutcome": "blocked",
     "violations": [
@@ -68,8 +104,8 @@
     "cspBytes": 7329
   },
   "logAudit": {
-    "bytes": 2444,
-    "lines": 18,
+    "bytes": 2942,
+    "lines": 21,
     "leakedMarkers": 0
   }
 }

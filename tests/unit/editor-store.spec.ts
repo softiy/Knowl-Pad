@@ -93,6 +93,25 @@ describe('useEditorStore', () => {
     expect(buffer.saving).toBe(false);
   });
 
+  it('AC-REL-04：E_IO_FAILURE 保存失败保留编辑内容与脏标记，用户重试可保存', async () => {
+    const store = useEditorStore();
+    await store.openNote('a.md');
+    store.updateContent('a.md', '磁盘满时也要保住的内容');
+    const message = '请确认磁盘空间充足、文件未被占用，然后重试';
+    mWrite.mockRejectedValueOnce({ code: 'E_IO_FAILURE', message });
+    await store.save('a.md');
+    const buffer = store.buffers[0];
+    expect(buffer.content).toBe('磁盘满时也要保住的内容');
+    expect(buffer.savedContent).toBe('原始内容');
+    expect(store.isDirty('a.md')).toBe(true);
+    expect(buffer.error).toBe(message);
+    expect(buffer.saving).toBe(false);
+    await store.save('a.md');
+    expect(mWrite).toHaveBeenCalledTimes(2);
+    expect(store.isDirty('a.md')).toBe(false);
+    expect(store.buffers[0].error).toBeNull();
+  });
+
   it('FR-EDITOR-34：写冲突进入冲突态，三选项均可处理', async () => {
     const store = useEditorStore();
     await store.openNote('a.md');

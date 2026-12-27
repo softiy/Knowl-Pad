@@ -1,0 +1,42 @@
+{
+  "probe": "M7 PERF-02 >200 virtual scroll geometry E2E",
+  "date": "2026-12-27T03:04:35.580Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "PERF-02 真机：205 条/50 页、data-virtualized=true，窗口 16 行，行高 56 无重叠；scrollTop=1120 后首行 1798340674609-2a9d557030edf3d0→1798340674121-44c2fde8c4f26b1d，spacer 2825",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "trashTotal": 205,
+  "pageRowsExpected": 50,
+  "before": {
+    "count": 16,
+    "heights": [
+      56
+    ],
+    "overlaps": 0,
+    "scrollHeight": 2825,
+    "clientHeight": 645,
+    "scrollTop": 0,
+    "first": "1798340674609-2a9d557030edf3d0",
+    "last": "1798340674153-56cd5d1a7e8fca95"
+  },
+  "after": {
+    "count": 20,
+    "heights": [
+      56
+    ],
+    "overlaps": 0,
+    "scrollHeight": 2825,
+    "clientHeight": 645,
+    "scrollTop": 1120,
+    "first": "1798340674121-44c2fde8c4f26b1d",
+    "last": "1798340673549-4ac5e3a6c89fd278"
+  },
+  "exeSha256": "ACA7C24927BE506CB4FBF534F0119E818FA93FED1CF42B4C6B678941AF92613E",
+  "exeBytes": 14817792,
+  "sourceCommit": "1acf7eef8b331b2d3d1937ea7353ee72476594cb"
+}

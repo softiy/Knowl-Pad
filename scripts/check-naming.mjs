@@ -41,13 +41,23 @@ function blankRanges(source, ranges) {
 }
 
 function maskTsComments(source) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, source);
+  // 不能用裸 scanner：正则字面量里的 `//` / `/*` 会被当成注释，从而屏蔽后面真实违规。
+  // 用 TS AST 的词法树（含 punctuation token）取 comment trivia，解析器知道 regex 与除法的区别。
+  const sf = ts.createSourceFile('virtual.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const ranges = [];
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    if (token === ts.SyntaxKind.SingleLineCommentTrivia || token === ts.SyntaxKind.MultiLineCommentTrivia) {
-      ranges.push([scanner.getTokenStart(), scanner.getTokenEnd()]);
+  const seen = new Set();
+  const add = (list) => {
+    for (const c of list ?? []) {
+      const key = c.pos + '/' + c.end;
+      if (!seen.has(key)) { seen.add(key); ranges.push([c.pos, c.end]); }
     }
-  }
+  };
+  const visit = (node) => {
+    add(ts.getLeadingCommentRanges(source, node.pos));
+    add(ts.getTrailingCommentRanges(source, node.end));
+    for (const child of node.getChildren(sf)) visit(child);
+  };
+  visit(sf);
   return blankRanges(source, ranges);
 }
 
@@ -126,6 +136,8 @@ function selfTest() {
     ['Vue HTML 注释里的 KnowlPad 不报', '<!-- KnowlPad --><template>x</template>', false],
     ['错误包名必须报', '"name": "knowl_pad"', true],
     ['合法 Rust 模块名不报', 'use knowl_pad::state;', false],
+    ['TS regex 中的 // 不应让后面 KnowlPad 漏报', 'const r = /https?:\\/\\/example/; const x = "KnowlPad";', true],
+    ['TS 除法之后的注释仍应屏蔽', 'const q = a / b; // KnowlPad', false],
   ];
   let pass = 0;
   for (const [name, source, want] of cases) {

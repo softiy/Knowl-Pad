@@ -215,6 +215,10 @@ export interface SystemInfo {
   globalDbBackup?: string;
   /** 重建原因摘要（中文可读；正常启动为 undefined）。 */
   globalDbReason?: string;
+  /** DEBT-41：启动有界等待耗尽后全局库不可用、本次以默认配置继续。 */
+  globalDbDegraded?: boolean;
+  /** 降级原因（中文可读；正常启动为 undefined）。 */
+  globalDbDegradedReason?: string;
 }
 
 export const systemInfo = (): Promise<SystemInfo> => call<SystemInfo>('system_info');
