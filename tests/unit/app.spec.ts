@@ -24,6 +24,7 @@ vi.mock('@core/ipc/commands', () => ({
   preferenceSet: vi.fn(async () => undefined),
   vaultList: vi.fn().mockResolvedValue([]),
   vaultCurrent: vi.fn().mockResolvedValue(null),
+  systemInfo: vi.fn(async () => ({ platform: 'win32', arch: 'x64', version: '0.1.0' })),
 }));
 
 // 卸载 flush 钩子的真实行为由 preferences-debounce.spec 钉住；这里只验证启动编排调用它一次。

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 
@@ -145,6 +146,8 @@ describe('TrashView（M7 回收站 UI）', () => {
     const secondWindow = wrapper.findAll('[data-trash-id]').map((row) => row.attributes('data-trash-id'));
     expect(secondWindow.length).toBeLessThan(50);
     expect(secondWindow[0]).toBe('id-16');
+    // 56px 是行的外高；CSS 的 padding(6px×2)+border(1px) 必须计入它（否则绝对定位行会重叠）。
+    const source = readFileSync('src/features/trash/components/TrashView.vue', 'utf8');
+    expect(source).toMatch(/\.kp-trash__row\s*\{[^}]*box-sizing:\s*border-box/);
   });
-
 });

@@ -167,7 +167,7 @@ async function doEmpty(): Promise<void> {
 .kp-trash__head, .kp-trash__pager, .kp-trash__dialog, .kp-trash__row { display: flex; align-items: center; gap: 8px; }
 .kp-trash__head h2 { margin: 0; font-size: 16px; } .kp-trash__meta { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .kp-trash__meta span { color: var(--kp-muted); font-size: 12px; } .kp-trash__list { margin: 0; padding: 0; list-style: none; }
-.kp-trash__row { border-bottom: 1px solid var(--kp-border); padding: 6px 0; } .kp-trash__dialog { align-items: flex-start; flex-wrap: wrap; border: 1px solid var(--kp-border); padding: 8px; }
+.kp-trash__row { border-bottom: 1px solid var(--kp-border); padding: 6px 0; box-sizing: border-box; } .kp-trash__dialog { align-items: flex-start; flex-wrap: wrap; border: 1px solid var(--kp-border); padding: 8px; }
 .kp-trash__dialog p { width: 100%; margin: 0; } .kp-trash__error { color: #b42318; margin: 0; } .kp-trash__warn { color: #7a5b00; }
 .kp-trash__relocate { display: flex; gap: 6px; width: 100%; } .kp-trash__relocate input { flex: 1; }
 </style>

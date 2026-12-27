@@ -127,6 +127,10 @@ try {
   writeFileSync(path.join(vault, 'folder', 'A.md'), acBody); const inBefore = readFileSync(path.join(vault, 'in0.md'), 'utf8');
   await waitFor(async () => (await searchTotal('真索引独有')) === 1, 15000, 'AC01 exact fixture indexed');
   const g1 = (await inv('graph_full', {})).nodeCount; const t1 = (await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length;
+  const outA = () => ev(`window.__TAURI_INTERNALS__.invoke('link_outgoing', {relPath: 'folder/A.md'})`);
+  const dangA = () => ev(`window.__TAURI_INTERNALS__.invoke('link_dangling_list')`);
+  const outBefore = await outA(); const dangBefore = await dangA();
+  if (outBefore.length !== 5 || outBefore.some((x) => x.status !== 'resolved')) throw new Error('AC01 outgoing not 5 resolved before delete: ' + JSON.stringify(outBefore));
   const hasAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (!hasAc01) throw new Error('AC01 file_tree missing A.md before delete');
   const acDel = await inv('file_delete', { relPath: 'folder/A.md', recursive: false }); if (acDel.trashedCount !== 1) throw new Error('AC01 file_delete result ' + JSON.stringify(acDel));
   if ((await searchTotal('真索引独有')) !== 0) throw new Error('AC01 deleted A still searchable');
@@ -135,12 +139,17 @@ try {
   const goneAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (goneAc01) throw new Error('AC01 file_tree still has A.md after delete');
   if (readFileSync(path.join(vault, 'in0.md'), 'utf8') !== inBefore) throw new Error('AC01 referring file bytes changed');
   ids = await trashIds(); if (ids.length !== 1) throw new Error('AC01 trash list not 1: ' + ids.length);
+  const outGone = await outA(); if (outGone.length !== 0) throw new Error('AC01 outgoing survived source delete: ' + JSON.stringify(outGone));
+  const dangMid = await dangA(); if (!(dangMid.total > dangBefore.total)) throw new Error('AC01 incoming links did not become dangling: ' + JSON.stringify({dangBefore:dangBefore.total,dangMid:dangMid.total}));
   const acRestored = await inv('trash_restore', { trashId: ids[0], onConflict: 'fail' }); if (acRestored.relPath !== 'folder/A.md' || acRestored.renamed) throw new Error('AC01 restore result ' + JSON.stringify(acRestored));
   await waitFor(async () => (await searchTotal('真索引独有')) === 1, 10000, 'AC01 exact fixture restored search');
   if ((await inv('graph_full', {})).nodeCount !== g1) throw new Error('AC01 graph not restored');
   if ((await inv('tag_notes', { tagNorm: 'trashprobe', includeChildren: false })).length !== t1) throw new Error('AC01 tag not restored');
   if (readFileSync(path.join(vault, 'folder', 'A.md'), 'utf8') !== acBody) throw new Error('AC01 restored bytes differ');
   const backAc01 = JSON.stringify(await inv('file_tree', { parentRelPath: 'folder', includeHidden: false })).includes('A.md'); if (!backAc01) throw new Error('AC01 file_tree missing after restore');
+  const outAfter = await outA(); const dangAfter = await dangA();
+  if (outAfter.length !== 5 || outAfter.some((x) => x.status !== 'resolved')) throw new Error('AC01 outgoing not restored resolved: ' + JSON.stringify(outAfter));
+  if (dangAfter.total !== dangBefore.total) throw new Error('AC01 dangling links not restored to baseline: ' + JSON.stringify({before:dangBefore.total,after:dangAfter.total}));
   mark('AC-TRASH-01 精确夹具：Tauri file_delete → 四域隐藏 → trash_restore → 四域/字节/引用方恢复');
   const csp = await ev("(async()=>{ const v=[]; const hd=(e)=>v.push(e.effectiveDirective); document.addEventListener('securitypolicyviolation',hd); let fetchOutcome='allowed'; try { await Promise.race([fetch('https://tracker.example.com/csp-probe'), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2000))]); } catch(e) { fetchOutcome=e.message==='timeout'?'timeout':'blocked'; } const img=new Image(); img.src='https://tracker.example.com/csp-img.png'; document.body.appendChild(img); await new Promise((r)=>setTimeout(r,600)); document.removeEventListener('securitypolicyviolation',hd); img.remove(); let cspHeader=''; try { const res=await fetch(location.href); cspHeader=(res.headers.get('content-security-policy')||''); } catch {} const directives=cspHeader.split(';').map(x=>x.trim()).filter(Boolean); const script=directives.find(x=>x.startsWith('script-src '))||''; return {fetchOutcome,violations:v,hasCsp:!!cspHeader,scriptHasUnsafeEval:script.includes('unsafe-eval'),scriptHasUnsafeInline:script.includes('unsafe-inline'),scriptTokenCount:script.split(' ').filter(Boolean).length,cspBytes:cspHeader.length}; })()");
   report.csp = csp; if (csp.fetchOutcome !== 'blocked' || !csp.hasCsp || csp.scriptHasUnsafeEval || csp.scriptHasUnsafeInline || !csp.violations.includes('img-src')) throw new Error('AC-SEC-02 CSP runtime check failed: ' + JSON.stringify(csp));

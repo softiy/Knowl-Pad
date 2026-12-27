@@ -2,6 +2,7 @@
 // 本地等价于 PRD §8.4 的 13 项门禁；CI（.github/workflows/ci.yml）按同一顺序执行。
 // 用法：node scripts/run-gates.mjs [--only <id>] [--skip <id,...>]
 import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { spawnTool } from './lib/spawn-tool.mjs';
 
@@ -76,7 +77,12 @@ for (const r of results) {
   console.log('门禁 ' + r.id.padStart(2) + '  ' + mark + '  ' + (r.ms / 1000).toFixed(1).padStart(6) + 's  ' + r.name);
 }
 const failed = results.filter((r) => !r.ok);
-writeFileSync('gate-report.json', JSON.stringify({ generatedAt: new Date().toISOString(), results }, null, 2) + '\n', 'utf8');
+let gitSha = null; let gitDirty = null;
+try {
+  gitSha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  gitDirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim().length > 0;
+} catch { /* 非 git 分发环境：保持 null，不伪造 */ }
+writeFileSync('gate-report.json', JSON.stringify({ generatedAt: new Date().toISOString(), gitSha, gitDirty, results }, null, 2) + '\n', 'utf8');
 console.log('\n报告已写入 gate-report.json');
 if (failed.length) { console.error('\n共 ' + failed.length + ' 项门禁失败'); process.exit(1); }
 console.log('\n\u2705 全部门禁通过');

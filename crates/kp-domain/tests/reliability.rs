@@ -271,6 +271,7 @@ fn ac_rel_01_full_scale() {
 }
 /// DEBT-33 / AC-REL-04：确定性注入 write/fsync/rename 的 ENOSPC(=E_IO_FAILURE)。
 /// 每个阶段都必须：错误码/文案正确、旧文件完整、临时文件清光；注入已被消费后重试成功。
+#[cfg(debug_assertions)]
 #[test]
 fn ac_rel_04_enospc_keeps_old_file_and_cleans_temp() {
     use kp_domain::note_io::fault::{arm_next, clear, IoFaultPhase};

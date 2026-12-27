@@ -127,7 +127,8 @@ CREATE TABLE IF NOT EXISTS vault_state (
 
 fn map_err(err: rusqlite::Error) -> AppError {
     tracing::warn!(error = %err, "数据库迁移失败");
-    AppError::db("执行数据库迁移")
+    // 保留 SQLite 原文：DEBT-41 要凭 `database is locked` 判断这是暂时锁而不是损坏。
+    AppError::db_with("执行数据库迁移", &err)
 }
 
 /// 迁移前备份（**DEBT-24①**）：在改动 schema 之前，把当前库一致地导出到同目录的 `.bak` 文件。
@@ -190,6 +191,16 @@ mod tests {
 
     use super::*;
     use crate::storage::pragma;
+
+    #[test]
+    fn sqlite_busy_during_migration_keeps_detail_for_retry_classifier() {
+        let err = map_err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(1),
+            Some("database is locked".to_string()),
+        ));
+        assert!(crate::storage::global_startup::is_lock_contention(&err));
+        assert!(err.log_detail().unwrap_or("").contains("locked"));
+    }
 
     fn conn() -> Connection {
         let conn = Connection::open_in_memory().expect("内存库可打开");

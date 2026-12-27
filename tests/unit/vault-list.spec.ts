@@ -13,6 +13,7 @@ vi.mock('@core/ipc/commands', () => ({
   vaultRename: vi.fn(),
   vaultRegisterRemove: vi.fn(),
   vaultRelocate: vi.fn(),
+  systemInfo: vi.fn(),
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
@@ -25,6 +26,7 @@ import {
   vaultPin,
   vaultRegisterRemove,
   vaultRelocate,
+  systemInfo,
 } from '@core/ipc/commands';
 import { useVaultStore, VaultList } from '@features/vault';
 
@@ -53,6 +55,25 @@ describe('VaultList / 欢迎页（FR-VAULT-01/02/03/07/08、AC-VAULT-02）', () 
     mOpen.mockResolvedValue(VAULT);
     mCreate.mockResolvedValue(VAULT);
     mDialog.mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValue({ platform: 'win32', arch: 'x86_64', version: '0.1.0' });
+  });
+
+  it('DEBT-41：降级启动落在 /welcome 时仍显示非模态原因并可关闭', async () => {
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0',
+      globalDbDegraded: true,
+      globalDbDegradedReason: '初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。',
+    });
+    const { wrapper } = mountList();
+    await flushPromises();
+    const banner = wrapper.find('[data-testid="welcome-global-degraded"]');
+    expect(banner.exists()).toBe(true);
+    expect(banner.attributes('role')).toBe('status');
+    expect(banner.text()).toContain('默认设置启动');
+    expect(banner.text()).toContain('上次打开的知识库未自动恢复');
+    expect(banner.text()).toContain('检查应用数据目录');
+    await wrapper.find('[data-testid="welcome-global-degraded-dismiss"]').trigger('click');
+    expect(wrapper.find('[data-testid="welcome-global-degraded"]').exists()).toBe(false);
   });
 
   it('渲染列表项：名称、路径、最近打开时间与置顶状态', async () => {
