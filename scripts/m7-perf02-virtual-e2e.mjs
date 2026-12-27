@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // M7 PERF-02 真实窗口虚拟滚动 E2E：205 条回收站项，50/页虚拟化，量测相邻行无重叠且滚动移窗。
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,7 +25,6 @@ try {
   writeFileSync(path.join(vault, 'alpha.md'), '# Alpha\n\n星河独有 [[beta]] [[gamma]]\n\n#trashprobe\n');
   writeFileSync(path.join(vault, 'beta.md'), '# Beta\n\nbeta 原内容 [[alpha]]\n\n#trashprobe\n');
   writeFileSync(path.join(vault, 'gamma.md'), '# Gamma\n\ngamma 原内容\n');
-  const betaOrig = readFileSync(path.join(vault, 'beta.md'), 'utf8');
   writeFileSync(path.join(vault, 'asset.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
   const wav = Buffer.alloc(44 + 8820); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8820, 4); wav.write('WAVE', 8); wav.write('fmt ', 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(44100, 24); wav.writeUInt32LE(88200, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8820, 40); writeFileSync(path.join(vault, 'sound.wav'), wav);
   writeFileSync(path.join(vault, 'pic-note.md'), '# 图片正向\n\n图片正向独有\n\n![本地图](asset.png)\n\n![[asset.png]]\n');
@@ -45,10 +44,7 @@ try {
   await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'workspace');
   await waitFor(async () => (await ev(`window.__TAURI_INTERNALS__.invoke('index_status')`))?.ready === true, 60000, 'index ready'); await sleep(2000);
   const inv = (cmd, args) => ev(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}${args === undefined ? '' : ', ' + JSON.stringify({ args })})`);
-  const click = async (sel) => await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e)return false; e.click(); return true;})()`);
   const exists = (sel) => ev(`!!document.querySelector(${JSON.stringify(sel)})`);
-  const searchTotal = async (q) => (await inv('search_fulltext', { query: q, options: {}, page: { offset: 0, limit: 20 } })).total;
-  const rowExists = (name) => ev(`[...document.querySelectorAll('[data-testid="tree-row"]')].some(r=>r.textContent.includes(${JSON.stringify(name)}))`);
   const bulk = Array.from({ length: 205 }, (_, i) => `bulk-${String(i).padStart(3, '0')}.md`);
   for (const rel of bulk) writeFileSync(path.join(vault, rel), `# ${rel}\n`);
   await sleep(800);
