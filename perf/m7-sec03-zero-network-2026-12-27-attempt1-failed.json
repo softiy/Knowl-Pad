@@ -77,5 +77,9 @@
       }
     ]
   },
-  "cycles": 455
+  "cycles": 455,
+  "exeSha256": "08D5BB999C7BFFBB8762DD4F9AE01678079DE3779E27C7176A350C3C08154039",
+  "exeBytes": 14817280,
+  "sourceCommit": "94f4bad4965408b22514301fdfa1859757e4fc69",
+  "webview2Runtime": "159.0.4402.78"
 }
