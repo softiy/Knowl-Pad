@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-27T03:05:17.817Z",
+  "branch": "feat/m7-20261226",
+  "codeCommit": "1acf7eef8b331b2d3d1937ea7353ee72476594cb",
+  "exe": "C:\\DSHpro\\Knowl_Pad\\target\\release\\knowl-pad.exe",
+  "exeSha256": "ACA7C24927BE506CB4FBF534F0119E818FA93FED1CF42B4C6B678941AF92613E",
+  "exeBytes": 14817792,
+  "note": "Final release built with pnpm tauri build --no-bundle from code commit 1acf7ee; all six 2026-12-27 M7 E2E reports passed using this exact exe. WebView2 159 mitigation flags added after first AC-SEC-03 final-exe attempt (08D5...) saw two OS-level IPv6 TCP 443 connections at +5min; mitigation rerun is passed with zero external (CDP/proxy/TCP)."
+}
