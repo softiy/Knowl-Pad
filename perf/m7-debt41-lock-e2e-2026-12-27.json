@@ -1,0 +1,25 @@
+{
+  "probe": "DEBT-41 real exclusive-lock startup E2E",
+  "date": "2026-12-27T04:03:00.467Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "外部排他锁 → 有界重试耗尽 → /welcome 非模态显示降级横幅",
+      "ok": true
+    },
+    {
+      "name": "启动耗尽 ERROR 日志包含有界等待耗尽",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "lockHeld": true,
+  "elapsedMs": 3572,
+  "hash": "#/welcome",
+  "bannerText": "全局库暂时不可用，已使用默认设置启动。偏好设置与上次打开的知识库未自动恢复；请关闭占用程序后重启 Knowl Pad。 原因：初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\n\n知道了",
+  "dismissed": true,
+  "logHasBoundedError": true,
+  "exeSha256": "ACA7C24927BE506CB4FBF534F0119E818FA93FED1CF42B4C6B678941AF92613E",
+  "exeBytes": 14817792,
+  "sourceCommit": "1acf7eef8b331b2d3d1937ea7353ee72476594cb"
+}

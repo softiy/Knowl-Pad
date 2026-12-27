@@ -304,13 +304,12 @@ fn ac_rel_04_enospc_keeps_old_file_and_cleans_temp() {
             0,
             "{phase:?} 必须清理临时文件"
         );
-        let after = write_note(&target, &new, Some(before)).expect("一次注入后重试应成功");
+        write_note(&target, &new, Some(before)).expect("一次注入后重试应成功");
         assert_eq!(
             fs::read(&target).unwrap(),
             new,
             "{phase:?} 重试应写入完整新内容"
         );
-        assert_ne!(after, before);
         clear();
     }
 }

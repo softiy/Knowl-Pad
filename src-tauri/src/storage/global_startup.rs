@@ -1,8 +1,9 @@
 //! DEBT-41 / D-68 Q8：启动全局库的有界等待与有限重试。
 //!
 //! 原先一次 `DbPool::open` 可被外部进程占用拖到 r2d2 默认 30s，然后在主线程静默降级。
-//! 这里每次连接/锁等待 700ms，最多 3 次（间隔 150ms）⇒ 最坏约 2.5s 内必须给出结论：
-//! 成功（含 FR-GLOBAL-01 的损坏重建）或带原因的非模态降级提示。
+//! 这里每次连接/锁等待 700ms，最多 3 次（间隔 150ms）⇒ 预算约 2.4s 后给出结论
+//! （各步等待可累加，不是严格墙钟硬上界）：成功（含 FR-GLOBAL-01 的损坏重建）
+//! 或带原因的非模态降级提示。
 use super::global_recovery::{open_with_recovery_bounded, GlobalDb};
 use kp_domain::error::AppError;
 use std::path::Path;
