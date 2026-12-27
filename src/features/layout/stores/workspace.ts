@@ -47,6 +47,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const switchError = ref<string | null>(null);
   /** FR-GLOBAL-01 / DEBT-20：全局库本次启动被重建过时的一次性告知。 */
   const globalRecovery = ref<{ backup: string | null; reason: string } | null>(null);
+  const globalDegraded = ref<string | null>(null);
   /** 拖拽中的临时宽度（不落盘；pointerup 才写 vault_state）。 */
   const draggingWidth = ref<number | null>(null);
   /** 切 Vault 请求序号：只接受最后一次，快速来回切换时旧响应不得覆盖新库（9.6）。 */
@@ -117,17 +118,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   /** 用户关掉「全局库已重建」横幅（只提示一次）。 */
-  function dismissGlobalRecovery(): void {
-    globalRecovery.value = null;
-  }
+  function dismissGlobalRecovery(): void { globalRecovery.value = null; globalDegraded.value = null; }
 
-  /** DEBT-20：全局库重建的一次性告知（启动早期发生，webview 就绪后主动取一次）。 */
+  /** DEBT-20：全局库重建/DEBT-41 启动降级的一次性告知（启动早期发生，webview 就绪后主动取一次）。 */
   async function checkGlobalRecovery(): Promise<void> {
     try {
       const info = await systemInfo();
       if (info.globalDbRebuilt === true) {
         globalRecovery.value = { backup: info.globalDbBackup ?? null, reason: info.globalDbReason ?? '' };
       }
+      if (info.globalDbDegraded === true) globalDegraded.value = info.globalDbDegradedReason ?? '原因未提供';
     } catch (err) {
       // 诊断信息取不到不影响主流程；但也不静默丢错误（R-15）
       console.warn('全局库状态读取失败（不影响主流程）', asKpError(err).message);
@@ -269,7 +269,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   );
 
   return {
-    switchError, globalRecovery, draggingWidth, rightDockPanel,
+    switchError, globalRecovery, globalDegraded, draggingWidth, rightDockPanel,
     closePanels, openSearch, toggleSearch, openTags, toggleTags, toggleRightDock,
     startSidebarResize, trackViewport, checkGlobalRecovery, dismissGlobalRecovery, applyVaultScope, switchVault,
     saveNote, saveAll, closeNote, toggleMode, newNote, quickOpen, refreshTree, toggleHidden,

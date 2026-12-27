@@ -116,9 +116,9 @@ fn setup_app(app: &mut tauri::App, smoke: bool) -> Result<(), Box<dyn std::error
                     );
                 }
                 // FR-GLOBAL-01 / DEBT-20：**保留原文件**后重建，并把恢复信息交给前端提示一次。
-                // 真正打不开（连降级库都建不出来）时走下面的 Err 分支 —— 以默认配置继续启动。
-                match storage::global::open_with_recovery(&dir) {
-                    Ok(opened) => {
+                // DEBT-41：锁库/暂不可用先做有界等待+有限重试（≤3×700ms），不再拖 30s，也不静默降级。
+                match storage::global_startup::open_global_startup(&dir) {
+                    storage::global_startup::GlobalStartupOutcome::Ready(opened) => {
                         let pool = opened.pool;
                         if let Some(recovery) = opened.outcome.recovery() {
                             tracing::warn!(
@@ -159,9 +159,16 @@ fn setup_app(app: &mut tauri::App, smoke: bool) -> Result<(), Box<dyn std::error
                             "全局库句柄已登记"
                         );
                     }
-                    // FR-GLOBAL-01：全局库损坏或不可用时，以默认配置继续启动，不崩溃、不丢笔记
-                    Err(err) => {
-                        tracing::warn!(error = %err, "全局库不可用，以默认配置继续")
+                    // FR-GLOBAL-01：全局库不可用不崩溃、不丢笔记；DEBT-41 改成带原因的可见降级。
+                    storage::global_startup::GlobalStartupOutcome::Degraded(failure) => {
+                        tracing::error!(
+                            attempts = failure.attempts,
+                            waited_ms = failure.waited_ms,
+                            error = %failure.reason,
+                            detail = failure.detail.as_deref().unwrap_or(""),
+                            "全局库启动有界等待耗尽：以默认配置继续；偏好与上次 Vault 本次未加载"
+                        );
+                        app.state::<AppState>().set_global_startup_degraded(failure);
                     }
                 }
             }

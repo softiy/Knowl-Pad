@@ -8,6 +8,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// 原子写入的临时文件前缀（用户目录中短暂出现，启动时清理）。
 pub const TEMP_PREFIX: &str = ".kp-tmp-";
 
+#[cfg(debug_assertions)]
+#[path = "note_io_fault.rs"]
+pub mod fault;
+
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 文件修改时间（毫秒）。用于增量索引与保存冲突检测（base_mtime）。
@@ -65,6 +69,11 @@ pub fn atomic_write(target: &Path, content: &[u8]) -> Result<(), AppError> {
     #[cfg(unix)]
     let prev_perms = fs::metadata(target).ok().map(|m| m.permissions());
 
+    #[cfg(debug_assertions)]
+    if let Err(err) = fault::inject(fault::IoFaultPhase::Rename) {
+        let _ = fs::remove_file(&tmp);
+        return Err(err.into());
+    }
     if let Err(err) = crate::fs_atomic::replace(&tmp, target) {
         let _ = fs::remove_file(&tmp);
         return Err(err);
@@ -88,8 +97,12 @@ fn write_and_sync(tmp: &Path, content: &[u8]) -> Result<(), AppError> {
         .write(true)
         .create_new(true)
         .open(tmp)?;
+    #[cfg(debug_assertions)]
+    fault::inject(fault::IoFaultPhase::Write)?;
     file.write_all(content)?;
     file.flush()?;
+    #[cfg(debug_assertions)]
+    fault::inject(fault::IoFaultPhase::Sync)?;
     file.sync_all()?;
     Ok(())
 }

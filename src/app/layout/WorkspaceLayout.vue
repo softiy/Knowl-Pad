@@ -235,6 +235,16 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
         知道了
       </button>
     </div>
+    <!-- DEBT-41 / D-68 Q8：全局库有界等待耗尽的非模态提示（不是模态框，不阻断） -->
+    <div v-if="workspace.globalDegraded !== null" class="kp-workspace__recovery" data-testid="global-degraded" role="status">
+      <p>
+        全局库暂时不可用，已使用默认设置启动。偏好设置与上次打开的知识库未自动恢复；请关闭占用程序后重启 Knowl Pad。
+        原因：{{ workspace.globalDegraded }}
+      </p>
+      <button type="button" data-testid="global-degraded-dismiss" @click="workspace.dismissGlobalRecovery()">
+        知道了
+      </button>
+    </div>
     <p v-if="workspace.switchError" class="kp-workspace__error" data-testid="workspace-switch-error">
       {{ workspace.switchError }}
     </p>

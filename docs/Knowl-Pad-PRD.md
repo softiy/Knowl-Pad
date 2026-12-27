@@ -1943,7 +1943,7 @@ interface KpError {
 | `preference_set` ⚠️ | `{ entries }` | `null` | 批量写入偏好 |
 | `vault_state_get` | `{ keys? }` | `Record<string, unknown>` | 读取**当前 Vault** 的界面状态（文件树展开、滚动位置等；**勘误 D-13 补齐**） |
 | `vault_state_set` ⚠️ | `{ entries }` | `null` | 批量写入当前 Vault 的界面状态（界面防抖后调用） |
-| `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`） |
+| `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`）。**DEBT-41（2026-12-27）**：追加 `globalDbDegraded` / `globalDbDegradedReason` —— 启动有界等待耗尽后的非模态降级提示（正常启动恒 false/缺省） |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
 
 > **统计核对**：9 + 17 + 5 + 6 + 11 + 6 + 5 + 7 + 6 = **72** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项，`link_format_preview` 为 FR-LINK-23（M7）补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。

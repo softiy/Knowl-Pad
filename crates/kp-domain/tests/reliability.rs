@@ -269,3 +269,47 @@ fn ac_rel_01_kill_during_write_never_corrupts() {
 fn ac_rel_01_full_scale() {
     run_kill_rounds(1000);
 }
+/// DEBT-33 / AC-REL-04：确定性注入 write/fsync/rename 的 ENOSPC(=E_IO_FAILURE)。
+/// 每个阶段都必须：错误码/文案正确、旧文件完整、临时文件清光；注入已被消费后重试成功。
+#[test]
+fn ac_rel_04_enospc_keeps_old_file_and_cleans_temp() {
+    use kp_domain::note_io::fault::{arm_next, clear, IoFaultPhase};
+    use kp_domain::note_io::{mtime_ms, write_note};
+    let old = vec![b'O'; 4096];
+    let new = vec![b'N'; 32 * 1024];
+    for phase in [
+        IoFaultPhase::Write,
+        IoFaultPhase::Sync,
+        IoFaultPhase::Rename,
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("note.md");
+        atomic_write(&target, &old).unwrap();
+        let before = mtime_ms(&target).unwrap();
+        arm_next(phase);
+        let err = write_note(&target, &new, Some(before)).expect_err("注入阶段必须失败");
+        assert_eq!(err.code(), "E_IO_FAILURE", "{phase:?} 错误码：{err:?}");
+        assert!(
+            err.to_string().contains("磁盘空间"),
+            "{phase:?} 提示应让用户检查磁盘空间：{err}"
+        );
+        assert_eq!(
+            fs::read(&target).unwrap(),
+            old,
+            "{phase:?} 旧内容必须完整保留"
+        );
+        assert_eq!(
+            count_temp_files(dir.path()),
+            0,
+            "{phase:?} 必须清理临时文件"
+        );
+        let after = write_note(&target, &new, Some(before)).expect("一次注入后重试应成功");
+        assert_eq!(
+            fs::read(&target).unwrap(),
+            new,
+            "{phase:?} 重试应写入完整新内容"
+        );
+        assert_ne!(after, before);
+        clear();
+    }
+}
