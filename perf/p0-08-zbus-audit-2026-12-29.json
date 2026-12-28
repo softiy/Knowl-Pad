@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-29",
+  "task": "P0-08",
+  "issue": {
+    "id": "RUSTSEC-2026-0724",
+    "title": "A message with an unknown header field can cut a program off from D-Bus",
+    "published": "2026-12-26",
+    "severity": "5.5 (medium)",
+    "affected": "zbus 5.19.0",
+    "fixed": "^5.19.1 OR >=6.9.0",
+    "url": "https://rustsec.org/advisories/RUSTSEC-2026-0724"
+  },
+  "change": {
+    "commit": "68891a432d0c52b633a74192d91e5fe25a8df791",
+    "branch": "fix/p0-08-zbus-20261229",
+    "files": [
+      "Cargo.lock"
+    ],
+    "diff": "zbus 5.19.0 -> 5.19.1; zbus_macros 5.19.0 -> 5.19.1 (4 lines in Cargo.lock)",
+    "lockfileOnly": true,
+    "sourceChanges": false
+  },
+  "reachability": {
+    "target": "x86_64-unknown-linux-gnu",
+    "chain": "zbus 5.19.1 -> tauri-plugin-opener 2.7.0 -> knowl-pad 0.1.0",
+    "windows": "x86_64-pc-windows-msvc tree does not contain zbus (Linux/BSD conditional dependency)"
+  },
+  "audit": {
+    "command": "cargo audit --file Cargo.lock",
+    "exitCode": 0,
+    "vulnerabilities": 0,
+    "allowedWarnings": 15,
+    "advisoriesLoaded": 1698,
+    "advisoryDbCommit": "488409539a41dad06af92ce9b896740d80d25e19",
+    "note": "2026-12-29 本地环境下 GitHub 在线拉取 advisory-db 间歇失败；git 配置曾指向已失效的 127.0.0.1:7897 代理。门禁 7 用同一份 advisory-db（commit 48840953，1698 条）的本地镜像完成 fetch 与扫描；CI 会在干净环境重新在线拉取。"
+  },
+  "gate": {
+    "command": "node scripts/run-gates.mjs",
+    "report": "perf/p0-08-full-gates-2026-12-29.json",
+    "gateCount": 20,
+    "passed": 20,
+    "generatedAt": "2026-12-28T18:44:02.065Z",
+    "gitSha": "68891a432d0c52b633a74192d91e5fe25a8df791",
+    "gitDirty": false,
+    "gate7": "ok (pnpm audit: 9 moderate / 0 high; cargo audit: 0 vulnerabilities, 15 allowed warnings)",
+    "note": "门禁在提交 68891a4 的干净工作树上运行；其后证据提交仅新增 perf 文档。"
+  },
+  "ci": {
+    "pr": 192,
+    "url": "https://github.com/softiy/Knowl-Pad/pull/192",
+    "note": "CI 17 项门禁 + Windows 冒烟 + Platform Smoke 三平台结果以 PR #192 checks 为准。"
+  }
+}
