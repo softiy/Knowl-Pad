@@ -4,6 +4,25 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+/// AC-VAULT-02 / FR-VAULT-08：本次启动恢复上次 Vault 失败时留给欢迎页的一次性信息。
+///
+/// 为什么放 AppState 而不是事件：恢复发生在 webview 就绪**之前**，事件会丢；
+/// 由 `system_info` 在欢迎页挂载时读一次。正常启动恒 None；用户重新定位 / 移除 /
+/// 打开任意 Vault 成功后清除，避免旧提示阴魂不散。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartupVaultFailure {
+    /// 注册记录 id（来自全局库 `vault.id`；用于「重新定位 / 从列表移除」）。
+    pub vault_id: i64,
+    /// 注册的显示名（AC 原文的「名称」）。
+    pub name: String,
+    /// 注册的绝对路径（AC 原文的「路径」）。
+    pub abs_path: String,
+    /// 机器可读原因：`path_unavailable` / `open_failed`（前端不依赖文案做判断）。
+    pub reason: &'static str,
+    /// 面向用户的中文文案（含名称与路径；AC-VAULT-02 原文口径）。
+    pub message: String,
+}
+
 /// 应用状态：当前打开的 Vault 根（M0 仅最小实现，M1 扩展为连接池/队列/取消令牌）。
 #[derive(Default)]
 pub struct AppState {
@@ -13,6 +32,8 @@ pub struct AppState {
     /// 全局库在本次启动的**恢复信息**（FR-GLOBAL-01 / DEBT-20）：只在"损坏后重建"时有值，
     /// 供 `system_info` 让前端提示一次；正常启动恒 None（不得产生噪声）。
     global_recovery: Mutex<Option<crate::storage::global::GlobalRecovery>>,
+    /// AC-VAULT-02 / FR-VAULT-08：上次 Vault 恢复失败（缺路径/打开失败）时留给欢迎页的一次性信息。
+    startup_vault_failure: Mutex<Option<StartupVaultFailure>>,
     /// DEBT-41：启动等待耗尽后全局库不可用的原因；供 system_info 给非模态提示。
     global_startup_degraded: Mutex<Option<crate::storage::global_startup::GlobalStartupFailure>>,
     /// 当前 Vault 的索引库连接池（M1 PR-2 接入；未打开 Vault 时为 None）。
@@ -108,6 +129,28 @@ impl AppState {
             .lock()
             .ok()
             .and_then(|guard| guard.clone())
+    }
+
+    /// 记录本次启动恢复上次 Vault 失败（仅恢复路径调用；正常启动不调用）。
+    pub fn set_startup_vault_failure(&self, failure: StartupVaultFailure) {
+        if let Ok(mut guard) = self.startup_vault_failure.lock() {
+            *guard = Some(failure);
+        }
+    }
+
+    /// 本次启动恢复上次 Vault 的失败信息（无失败时为 None）。
+    pub fn startup_vault_failure(&self) -> Option<StartupVaultFailure> {
+        self.startup_vault_failure
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
+
+    /// 清除启动恢复失败信息（重新定位/移除/打开成功/新一轮恢复尝试前调用）。
+    pub fn clear_startup_vault_failure(&self) {
+        if let Ok(mut guard) = self.startup_vault_failure.lock() {
+            *guard = None;
+        }
     }
 
     /// 记录/清除当前 Vault 的索引库句柄（关闭 Vault 时传 None）。

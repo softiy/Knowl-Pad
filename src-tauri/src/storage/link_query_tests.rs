@@ -97,6 +97,22 @@ fn fixture(files: &[FileRow<'_>], links: &[LinkRow<'_>]) -> Fixture {
     Fixture { _dir: dir, pool }
 }
 
+/// 按**真实笔记内容**建库（走解析 + 索引裁决）：锚点失效需要真实的 heading / block_id 行。
+fn fixture_with_content(files: &[(&str, &str)]) -> Fixture {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path();
+    for (rel, content) in files {
+        let path = root.join(rel);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).expect("建目录");
+        }
+        std::fs::write(&path, content).expect("写文件");
+    }
+    let pool = open(root).expect("建索引库");
+    full_index(&pool, root, |_, _| {}).expect("首次索引");
+    Fixture { _dir: dir, pool }
+}
+
 #[test]
 fn backlinks_only_count_resolved_and_are_ordered() {
     let f = fixture(
@@ -206,6 +222,96 @@ fn orphans_exclude_self_links_and_linked_notes() {
         o,
         vec!["独立.md".to_string(), "自链.md".to_string()],
         "自链接不算出链，也不算出链目标"
+    );
+}
+
+/// **FR-LINK-21**：只有悬空 / 歧义出链的笔记**不是**孤立笔记（此前只把 resolved 出链算进去，误列）。
+#[test]
+fn orphans_count_dangling_and_ambiguous_outgoing_links() {
+    let f = fixture(
+        &[
+            ("独立.md", "独立", "独立", "note"),
+            ("悬空出链.md", "悬空出链", "悬空出链", "note"),
+            ("歧义出链.md", "歧义出链", "歧义出链", "note"),
+            ("被引.md", "被引", "被引", "note"),
+            ("来源.md", "来源", "来源", "note"),
+        ],
+        &[
+            ("悬空出链.md", None, "幽灵", "dangling", "wikilink", 1, 1),
+            ("歧义出链.md", None, "重名", "ambiguous", "wikilink", 1, 1),
+            (
+                "来源.md",
+                Some("被引.md"),
+                "被引",
+                "resolved",
+                "wikilink",
+                1,
+                1,
+            ),
+        ],
+    );
+    let o = orphan_notes(&f.pool).expect("孤立查询");
+    assert_eq!(
+        o,
+        vec!["独立.md".to_string()],
+        "悬空/歧义出链与 resolved 入链都算有连接，只有真正无连接的笔记才是孤立"
+    );
+}
+
+/// **FR-LINK-03/04 / AC-LINK-05**：出链带 `anchor_missing`；锚点失效时状态仍是 `resolved`。
+///
+/// 口径：仅 `status='resolved'` 且 `anchor` 非空时校验；`^` 开头查 block_id.bid，其余查标题；
+/// 目标缺失、标题/块 ID 不存在都算失效；无锚点或悬空链接一律 false。
+#[test]
+fn outgoing_marks_anchor_missing_but_keeps_resolved() {
+    let f = fixture_with_content(&[
+        (
+            "A.md",
+            "[[B#存在的标题]] [[B#已删除的标题]] [[B]] [[B#^block-1]] [[B#^missing-block]] [[没有#标题]]\n",
+        ),
+        ("B.md", "# 存在的标题\n\n段落正文 ^block-1\n"),
+    ]);
+    let rows = outgoing_for(&f.pool, "A.md").expect("出链查询");
+    let pick = |target: &str, anchor: Option<&str>| -> &OutgoingRow {
+        rows.iter()
+            .find(|r| r.target_ref == target && r.anchor.as_deref() == anchor)
+            .unwrap_or_else(|| panic!("缺少出链 {target}#{anchor:?}"))
+    };
+
+    let existing = pick("B", Some("存在的标题"));
+    assert_eq!(existing.status, "resolved");
+    assert!(!existing.anchor_missing, "标题存在 ⇒ 锚点有效");
+
+    let deleted = pick("B", Some("已删除的标题"));
+    assert_eq!(
+        deleted.status, "resolved",
+        "锚点失效不改变 resolved（FR-LINK-03）"
+    );
+    assert!(deleted.anchor_missing, "标题不存在 ⇒ anchor_missing");
+
+    let plain = pick("B", None);
+    assert_eq!(plain.status, "resolved");
+    assert!(!plain.anchor_missing, "无锚点链接不标 anchor_missing");
+
+    let block_ok = pick("B", Some("^block-1"));
+    assert_eq!(block_ok.status, "resolved");
+    assert!(
+        !block_ok.anchor_missing,
+        "块 ID 存在 ⇒ 锚点有效（FR-LINK-04）"
+    );
+
+    let block_missing = pick("B", Some("^missing-block"));
+    assert_eq!(block_missing.status, "resolved");
+    assert!(
+        block_missing.anchor_missing,
+        "块 ID 不存在 ⇒ anchor_missing"
+    );
+
+    let dangling = pick("没有", Some("标题"));
+    assert_eq!(dangling.status, "dangling");
+    assert!(
+        !dangling.anchor_missing,
+        "仅 resolved 才校验锚点（悬空不标）"
     );
 }
 

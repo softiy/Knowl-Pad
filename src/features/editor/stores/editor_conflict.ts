@@ -12,6 +12,8 @@ import { diffLines } from '@core/utils/diff';
 import type { ConflictChoice, EditorBuffer } from './editor';
 
 type Finder = (relPath: string) => EditorBuffer | undefined;
+/** 保存动作（AC-EDITOR-03：`keepMine` 必须带 `backupExisting` 让后端先备份原磁盘内容）。 */
+type Saver = (relPath: string, options?: { backupExisting?: boolean }) => Promise<void>;
 
 /** 读外部版本；失败写 buffer.error 并返回 null。 */
 async function readExternal(find: Finder, relPath: string) {
@@ -27,7 +29,7 @@ async function readExternal(find: Finder, relPath: string) {
 /** 冲突处理三选项（FR-EDITOR-34）：加载外部 / 保留我的并覆盖 / 查看差异。 */
 export async function resolveConflictWith(
   find: Finder,
-  save: (relPath: string) => Promise<void>,
+  save: Saver,
   relPath: string,
   choice: ConflictChoice,
 ): Promise<void> {
@@ -41,16 +43,21 @@ export async function resolveConflictWith(
     buffer.mtimeMs = note.mtimeMs;
     buffer.conflict = false;
     buffer.error = null;
+    buffer.backupBeforeOverwrite = false; // 用户选择外部版本：不再计划覆盖，无需备份
     buffer.replacedAt += 1; // 显式通知视图回灌内核
     return;
   }
   if (choice === 'keepMine') {
-    // 基线刷新为磁盘当前版本，再强制覆盖（用户已明确选择「保留我的」）
+    // 基线刷新为磁盘当前版本，再覆盖（用户已明确选择「保留我的」）。
+    // AC-EDITOR-03：写入前必须由后端把当前磁盘原文件备份到 .knowlpad/backup/conflict-<ts>/；
+    // 备份失败时 note_write 拒绝覆盖（错误进 buffer.error），不会丢外部版本。
     const note = await readExternal(find, relPath);
     if (!note) return;
     buffer.mtimeMs = note.mtimeMs;
     buffer.savedContent = note.content;
-    await save(relPath);
+    // 即使本次保存失败，后续普通保存/关窗刷盘也必须继续带备份（不静默裸覆盖）。
+    buffer.backupBeforeOverwrite = true;
+    await save(relPath, { backupExisting: true });
     return;
   }
   // 查看差异：拉取外部版本与当前内容做行级比较

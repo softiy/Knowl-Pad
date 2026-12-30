@@ -60,6 +60,19 @@ const fsHandlers = vi.hoisted(() => ({
   renamed: null as ((payload: { from: string; to: string }) => void) | null,
   unlisten: vi.fn(),
 }));
+/** P0-04：笔记/文件夹拖拽移动走链接改写预览（附件仍直接 file_move）。 */
+const linkHoisted = vi.hoisted(() => ({
+  backlinks: vi.fn(async () => []),
+  preview: vi.fn(),
+  apply: vi.fn(),
+  rollback: vi.fn(),
+}));
+vi.mock('@core/ipc/linkCommands', () => ({
+  linkBacklinks: linkHoisted.backlinks,
+  linkRewritePreview: linkHoisted.preview,
+  linkRewriteApply: linkHoisted.apply,
+  linkRewriteRollback: linkHoisted.rollback,
+}));
 vi.mock('@core/ipc/events', () => ({
   onFsModified: (handler: (payload: { relPath: string; mtimeMs: number }) => void) => {
     fsHandlers.modified = handler;
@@ -91,7 +104,7 @@ import {
   vaultStateSet,
   type FileNode,
 } from '@core/ipc/commands';
-import { FileTree, useFileOpsStore } from '@features/file-tree';
+import { FileTree, useFileOpsStore, useRenameRewriteStore } from '@features/file-tree';
 
 const mTree = vi.mocked(fileTree);
 const mValidateName = vi.mocked(fileValidateName);
@@ -228,10 +241,44 @@ describe('FileTree 组件', () => {
     expect(iconOf('data.txt')).toBe('📄');
   });
 
-  it('FR-FILE-26：把行拖到文件夹 → file_move(目标/名, cancel)，冲突走既有对话框', async () => {
+  it('FR-FILE-26：拖附件到文件夹 → 仍直接 file_move(目标/名, cancel)，冲突走既有对话框', async () => {
+    const attachment: FileNode = { relPath: 'pic.png', name: 'pic.png', isDir: false, kind: 'attachment' };
+    mTree.mockResolvedValue([dir('docs'), attachment]);
+    mValidateName.mockResolvedValue({ valid: true });
+    mMove.mockResolvedValue({ from: 'pic.png', to: 'docs/pic.png', newMtimeMs: 1 });
+    const wrapper = mountTree(); await flushPromises();
+    const rows = renderedRows(wrapper);
+    const source = rows.find((r) => r.find('.file-tree__name').text() === 'pic.png')!;
+    const target = rows.find((r) => r.find('.file-tree__name').text() === 'docs')!;
+    const data = new Map<string, string>();
+    const dt = { getData: (k: string) => data.get(k) ?? '', setData: (k: string, v: string) => data.set(k, v), effectAllowed: 'all' };
+    await source.trigger('dragstart', { dataTransfer: dt });
+    await target.trigger('dragover', { dataTransfer: dt });
+    expect(target.classes()).toContain('file-tree__row--drop');
+    await target.trigger('drop', { dataTransfer: dt }); await flushPromises();
+    expect(mMove).toHaveBeenCalledWith('pic.png', 'docs/pic.png', 'cancel');
+    expect(linkHoisted.preview).not.toHaveBeenCalled();
+    expect(ops.dialog).toBeNull();
+
+    mTree.mockResolvedValue([dir('docs'), attachment]);
+    const w2 = mountTree(); await flushPromises();
+    mMove.mockRejectedValueOnce({ code: 'E_FILE_EXISTS', message: '同名文件已存在' });
+    const s2 = renderedRows(w2).find((r) => r.find('.file-tree__name').text() === 'pic.png')!;
+    const t2 = renderedRows(w2).find((r) => r.find('.file-tree__name').text() === 'docs')!;
+    await s2.trigger('dragstart', { dataTransfer: dt }); await t2.trigger('dragover', { dataTransfer: dt });
+    await t2.trigger('drop', { dataTransfer: dt }); await flushPromises();
+    expect(ops.dialog?.mode).toBe('move'); expect(ops.dialog?.conflict).toBe(true);
+    expect(mMove.mock.calls.at(-1)?.[2]).toBe('cancel');
+  });
+
+  it('P0-04：拖笔记到文件夹 → 不直接 file_move，进入链接改写预览（rename 为 Vault 相对路径）', async () => {
     mTree.mockResolvedValue([dir('docs'), note('a.md')]);
     mValidateName.mockResolvedValue({ valid: true });
-    mMove.mockResolvedValue({ from: 'a.md', to: 'docs/a.md', newMtimeMs: 1 });
+    linkHoisted.preview.mockResolvedValue({
+      previewId: 'p1', fromRef: 'a.md', toRef: 'docs/a.md', rename: { from: 'a.md', to: 'docs/a.md' },
+      fileCount: 1, spanCount: 4, skipped: [],
+      edits: [{ relPath: 'b.md', hits: 4, occurrences: [] }], createdAtMs: 1,
+    });
     const wrapper = mountTree(); await flushPromises();
     const rows = renderedRows(wrapper);
     const source = rows.find((r) => r.find('.file-tree__name').text() === 'a.md')!;
@@ -240,26 +287,48 @@ describe('FileTree 组件', () => {
     const dt = { getData: (k: string) => data.get(k) ?? '', setData: (k: string, v: string) => data.set(k, v), effectAllowed: 'all' };
     await source.trigger('dragstart', { dataTransfer: dt });
     await target.trigger('dragover', { dataTransfer: dt });
-    expect(target.classes()).toContain('file-tree__row--drop');
     await target.trigger('drop', { dataTransfer: dt }); await flushPromises();
-    expect(mMove).toHaveBeenCalledWith('a.md', 'docs/a.md', 'cancel');
+    expect(linkHoisted.preview).toHaveBeenCalledWith('a.md', 'docs/a.md', { from: 'a.md', to: 'docs/a.md' });
+    expect(mMove).not.toHaveBeenCalled();
     expect(ops.dialog).toBeNull();
-
-    mTree.mockResolvedValue([dir('docs'), note('a.md')]);
-    const w2 = mountTree(); await flushPromises();
-    mMove.mockRejectedValueOnce({ code: 'E_FILE_EXISTS', message: '同名文件已存在' });
-    const s2 = renderedRows(w2).find((r) => r.find('.file-tree__name').text() === 'a.md')!;
-    const t2 = renderedRows(w2).find((r) => r.find('.file-tree__name').text() === 'docs')!;
-    await s2.trigger('dragstart', { dataTransfer: dt }); await t2.trigger('dragover', { dataTransfer: dt });
-    await t2.trigger('drop', { dataTransfer: dt }); await flushPromises();
-    expect(ops.dialog?.mode).toBe('move'); expect(ops.dialog?.conflict).toBe(true);
-    expect(mMove.mock.calls.at(-1)?.[2]).toBe('cancel');
+    const rw = useRenameRewriteStore();
+    await vi.waitFor(() => expect(rw.session?.phase).toBe('ready'));
+    expect(rw.session?.from).toBe('a.md');
+    expect(rw.session?.to).toBe('docs/a.md');
   });
 
-  it('FR-FILE-26：拖到空白区 → 目标挪到 Vault 根（深路径取最后一段名）', async () => {
+  it('P0-04：拖文件夹到文件夹 → 走链接改写预览（FR-FILE-25 递归改写的入口）', async () => {
+    mTree.mockResolvedValue([dir('archive'), dir('docs')]);
+    mValidateName.mockResolvedValue({ valid: true });
+    linkHoisted.preview.mockResolvedValue({
+      previewId: 'p2', fromRef: 'docs', toRef: 'archive/docs', rename: { from: 'docs', to: 'archive/docs' },
+      fileCount: 2, spanCount: 5, skipped: [],
+      edits: [], createdAtMs: 1,
+    });
+    const wrapper = mountTree(); await flushPromises();
+    const rows = renderedRows(wrapper);
+    const source = rows.find((r) => r.find('.file-tree__name').text() === 'docs')!;
+    const target = rows.find((r) => r.find('.file-tree__name').text() === 'archive')!;
+    const data = new Map<string, string>();
+    const dt = { getData: (k: string) => data.get(k) ?? '', setData: (k: string, v: string) => data.set(k, v), effectAllowed: 'all' };
+    await source.trigger('dragstart', { dataTransfer: dt });
+    await target.trigger('dragover', { dataTransfer: dt });
+    await target.trigger('drop', { dataTransfer: dt }); await flushPromises();
+    expect(linkHoisted.preview).toHaveBeenCalledWith('docs', 'archive/docs', { from: 'docs', to: 'archive/docs' });
+    expect(mMove).not.toHaveBeenCalled();
+    const rw = useRenameRewriteStore();
+    await vi.waitFor(() => expect(rw.session?.phase).toBe('ready'));
+    expect(rw.session?.isDir).toBe(true);
+  });
+
+  it('FR-FILE-26：拖到空白区 → 目标挪到 Vault 根（笔记走链接改写预览，不直接 file_move）', async () => {
     mTree.mockResolvedValue([dir('docs'), note('docs/a.md')]);
     mValidateName.mockResolvedValue({ valid: true });
-    mMove.mockResolvedValue({ from: 'docs/a.md', to: 'a.md', newMtimeMs: 1 });
+    linkHoisted.preview.mockResolvedValue({
+      previewId: 'p3', fromRef: 'docs/a.md', toRef: 'a.md', rename: { from: 'docs/a.md', to: 'a.md' },
+      fileCount: 1, spanCount: 2, skipped: [],
+      edits: [{ relPath: 'b.md', hits: 2, occurrences: [] }], createdAtMs: 1,
+    });
     const wrapper = mountTree(); await flushPromises();
     const source = renderedRows(wrapper).find((r) => r.find('.file-tree__name').text() === 'docs/a.md')!;
     const data = new Map<string, string>();
@@ -267,7 +336,8 @@ describe('FileTree 组件', () => {
     await source.trigger('dragstart', { dataTransfer: dt });
     await wrapper.get('[data-testid="tree-scroll"]').trigger('drop', { dataTransfer: dt });
     await flushPromises();
-    expect(mMove).toHaveBeenCalledWith('docs/a.md', 'a.md', 'cancel');
+    expect(linkHoisted.preview).toHaveBeenCalledWith('docs/a.md', 'a.md', { from: 'docs/a.md', to: 'a.md' });
+    expect(mMove).not.toHaveBeenCalled();
   });
 
   it('FR-FILE-02：排序下拉存在，切到「修改时间」按 mtime 重排（文件夹仍优先）', async () => {

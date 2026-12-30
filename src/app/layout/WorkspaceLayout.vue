@@ -6,13 +6,13 @@ import { bindShortcuts } from '@core/shortcut';
 import { useVaultStore } from '@features/vault';
 import { EditorView, useEditorStore } from '@features/editor';
 import { useGraphStore } from '@features/graph';
-import { FileOpsDialog, FileTree, useFileOpsStore, useFileTreeStore, type MenuAction } from '@features/file-tree';
-import { LinksPanel } from '@features/links';
+import { FileOpsDialog, FileTree, RenameRewriteDialog, useFileOpsStore, useFileTreeStore, type MenuAction } from '@features/file-tree';
+import { LinksPanel, useLinksStore } from '@features/links';
 import { QuickOpen, SearchPanel, useSearchStore } from '@features/search';
 import { TagPanel, useTagsStore } from '@features/tags';
 import { useTrashStore } from '@features/trash';
 import { CommandPalette, detectPaletteFocus, usePaletteStore } from '@features/palette';
-import { SettingsPanel, useSettingsStore } from '@features/settings';
+import { INTERNAL_DATA_RESET_EVENT, SettingsPanel, useSettingsStore } from '@features/settings';
 import {
   Ribbon, SIDEBAR_MIN_WIDTH, createPaletteActions, useLayoutStore, useWorkspaceStore,
 } from '@features/layout';
@@ -39,6 +39,7 @@ const palette = usePaletteStore();
 const fileTree = useFileTreeStore();
 const graph = useGraphStore();
 const trash = useTrashStore();
+const links = useLinksStore();
 const ops = useFileOpsStore();
 const settings = useSettingsStore();
 const layout = useLayoutStore();
@@ -91,9 +92,24 @@ function openPalette(): void {
   });
 }
 
+/**
+ * FR-SIG-04：本地数据 reset 成功后，设置页派发 `kp-internal-data-reset`。
+ * reset 后 vaultId 不变 ⇒ `watch(vaultId)` 不会触发 applyVaultScope，旧面板缓存/展开态/路由会残留；
+ * 这里主动清掉界面残留并重拉文件树（数据由各 store 按新库状态重新查询）。
+ */
+function onInternalDataReset(): void {
+  trash.close();
+  graph.close();
+  links.reset();
+  workspace.closePanels();
+  void fileTree.refresh();
+  if (router.currentRoute.value.path === '/trash') void router.replace('/');
+}
+
 onMounted(() => {
   void vaultStore.init();
   void workspace.checkGlobalRecovery();
+  window.addEventListener(INTERNAL_DATA_RESET_EVENT, onInternalDataReset);
   untrackViewport = workspace.trackViewport(); // FR-LAYOUT-04：只注册一次，卸载注销
   void workspace.applyVaultScope(vaultStore.current?.vaultId ?? null).then(() => {
     if (router.currentRoute.value.path === '/trash') void workspace.openTrash();
@@ -109,6 +125,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener(INTERNAL_DATA_RESET_EVENT, onInternalDataReset);
   unbind?.();
   unbind = null;
   untrackViewport?.();
@@ -203,8 +220,8 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
   const parent = parentOf(payload.relPath, payload.isDir);
   if (payload.type === 'newNote') ops.openNewNote(parent);
   else if (payload.type === 'newFolder') ops.openNewFolder(parent);
-  else if (payload.type === 'move') ops.openMove(payload.relPath);
-  else if (payload.type === 'rename') ops.openRename(payload.relPath);
+  else if (payload.type === 'move') ops.openMove(payload.relPath, payload.isDir);
+  else if (payload.type === 'rename') ops.openRename(payload.relPath, payload.isDir);
   else if (payload.type === 'delete') ops.openDelete(payload.relPath, payload.isDir);
 }
 </script>
@@ -324,6 +341,8 @@ function onAction(payload: { type: MenuAction; relPath: string; isDir: boolean }
       @close="search.closeQuickOpen()"
     />
     <FileOpsDialog />
+    <!-- P0-04：笔记/文件夹改名/移动的链接改写预览、确认与回滚 -->
+    <RenameRewriteDialog />
     <CommandPalette />
     <SettingsPanel />
     <p v-if="ops.notice" class="kp-workspace__notice" data-testid="workspace-notice">

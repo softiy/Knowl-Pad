@@ -61,6 +61,7 @@ use commands::file_write::{
 };
 use commands::graph::{graph_full, graph_local};
 use commands::index::{index_cancel, index_rebuild, index_signature_get, index_stats};
+use commands::internal_data::{internal_data_preview, internal_data_reset};
 use commands::link::{
     link_ambiguous_list, link_backlinks, link_headings, link_orphan_list, link_outgoing,
 };
@@ -89,6 +90,31 @@ use commands::vault::{
     vault_register_remove, vault_relocate, vault_rename,
 };
 use state::AppState;
+
+/// 启动恢复上次 Vault，并按可区分结果决定后续动作（AC-VAULT-02 / FR-VAULT-08）。
+///
+/// 失败/路径失效不阻断启动，也绝不创建目录；失效信息已由 `restore_last_vault` 记入 AppState，
+/// 欢迎页经 `system_info.lastVaultUnavailable` 自动显示提示与「重新定位 / 从列表移除」。
+fn restore_last_vault_on_startup(app: &tauri::App) {
+    use commands::vault_restore::{restore_last_vault, RestoreOutcome};
+    use tauri::Manager;
+    match restore_last_vault(&app.state::<AppState>()) {
+        RestoreOutcome::Restored(info) => {
+            tracing::info!(vault_id = ?info.vault_id, "启动恢复上次 Vault 完成");
+            commands::vault::reconcile_after_open(&app.state::<AppState>(), app.handle());
+        }
+        // 路径失效/打开失败：只留诊断日志（不记 Vault 绝对路径，D-68 Q6）；
+        // 用户可见文案由 AppState → system_info 透出，不在日志里重复路径/名称。
+        RestoreOutcome::PathUnavailable => {
+            tracing::warn!("上次 Vault 路径已失效，等待用户在欢迎页重新定位或移除");
+        }
+        RestoreOutcome::OpenFailed => {
+            tracing::warn!("上次 Vault 无法打开，等待用户在欢迎页重新定位或移除");
+        }
+        RestoreOutcome::Disabled | RestoreOutcome::NoRecord | RestoreOutcome::Unavailable => {}
+    }
+}
+
 /// 启动期装配：日志 → 全局库 → 恢复上次 Vault → smoke 自检。
 ///
 /// 抽取自 `fn main` 的 `.setup` 闭包：CODE-11 的函数级上限是 100 SLOC，原 `fn main` 已到 131。
@@ -146,14 +172,7 @@ fn setup_app(app: &mut tauri::App, smoke: bool) -> Result<(), Box<dyn std::error
                             .set_global_db(std::sync::Arc::new(pool));
                         // FR-VAULT-06：恢复上次打开的 Vault（失败或路径失效都不阻断启动，
                         // 且绝不创建目录——AC-VAULT-02）
-                        if commands::vault_lifecycle::restore_last_vault(&app.state::<AppState>())
-                            .is_some()
-                        {
-                            commands::vault::reconcile_after_open(
-                                &app.state::<AppState>(),
-                                app.handle(),
-                            );
-                        }
+                        restore_last_vault_on_startup(app);
                         tracing::debug!(
                             ready = app.state::<AppState>().global_db().is_some(),
                             "全局库句柄已登记"
@@ -216,6 +235,8 @@ fn main() {
             vault_state_set,
             ping,
             system_info,
+            internal_data_preview,
+            internal_data_reset,
             open_external,
             note_create,
             folder_create,

@@ -1,8 +1,13 @@
 use crate::commands::paths::{resolve_in, root_of};
 use crate::error_wrapper::KpError;
 use crate::state::AppState;
+use kp_domain::error::AppError;
 use kp_domain::note_io;
+use kp_domain::path_guard::PathGuard;
+use kp_domain::vault_paths::{BACKUP_DIR, INTERNAL_DIR};
 use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +21,11 @@ pub struct NoteWriteArgs {
     pub rel_path: String,
     pub content: String,
     pub base_mtime: Option<i64>,
+    /// AC-EDITOR-03：覆盖前把**当前磁盘原文件**备份到
+    /// `.knowlpad/backup/conflict-<timestamp>/<相对路径>`。
+    /// `#[serde(default)]` 保持旧调用方（不传 `backupExisting`）的行为完全不变：不产生备份、不改变写入语义。
+    #[serde(default)]
+    pub backup_existing: bool,
 }
 
 /// 笔记内容（PRD §5.3.2.1）：正文 + 冲突检测基线。
@@ -29,7 +39,7 @@ pub struct NoteContent {
     pub size_bytes: u64,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteResult {
     pub rel_path: String,
@@ -42,6 +52,112 @@ fn join_error(err: tauri::Error) -> KpError {
     KpError(kp_domain::error::AppError::IoFailure(
         "操作未能完成，后台任务异常。请重试；若持续出现，请重启应用。".to_string(),
     ))
+}
+
+const CONFLICT_BACKUP_PREFIX: &str = "conflict-";
+/// 同毫秒内并发/连续冲突覆盖时最多尝试的备份目录后缀数（足够覆盖实际输入）。
+const MAX_CONFLICT_BACKUP_ATTEMPTS: u32 = 1000;
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn backup_error(err: &std::io::Error) -> KpError {
+    // ERR-04：底层 io 原文只进日志；用户可见文案中文可操作，并明确「已拒绝覆盖」。
+    tracing::warn!(error = %err, "冲突覆盖前备份原文件失败，已拒绝覆盖");
+    KpError(AppError::IoFailure(
+        "覆盖前备份原文件失败，已取消本次覆盖（你的编辑仍保留在编辑器中）；请检查磁盘空间与 .knowlpad/backup 是否可写后重试。"
+            .to_string(),
+    ))
+}
+
+/// AC-EDITOR-03：把当前磁盘原文件备份到 `.knowlpad/backup/conflict-<stamp>[-N]/<相对路径>`。
+///
+/// 为什么用 `stamp` 参数而不是内部取当前时间：同毫秒多次覆盖必须能**确定性**验证
+/// 「不覆盖已有备份」；生产调用方传 `now_ms()`。
+///
+/// 纪律：
+/// - **不覆盖已有备份**：`create_dir` 抢占新目录（已存在则递增 `-N` 后缀），备份文件用 `create_new` 写入；
+/// - **失败即返回 Err**：调用方据此拒绝覆盖目标文件；
+/// - 返回备份的相对路径（不含 Vault 绝对路径与正文）。
+fn backup_before_conflict_write(root: &Path, path: &Path, stamp: i64) -> Result<String, KpError> {
+    let guard = PathGuard::new(root).map_err(KpError)?;
+    let rel = path
+        .strip_prefix(guard.canonical_root())
+        .map_err(|_| KpError(AppError::PathOutsideVault))?
+        .to_string_lossy()
+        .replace('\\', "/");
+    let backup_root = guard.canonical_root().join(INTERNAL_DIR).join(BACKUP_DIR);
+    std::fs::create_dir_all(&backup_root).map_err(|err| backup_error(&err))?;
+    // 先读原文件再建目录：读失败时不留下空备份目录，目标文件也尚未被写。
+    let bytes = std::fs::read(path).map_err(|err| backup_error(&err))?;
+    for attempt in 0..MAX_CONFLICT_BACKUP_ATTEMPTS {
+        let name = if attempt == 0 {
+            format!("{CONFLICT_BACKUP_PREFIX}{stamp}")
+        } else {
+            format!("{CONFLICT_BACKUP_PREFIX}{stamp}-{attempt}")
+        };
+        let dir = backup_root.join(&name);
+        match std::fs::create_dir(&dir) {
+            Ok(()) => {
+                let dest = dir.join(&rel);
+                let write_result = write_new_backup(&dest, &bytes);
+                if let Err(err) = write_result {
+                    // 清理本次新建的半成品目录（已有备份目录绝不会被走到这里）。
+                    let _ = std::fs::remove_dir_all(&dir);
+                    return Err(backup_error(&err));
+                }
+                return Ok(format!("{INTERNAL_DIR}/{BACKUP_DIR}/{name}/{rel}"));
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(backup_error(&err)),
+        }
+    }
+    Err(KpError(AppError::IoFailure(
+        "无法创建冲突备份目录，已取消本次覆盖；请稍后重试。".to_string(),
+    )))
+}
+
+/// 写入备份文件：`create_new` 保证即使路径意外已存在也绝不覆盖。
+fn write_new_backup(dest: &PathBuf, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dest)?;
+    file.write_all(bytes)?;
+    file.flush()?;
+    file.sync_all()?;
+    Ok(())
+}
+
+/// 写入实现（与 Tauri 解耦，便于直接测试真实写盘/备份行为；命令层只做参数搬运）。
+///
+/// 顺序（AC-EDITOR-03）：解析校验 →（需要时）备份磁盘原文件 → 冲突检测 + 原子写。
+/// 备份失败时**直接返回错误，不执行 `write_note`**，目标文件保持原样。
+pub(crate) fn note_write_impl(root: &Path, args: NoteWriteArgs) -> Result<WriteResult, KpError> {
+    let NoteWriteArgs {
+        rel_path,
+        content,
+        base_mtime,
+        backup_existing,
+    } = args;
+    let path = resolve_in(root, &rel_path)?;
+    if backup_existing && path.is_file() {
+        let backup_rel = backup_before_conflict_write(root, &path, now_ms())?;
+        // SEC-09：只记「发生过备份」与相对位置，不记正文；Vault 绝对路径不入日志（D-68 Q6）。
+        tracing::info!(backup = %backup_rel, "冲突覆盖前已备份原磁盘版本");
+    }
+    let new_mtime = note_io::write_note(&path, content.as_bytes(), base_mtime).map_err(KpError)?;
+    Ok(WriteResult {
+        rel_path,
+        new_mtime,
+    })
 }
 
 /// 读取笔记：返回 `NoteContent`（含 `mtimeMs`，编辑器据此做冲突检测）。异步 command + spawn_blocking（R-08）。
@@ -88,20 +204,10 @@ pub async fn note_write(
     args: NoteWriteArgs,
 ) -> Result<WriteResult, KpError> {
     let root = root_of(&state)?;
-    let NoteWriteArgs {
-        rel_path,
-        content,
-        base_mtime,
-    } = args;
-    let result_path = rel_path.clone();
-    let task = tauri::async_runtime::spawn_blocking(move || {
-        let path = resolve_in(&root, &rel_path)?;
-        let new_mtime = note_io::write_note(&path, content.as_bytes(), base_mtime)?;
-        Ok::<i64, KpError>(new_mtime)
-    });
-    let new_mtime = task.await.map_err(join_error)??;
-    Ok(WriteResult {
-        rel_path: result_path,
-        new_mtime,
-    })
+    let task = tauri::async_runtime::spawn_blocking(move || note_write_impl(&root, args));
+    task.await.map_err(join_error)?
 }
+
+#[cfg(test)]
+#[path = "note_tests.rs"]
+mod tests;

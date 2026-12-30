@@ -205,6 +205,102 @@
         "AC-FILE-01",
         "FR-LINK-02"
       ]
+    },
+    {
+      "id": "L-18",
+      "form": "wikilink-plain",
+      "context": "indented-code",
+      "input": "    [[A]]\n",
+      "expected": "    [[A]]\n",
+      "shouldRewrite": false,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "P0-02：4 空格缩进代码块是代码（MD-WL-05 / FR-FILE-24），不得改写"
+    },
+    {
+      "id": "L-19",
+      "form": "wikilink-alias",
+      "context": "indented-code",
+      "input": "\t[[A|别名]]\n",
+      "expected": "\t[[A|别名]]\n",
+      "shouldRewrite": false,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "Tab 缩进的代码块同样不得改写"
+    },
+    {
+      "id": "L-20",
+      "form": "wikilink-plain",
+      "context": "indented-code",
+      "input": "    [[A]]\n\n    [[A|别名]]\n\n[[A]]\n",
+      "expected": "    [[A]]\n\n    [[A|别名]]\n\n[[B]]\n",
+      "shouldRewrite": true,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "相邻缩进代码块都保护，正文仍改写"
+    },
+    {
+      "id": "L-21",
+      "form": "wikilink-plain",
+      "context": "fenced-code",
+      "input": "```\n    [[A]]\n```\n[[A]]\n",
+      "expected": "```\n    [[A]]\n```\n[[B]]\n",
+      "shouldRewrite": true,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "围栏内的缩进行仍属代码块，围栏后的正文才改"
+    },
+    {
+      "id": "L-22",
+      "form": "wikilink-plain",
+      "context": "bom-frontmatter",
+      "input": "\uFEFF---\naliases:\n  - \"[[A]]\"\n---\n",
+      "expected": "\uFEFF---\naliases:\n  - \"[[A]]\"\n---\n",
+      "shouldRewrite": false,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "带 UTF-8 BOM 的 frontmatter 必须识别为受保护区域"
+    },
+    {
+      "id": "L-23",
+      "form": "wikilink-plain",
+      "context": "body",
+      "input": "\uFEFF---\naliases:\n  - \"[[A]]\"\n---\n[[A]]\n",
+      "expected": "\uFEFF---\naliases:\n  - \"[[A]]\"\n---\n[[B]]\n",
+      "shouldRewrite": true,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "BOM frontmatter 之后的正文仍正常改写"
+    },
+    {
+      "id": "L-24",
+      "form": "wikilink-plain",
+      "context": "html-comment",
+      "input": "<!--\n[[A]]\n[[A|别名]]\n-->\n",
+      "expected": "<!--\n[[A]]\n[[A|别名]]\n-->\n",
+      "shouldRewrite": false,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "跨行 HTML 注释内的链接不得改写"
+    },
+    {
+      "id": "L-25",
+      "form": "wikilink-plain",
+      "context": "body",
+      "input": "<!--\n[[A]]\n-->\n[[A]]\n",
+      "expected": "<!--\n[[A]]\n-->\n[[B]]\n",
+      "shouldRewrite": true,
+      "covers": [
+        "AC-FILE-01"
+      ],
+      "note": "跨行注释结束后的正文链接仍改写"
     }
   ]
 }

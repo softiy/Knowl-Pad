@@ -14,6 +14,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { driveEdit5 } from './lib/perf-d25-edit5-cdp.mjs';
+import { collectMeasurementProvenance, formatMeasurementProvenanceFailure } from './lib/measurement-provenance.mjs';
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,6 +36,8 @@ const allowMeasureBuild = argv.includes('--allow-measure-build');
 if (/Program Files/i.test(exe)) { console.error('❌ 拒绝 Program Files 下的安装版 release（会忽略 KP_CONFIG_DIR，可能触碰真实配置）'); process.exit(2); }
 const looksDebugBuild = /target[\\/]debug[\\/]|kp-app-debug|debug-embedded/i.test(exe);
 if (!looksDebugBuild && !allowMeasureBuild) { console.error('❌ 默认只接受调试构建；release 测量构建须显式 --allow-measure-build（先确认已打临时 KP_CONFIG_DIR 补丁，勿用产品 release）'); process.exit(2); }
+const runProv = collectMeasurementProvenance({ exePath: exe, argv, label: 'NFR-PERF-13/14 edit5' });
+if (runProv.failed) { console.error('❌ ' + formatMeasurementProvenanceFailure(runProv)); process.exit(2); }
 
 const ps = (cmd) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -131,7 +134,7 @@ try {
   const sample = execFileSync(process.execPath, [path.join('scripts', 'sample-process.mjs'), '--pid', String(pid), '--seconds', String(seconds), '--interval', '1', '--tree'], { encoding: 'utf8' });
   const lines = sample.split(/\r?\n/).filter((l) => l.startsWith('D25 '));
   for (const l of lines) console.log(l);
-  if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ driver: 'cdp', exe, allowMeasureBuild, browserArgs, notes, dirCount, seconds, settle, tabsRequested: tabCount, targets: targets.map((t) => t.rel), edited: doEdit, editVerified, isolatedRoot: root, tabs, samples: lines }, null, 2) + '\n');
+  if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ driver: 'cdp', exe, allowMeasureBuild, browserArgs, notes, dirCount, seconds, settle, tabsRequested: tabCount, targets: targets.map((t) => t.rel), edited: doEdit, editVerified, isolatedRoot: root, tabs, samples: lines, exePath: runProv.exePath, exeSha256: runProv.exeSha256, exeBytes: runProv.exeBytes, codeCommit: runProv.codeCommit, sourceCommit: runProv.sourceCommit, codeDirty: runProv.codeDirty, measuredAt: runProv.measuredAt, machine: runProv.machine, provenance: runProv }, null, 2) + '\n');
 
   // ⑤ 判定：内存平台档（D-45）与原标准档都打印；CPU < 1%
   const budgets = JSON.parse(readFileSync(new URL('../perf/d25-budgets.json', import.meta.url), 'utf8'));

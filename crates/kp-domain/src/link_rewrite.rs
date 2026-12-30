@@ -4,9 +4,14 @@
 //! 写错就是用户的文件被损坏。因此本模块只做纯计算；备份、原子写与回滚在命令层。
 //!
 //! 受保护区域一律不动（AC-FILE-01 的硬要求）：
-//! 一 frontmatter（文件开头的三横线块）二 围栏代码块 三 行内代码 四 HTML 注释。
+//! 一 frontmatter（文件开头的三横线块，允许 BOM）二 围栏代码块 三 缩进代码块 四 行内代码
+//! 五 HTML 注释（可跨行）。
 
 use crate::link_rewrite_protect::{in_protected, protected_ranges};
+
+#[path = "link_rewrite_map.rs"]
+mod map;
+pub use map::{is_alias_target_ref, renamed_target_ref, rewrite_by_mapping};
 
 /// 链接形式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

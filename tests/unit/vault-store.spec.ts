@@ -79,11 +79,29 @@ describe('useVaultStore · Vault 入口流程（FR-VAULT-01/02/03/07/08）', () 
   it('open：路径失效且已在列表中 → 进入 AC-VAULT-02 的引导态', async () => {
     mocked.mockResolvedValue([{ id: 7, absPath: 'C:/gone', displayName: '库', pinned: false }]);
     await useVaultStore().refresh();
-    vi.mocked(vaultOpen).mockRejectedValue({ code: 'E_VAULT_PATH_INVALID', message: '无法访问知识库「库」' });
+    // 后端真实载荷（Rust `AppError::VaultPathInvalid` 的文案只有路径、不含注册名）。
+    vi.mocked(vaultOpen).mockRejectedValue({
+      code: 'E_VAULT_PATH_INVALID',
+      message: '知识库路径不存在或不可访问：C:/gone',
+    });
     const store = useVaultStore();
     expect(await store.open('C:/gone')).toBe(false);
     expect(store.pathError?.vault.id).toBe(7);
-    expect(store.pathError?.message).toContain('无法访问');
+    // AC-VAULT-02 原文口径：提示必须包含注册显示名与路径，不能照抄后端只有路径的 message。
+    expect(store.pathError?.message).toBe('无法访问知识库「库」，路径「C:/gone」不存在或不可访问');
+    expect(store.error).toBeNull();
+  });
+
+  it('open：未注册的路径失效只记 error，不进入路径引导态（无注册名/无 id 可移除）', async () => {
+    mocked.mockResolvedValue([]);
+    const store = useVaultStore();
+    vi.mocked(vaultOpen).mockRejectedValue({
+      code: 'E_VAULT_PATH_INVALID',
+      message: '知识库路径不存在或不可访问：C:/not-registered',
+    });
+    expect(await store.open('C:/not-registered')).toBe(false);
+    expect(store.pathError).toBeNull();
+    expect(store.error).toBe('知识库路径不存在或不可访问：C:/not-registered');
   });
 
   it('open：其它错误只记 error，不进入路径引导态', async () => {
@@ -105,7 +123,10 @@ describe('useVaultStore · Vault 入口流程（FR-VAULT-01/02/03/07/08）', () 
     mocked.mockResolvedValue([{ id: 7, absPath: 'C:/gone', displayName: '库', pinned: false }]);
     const store = useVaultStore();
     await store.refresh();
-    vi.mocked(vaultOpen).mockRejectedValue({ code: 'E_VAULT_PATH_INVALID', message: '无法访问知识库「库」' });
+    vi.mocked(vaultOpen).mockRejectedValue({
+      code: 'E_VAULT_PATH_INVALID',
+      message: '知识库路径不存在或不可访问：C:/gone',
+    });
     await store.open('C:/gone');
     expect(store.pathError).not.toBeNull();
     await store.remove(7);
@@ -135,5 +156,79 @@ describe('useVaultStore · Vault 入口流程（FR-VAULT-01/02/03/07/08）', () 
     const store = useVaultStore();
     await store.restoreCurrent();
     expect(store.error).toBe('全局库不可用');
+  });
+});
+
+describe('useVaultStore · AC-VAULT-02 启动失效 Vault（FR-VAULT-08）', () => {
+  const FAILURE = {
+    vaultId: 7,
+    name: '已失效的库',
+    absPath: 'C:/gone',
+    reason: 'path_unavailable' as const,
+    message: '无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问',
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+    mocked.mockResolvedValue([{ id: 7, absPath: 'C:/gone', displayName: '已失效的库', pinned: false }]);
+  });
+
+  it('applyStartupFailure：system_info 的失效信息直接进入引导态（匹配列表项 id）', async () => {
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    const store = useVaultStore();
+    await store.refresh();
+    store.applyStartupFailure(FAILURE);
+    expect(store.pathError?.vault).toMatchObject({ id: 7, displayName: '已失效的库', absPath: 'C:/gone' });
+    expect(store.pathError?.message).toBe('无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问');
+  });
+
+  it('applyStartupFailure：正常启动（null/undefined）不显示任何提示', async () => {
+    const store = useVaultStore();
+    store.applyStartupFailure(null);
+    store.applyStartupFailure(undefined);
+    expect(store.pathError).toBeNull();
+  });
+
+  it('applyStartupFailure：列表里没有该项时用失效信息兜底，仍可重新定位/移除', async () => {
+    mocked.mockResolvedValue([]);
+    const store = useVaultStore();
+    await store.refresh();
+    store.applyStartupFailure(FAILURE);
+    expect(store.pathError?.vault).toMatchObject({ id: 7, displayName: '已失效的库', absPath: 'C:/gone' });
+  });
+
+  it('applyStartupFailure：已打开 Vault 或已有用户触发的提示时不覆盖', async () => {
+    vi.mocked(vaultCurrent).mockResolvedValue({ root: 'C:/v', displayName: 'v', vaultId: 1, caseInsensitiveFs: true });
+    const store = useVaultStore();
+    await store.restoreCurrent();
+    store.applyStartupFailure(FAILURE);
+    expect(store.pathError).toBeNull();
+
+    setActivePinia(createPinia());
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    const fresh = useVaultStore();
+    await fresh.refresh();
+    vi.mocked(vaultOpen).mockRejectedValue({ code: 'E_VAULT_PATH_INVALID', message: '知识库路径不存在或不可访问：C:/gone' });
+    await fresh.open('C:/gone');
+    const userMessage = fresh.pathError?.message;
+    fresh.applyStartupFailure({ ...FAILURE, message: '不应覆盖用户已看到的提示' });
+    expect(fresh.pathError?.message).toBe(userMessage);
+  });
+
+  it('remove / relocate 成功后引导态清除（供欢迎页按钮使用）', async () => {
+    const store = useVaultStore();
+    await store.refresh();
+    store.applyStartupFailure(FAILURE);
+    await store.remove(7);
+    expect(vaultRegisterRemove).toHaveBeenCalledWith(7);
+    expect(store.pathError).toBeNull();
+
+    store.applyStartupFailure(FAILURE);
+    vi.mocked(openDialog).mockResolvedValue('C:/moved');
+    vi.mocked(vaultRelocate).mockResolvedValue({ root: 'C:/moved', displayName: '已失效的库', vaultId: 7, caseInsensitiveFs: true });
+    await store.relocate(7);
+    expect(vaultRelocate).toHaveBeenCalledWith(7, 'C:/moved');
+    expect(store.pathError).toBeNull();
   });
 });

@@ -12,9 +12,26 @@ import {
   vaultRegisterRemove,
   vaultRelocate,
   vaultRename,
+  type LastVaultUnavailable,
   type VaultInfo,
 } from '@core/ipc/commands';
 import type { VaultListItem } from '../types';
+
+/**
+ * AC-VAULT-02 原文口径的失效提示（与后端 `vault_path_unavailable_message` 同一模板）。
+ *
+ * 为什么前端也自己拼：点击列表里已注册的失效 Vault 时，后端只按路径校验报
+ * `E_VAULT_PATH_INVALID`（文案不含注册显示名）；AC-VAULT-02 要求提示包含「名称」与「路径」，
+ * 而注册名只有前端列表知道。用真实 `displayName`/`absPath` 现场拼，不依赖任何 mock 文案。
+ */
+export function vaultUnavailableMessage(name: string, absPath: string): string {
+  return `无法访问知识库「${name}」，路径「${absPath}」不存在或不可访问`;
+}
+
+/** 路径比较归一化（Windows 分隔符/尾斜杠/大小写差异不应让已注册项匹配不到）。 */
+function normalizePath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
 
 /**
  * Vault 域状态（FR-VAULT-01/02/03/07/08、AC-VAULT-02）。
@@ -73,14 +90,39 @@ export const useVaultStore = defineStore('vault', () => {
       return true;
     } catch (err) {
       const kp = asKpError(err);
-      const known = items.value.find((v) => v.absPath === target);
+      const known =
+        items.value.find((v) => v.absPath === target) ??
+        items.value.find((v) => normalizePath(v.absPath) === normalizePath(target));
       if (kp.code === 'E_VAULT_PATH_INVALID' && known) {
-        pathError.value = { vault: known, message: kp.message };
+        // 用真实注册名 + 路径拼 AC 原文提示（后端 message 只有路径，不满足 AC 的名称要求）。
+        pathError.value = {
+          vault: known,
+          message: vaultUnavailableMessage(known.displayName, known.absPath),
+        };
       } else {
         error.value = kp.message;
       }
       return false;
     }
+  }
+
+  /**
+   * AC-VAULT-02 / FR-VAULT-08：消费启动恢复失败信息（`system_info.lastVaultUnavailable`）。
+   * 欢迎页挂载后调用，**无需用户点击**即进入与点击失效 Vault 相同的引导态。
+   * 已打开 Vault 或已显示其它失效提示时不覆盖（避免正常启动/用户操作被旧信息干扰）。
+   */
+  function applyStartupFailure(failure: LastVaultUnavailable | null | undefined): void {
+    if (!failure || current.value !== null || pathError.value !== null) return;
+    const known = items.value.find((v) => v.id === failure.vaultId) ?? {
+      id: failure.vaultId,
+      absPath: failure.absPath,
+      displayName: failure.name,
+      pinned: false,
+    };
+    pathError.value = {
+      vault: known,
+      message: failure.message || vaultUnavailableMessage(failure.name, failure.absPath),
+    };
   }
 
   /** 新建知识库（FR-VAULT-02）。 */
@@ -163,6 +205,7 @@ export const useVaultStore = defineStore('vault', () => {
     open,
     create,
     closeCurrent,
+    applyStartupFailure,
     pin,
     rename,
     remove,

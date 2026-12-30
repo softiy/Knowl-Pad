@@ -87,24 +87,58 @@ describe('链接面板', () => {
     expect(hoisted.backlinks).not.toHaveBeenCalled();
   });
 
-  it('歧义页签列出候选，并可**逐条**指定目标（FR-LINK-22 / AC-LINK-05）', async () => {
+  it('歧义页签为组内每条链接渲染独立行，指定一条只 resolve 那一条（AC-LINK-04）', async () => {
     const w = mount(LinksPanel, { props: {} });
     await flushPromises();
     await w.get('[data-testid="links-tab-ambiguous"]').trigger('click');
     expect(w.get('[data-testid="ambiguous-item"]').text()).toContain('10 处引用');
     expect(w.get('[data-testid="ambiguous-item"]').text()).toContain('f1/note.md');
+    // 组级提示保留：强调组内逐条指定，不再"整组全部指定"
+    expect(w.get('[data-testid="ambiguous-group-hint"]').text()).toContain('分别指定');
+    const rows = w.findAll('[data-testid="ambiguous-link-row"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.attributes('data-link-id')).toBe('11');
+    expect(rows[1]?.attributes('data-link-id')).toBe('12');
+    const selects = w.findAll('[data-testid="ambiguous-choose"]');
+    const buttons = w.findAll('[data-testid="ambiguous-resolve"]');
+    expect(selects).toHaveLength(2);
+    expect(buttons).toHaveLength(2);
+    // 未选目标时各自按钮禁用
+    expect(buttons[0]?.attributes('disabled')).toBeDefined();
+    expect(buttons[1]?.attributes('disabled')).toBeDefined();
 
-    // 未选目标时按钮禁用
-    const button = w.get('[data-testid="ambiguous-resolve"]');
-    expect(button.attributes('disabled')).toBeDefined();
-
-    await w.get('[data-testid="ambiguous-choose"]').setValue('f2/note.md');
-    await w.get('[data-testid="ambiguous-resolve"]').trigger('click');
+    // 只给第 1 条选目标：只 resolve linkId=11，另一条（12）保持不变
+    await selects[0]!.setValue('f2/note.md');
+    expect(buttons[0]?.attributes('disabled')).toBeUndefined();
+    expect(buttons[1]?.attributes('disabled')).toBeDefined();
+    await buttons[0]!.trigger('click');
     await flushPromises();
-    // 该组两条链接都要**各自**调用一次（后端按 link_id 精确改那一处）
-    expect(hoisted.resolveAmbiguous).toHaveBeenCalledTimes(2);
+    expect(hoisted.resolveAmbiguous).toHaveBeenCalledTimes(1);
     expect(hoisted.resolveAmbiguous).toHaveBeenCalledWith(11, 'f2/note.md');
+    expect(hoisted.resolveAmbiguous).not.toHaveBeenCalledWith(12, expect.anything());
+  });
+
+  it('逐条指定：某一条失败只显示错误、不影响另一条；成功只 resolve 所点的那条', async () => {
+    hoisted.resolveAmbiguous.mockRejectedValueOnce({ code: 'E_REWRITE_FAILED', message: '改写失败：没有写入权限' });
+    const w = mount(LinksPanel, { props: {} });
+    await flushPromises();
+    await w.get('[data-testid="links-tab-ambiguous"]').trigger('click');
+    const selects = w.findAll('[data-testid="ambiguous-choose"]');
+    const buttons = w.findAll('[data-testid="ambiguous-resolve"]');
+    await selects[0]!.setValue('f1/note.md');
+    await buttons[0]!.trigger('click');
+    await flushPromises();
+    expect(w.get('[data-testid="links-action-error"]').text()).toContain('没有写入权限');
+    expect(hoisted.resolveAmbiguous).toHaveBeenCalledTimes(1);
+    expect(hoisted.resolveAmbiguous).toHaveBeenCalledWith(11, 'f1/note.md');
+    expect(hoisted.resolveAmbiguous).not.toHaveBeenCalledWith(12, expect.anything());
+
+    // 另一条（12）仍可单独指定，成功后错误提示清掉
+    await selects[1]!.setValue('f2/note.md');
+    await buttons[1]!.trigger('click');
+    await flushPromises();
     expect(hoisted.resolveAmbiguous).toHaveBeenCalledWith(12, 'f2/note.md');
+    expect(w.find('[data-testid="links-action-error"]').exists()).toBe(false);
   });
 });
 
@@ -214,7 +248,7 @@ describe('改写两步确认（FR-FILE-21 / PRD 的 preview_id）', () => {
 
     await w.get('[data-testid="rewrite-apply"]').trigger('click');
     await flushPromises();
-    expect(hoisted.apply).toHaveBeenCalledWith('p1', undefined);
+    expect(hoisted.apply).toHaveBeenCalledWith('p1');
     expect(w.get('[data-testid="rewrite-applied"]').text()).toContain('已改写 2 个文件 / 3 处');
 
     await w.get('[data-testid="rewrite-rollback"]').trigger('click');
@@ -289,7 +323,11 @@ describe('反链虚拟滚动（FR-LINK-18：超过 500 条）', () => {
   });
 });
 
-describe('改名 + 改写：一次原子可回滚操作（FR-FILE-22 / 审计 H3）', () => {
+/**
+ * P0-04 收敛：改名统一走文件树入口（RenameRewriteDialog，见 rename-rewrite.spec.ts）。
+ * LinksPanel 的批量改写只做**纯链接改写**，不再提供"同时改名"（避免两条 rename 语义冲突）。
+ */
+describe('批量改写不再提供"同时改名"（P0-04：改名统一走文件树入口）', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     hoisted.preview.mockReset().mockResolvedValue({
@@ -300,27 +338,25 @@ describe('改名 + 改写：一次原子可回滚操作（FR-FILE-22 / 审计 H3
     hoisted.apply.mockReset().mockResolvedValue({ operationId: 'op9', fileCount: 1, spanCount: 1 });
   });
 
-  it('勾选"同时改名"后，预览与执行都带上 rename 规格（此前 UI 上根本给不出 renameTo）', async () => {
-    const w = mount(RewriteConfirmDialog, { props: { renameFrom: 'A.md' } });
+  it('RewriteConfirmDialog 只做纯批量改写：预览/执行都不带 rename 规格，也不渲染同时改名输入', async () => {
+    const w = mount(RewriteConfirmDialog);
+    expect(w.find('[data-testid="rewrite-also-rename"]').exists()).toBe(false);
+    expect(w.find('[data-testid="rewrite-rename-to"]').exists()).toBe(false);
     await w.get('[data-testid="rewrite-from"]').setValue('A');
     await w.get('[data-testid="rewrite-to"]').setValue('B');
-
-    // 未勾选时不带 rename
     await w.get('[data-testid="rewrite-preview"]').trigger('click');
     await flushPromises();
-    expect(hoisted.preview).toHaveBeenLastCalledWith('A', 'B', undefined);
-
-    // 勾选并填新名字
-    await w.get('[data-testid="rewrite-also-rename"]').setValue(true);
-    await w.get('[data-testid="rewrite-rename-to"]').setValue('B.md');
-    await w.get('[data-testid="rewrite-preview"]').trigger('click');
-    await flushPromises();
-    expect(hoisted.preview).toHaveBeenLastCalledWith('A', 'B', { from: 'A.md', to: 'B.md' });
-    expect(w.find('[data-testid="rewrite-rename-hint"]').exists()).toBe(true);
-
+    expect(hoisted.preview).toHaveBeenLastCalledWith('A', 'B');
     await w.get('[data-testid="rewrite-apply"]').trigger('click');
     await flushPromises();
-    expect(hoisted.apply).toHaveBeenLastCalledWith('p9', { from: 'A.md', to: 'B.md' });
+    expect(hoisted.apply).toHaveBeenLastCalledWith('p9');
+  });
+
+  it('LinksPanel 的批量改写区不再把当前笔记当成 renameFrom（不会出现同时改名入口）', async () => {
+    const w = mount(LinksPanel, { props: { activeRelPath: 'b.md' } });
+    await flushPromises();
+    expect(w.find('[data-testid="rewrite-also-rename"]').exists()).toBe(false);
+    expect(w.find('[data-testid="rewrite-rename-to"]').exists()).toBe(false);
   });
 });
 

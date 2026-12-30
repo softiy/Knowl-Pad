@@ -24,32 +24,33 @@ const emit = defineEmits<{
 
 const links = useLinksStore();
 const tab = ref<'backlinks' | 'dangling' | 'ambiguous' | 'orphans' | 'outgoing' | 'tags' | 'properties' | 'unlinked'>('backlinks');
-/** 每组歧义链接选择的目标（按目标名分组）。 */
-const chose = ref<Record<string, string>>({});
+/** 每条歧义链接各自选择的目标（按 linkId 记录）：组内逐条处理，不整组一起改（AC-LINK-04）。 */
+const chose = ref<Record<number, string>>({});
+/** 正在改写的那一条（只禁用该行按钮，其余行仍可操作）。 */
+const resolvingId = ref<number | null>(null);
 const actionError = ref<string | null>(null);
 
 /**
- * 把该组的歧义链接**逐条**指定为目标（FR-LINK-22 / AC-LINK-05）。
+ * 只把**这一条**歧义链接指定为目标（FR-LINK-22 / AC-LINK-04 / AC-LINK-05）。
  *
- * 逐条调用 `link_resolve_ambiguous`：后端按 link_id 精确改写**那一处**，不碰同文件里其它引用；
- * 某条失败不影响其余，最后汇总错误（R-15：不空吞）。
+ * 后端按 link_id 精确改写那一处，不碰同组其它引用；同组其它行的选择与状态保持不变。
+ * 失败时把原因显示在面板顶部（R-15：不空吞），并保留该行选择便于重试。
  */
-async function resolveGroup(item: { targetRef: string; linkIds: number[] }): Promise<void> {
-  const target = chose.value[item.targetRef];
-  if (!target) return;
+async function resolveOne(linkId: number): Promise<void> {
+  const target = chose.value[linkId];
+  if (!target || resolvingId.value !== null) return;
   actionError.value = null;
-  const failed: string[] = [];
-  for (const id of item.linkIds) {
-    try {
-      await linkResolveAmbiguous(id, target);
-    } catch (err) {
-      failed.push(asKpError(err).message);
-    }
+  resolvingId.value = linkId;
+  try {
+    await linkResolveAmbiguous(linkId, target);
+    delete chose.value[linkId];
+  } catch (err) {
+    actionError.value = asKpError(err).message;
+  } finally {
+    resolvingId.value = null;
   }
   await links.refresh();
-  if (failed.length) actionError.value = failed[0] ?? null;
 }
-/** 歧义行的候选选择（linkId → 选中的候选）。 */
 
 onMounted(async () => {
   await links.subscribe();
@@ -121,18 +122,38 @@ onUnmounted(() => links.dispose());
         <li v-for="a in links.ambiguous" :key="a.targetRef + (a.candidates[0] ?? '')" data-testid="ambiguous-item">
           <strong>{{ a.targetRef }}</strong> —— {{ a.refCount }} 处引用，{{ a.candidates.length }} 个候选
           <span class="kp-links__candidates">候选：{{ a.candidates.join(' / ') }}</span>
-          <select v-model="chose[a.targetRef]" data-testid="ambiguous-choose">
-            <option value="">选择目标…</option>
-            <option v-for="c in a.candidates" :key="c" :value="c">{{ c }}</option>
-          </select>
-          <button
-            type="button"
-            :disabled="!chose[a.targetRef]"
-            data-testid="ambiguous-resolve"
-            @click="resolveGroup(a)"
-          >
-            指定为该目标（{{ a.linkIds.length }} 条）
-          </button>
+          <p class="kp-links__hint" data-testid="ambiguous-group-hint">
+            同一组内每条链接需分别指定目标：只改写你确认的那一条，其余保持不变。
+          </p>
+          <ul class="kp-links__ambiguous-links">
+            <li
+              v-for="(id, index) in a.linkIds"
+              :key="id"
+              data-testid="ambiguous-link-row"
+              :data-link-id="id"
+            >
+              <span class="kp-links__ambiguous-index">第 {{ index + 1 }} 条（#{{ id }}）</span>
+              <select
+                v-model="chose[id]"
+                data-testid="ambiguous-choose"
+                :aria-label="`第 ${index + 1} 条链接的目标`"
+              >
+                <option value="">选择目标…</option>
+                <option v-for="c in a.candidates" :key="c" :value="c">{{ c }}</option>
+              </select>
+              <button
+                type="button"
+                :disabled="!chose[id] || resolvingId === id"
+                data-testid="ambiguous-resolve"
+                @click="resolveOne(id)"
+              >
+                指定为该目标（仅这一条）
+              </button>
+            </li>
+          </ul>
+          <p v-if="a.linkIds.length === 0" class="kp-links__hint" data-testid="ambiguous-no-ids">
+            暂无具体链接 id（索引可能尚未就绪），请刷新后重试。
+          </p>
         </li>
       </ul>
     </section>
@@ -161,7 +182,8 @@ onUnmounted(() => links.dispose());
 
     <details class="kp-links__rewrite">
       <summary>批量改写链接…</summary>
-      <RewriteConfirmDialog :rename-from="links.activeRelPath ?? undefined" />
+      <!-- 改名统一走文件树入口（RenameRewriteDialog）；这里只做纯批量链接改写 -->
+      <RewriteConfirmDialog />
     </details>
 
     <details class="kp-links__rewrite" data-testid="link-format-section">
@@ -177,4 +199,7 @@ onUnmounted(() => links.dispose());
 .kp-links__error { color: #b00020; }
 .kp-links__hint { color: #888; }
 .kp-links__rewrite { margin-top: auto; }
+.kp-links__ambiguous-links { list-style: none; margin: 4px 0 0; padding: 0 0 0 8px; display: flex; flex-direction: column; gap: 4px; }
+.kp-links__ambiguous-links li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.kp-links__ambiguous-index { color: #666; font-size: 12px; }
 </style>

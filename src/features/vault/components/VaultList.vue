@@ -25,6 +25,9 @@ onMounted(async () => {
   try {
     const info = await systemInfo();
     if (info.globalDbDegraded === true) degradedReason.value = info.globalDbDegradedReason ?? '原因未提供';
+    // AC-VAULT-02 / FR-VAULT-08：启动恢复失败时无需用户点击，直接显示 AC 原文提示与两个操作。
+    // 不在这里读/建目录——重新定位/移除由用户显式选择（后端也绝不自动建目录）。
+    store.applyStartupFailure(info.lastVaultUnavailable);
   } catch (err) {
     console.warn('全局库状态读取失败（不影响主流程）', asKpError(err).message);
   }
@@ -91,7 +94,7 @@ async function confirmRemove(): Promise<void> {
     <p v-if="store.error" class="kp-welcome__error" data-testid="vault-error">{{ store.error }}</p>
 
     <!-- AC-VAULT-02：路径失效 → 明确提示 + 重新定位 / 从列表移除，绝不崩溃、不静默建目录 -->
-    <div v-if="store.pathError" class="kp-welcome__path-error" data-testid="vault-path-error">
+    <div v-if="store.pathError" class="kp-welcome__path-error" data-testid="vault-path-error" role="alert">
       <p>{{ store.pathError.message }}</p>
       <button type="button" data-testid="vault-relocate" @click="store.relocate(store.pathError.vault.id)">
         重新定位

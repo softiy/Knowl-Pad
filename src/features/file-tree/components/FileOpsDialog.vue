@@ -84,6 +84,10 @@ watch(
       <!-- FR-FILE-07 / DEBT-19：file_move 的 UI 入口（移动到…） -->
       <p v-if="ops.dialog.mode === 'move'" class="kp-fileops__hint" data-testid="fileops-move-hint">
         目标路径要含文件名（例如 笔记/归档.md）。跨目录即移动；目标与当前位置相同则不会执行。
+        笔记与文件夹的移动会先预览链接改写（可确认、可回滚）；附件等非笔记文件直接移动。
+      </p>
+      <p v-if="ops.dialog.mode === 'rename'" class="kp-fileops__hint" data-testid="fileops-rename-hint">
+        笔记与文件夹的改名会先预览链接改写（可确认、可回滚）；附件等非笔记文件直接改名。
       </p>
       <label v-if="ops.dialog.mode !== 'delete'" class="kp-fileops__field">
         {{ ops.dialog.mode === 'move' ? '目标路径' : '名称' }}

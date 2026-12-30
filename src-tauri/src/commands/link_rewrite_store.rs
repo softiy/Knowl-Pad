@@ -13,6 +13,8 @@ use std::path::PathBuf;
 
 use crate::state::AppState;
 use kp_domain::error::AppError;
+use kp_domain::file_ops::{self, ConflictPolicy};
+use kp_domain::path_guard::PathGuard;
 
 /// 预览有效期（技术方案 §6.1.1：TTL 10 分钟）。
 pub const PREVIEW_TTL_MS: u128 = 10 * 60 * 1000;
@@ -103,6 +105,8 @@ pub(crate) fn link_rewrite_rollback_impl(
     let op = get_operation(state, &operation_id)
         .ok_or_else(|| KpError(AppError::FileNotFound(operation_id.clone())))?;
 
+    // modified 记的是**当前所在位置**（目录移动后其下文件在新目录）：先恢复这些文件，再把目录移回。
+    let guard = PathGuard::new(&op.vault_root).map_err(KpError)?;
     let mut missing: Vec<String> = Vec::new();
     for (i, rel) in op.modified.iter().enumerate() {
         let backup = op.backup_dir.join(format!("{i}.bak"));
@@ -112,7 +116,7 @@ pub(crate) fn link_rewrite_rollback_impl(
             missing.push(rel.clone());
             continue;
         };
-        let target = op.vault_root.join(rel);
+        let target = guard.resolve(rel).map_err(KpError)?;
         kp_domain::note_io::atomic_write(&target, &content)
             .map_err(|e| KpError(AppError::RewriteFailed(format!("回滚 {rel} 失败：{e}"))))?;
     }
@@ -124,16 +128,17 @@ pub(crate) fn link_rewrite_rollback_impl(
         }));
     }
 
-    // 链接已改回旧名 → 现在把文件也改回旧名
+    // 链接已改回旧名 → 现在把文件/目录也改回旧名（安全改名：PathGuard + 受保护目录 + 不覆盖）。
     if let Some((from, to)) = &op.renamed {
-        let to_abs = op.vault_root.join(to);
-        let from_abs = op.vault_root.join(from);
+        let to_abs = guard.resolve(to).map_err(KpError)?;
         if to_abs.exists() {
-            std::fs::rename(&to_abs, &from_abs).map_err(|e| {
-                KpError(AppError::RewriteFailed(format!(
-                    "链接已回滚，但文件改回原名失败（{from}）：{e}"
-                )))
-            })?;
+            file_ops::rename_path(&op.vault_root, to, from, ConflictPolicy::Cancel).map_err(
+                |e| {
+                    KpError(AppError::RewriteFailed(format!(
+                        "链接已回滚，但文件改回原名失败（{from}）：{e}"
+                    )))
+                },
+            )?;
         }
     }
     Ok(())
@@ -160,7 +165,7 @@ pub struct StoredPreview {
 pub struct StoredOperation {
     pub backup_dir: PathBuf,
     pub vault_root: PathBuf,
-    /// 被改写的文件（相对路径），回滚时按它恢复。
+    /// 被改写的文件**当前所在位置**（相对路径；目录移动后是新目录下的路径），回滚时先按它恢复。
     pub modified: Vec<String>,
     /// 该操作顺带做过的重命名（先恢复链接、再把文件改回原名，见技术方案 §6.1.3 步骤 4）。
     pub renamed: Option<(String, String)>,

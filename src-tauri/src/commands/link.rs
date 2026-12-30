@@ -109,6 +109,7 @@ pub(crate) fn link_outgoing_impl(
             line: r.line,
             col: r.col,
             dst_rel_path: r.dst_rel_path,
+            anchor_missing: r.anchor_missing,
         })
         .collect())
 }

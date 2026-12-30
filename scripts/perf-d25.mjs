@@ -12,6 +12,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import process from "node:process";
+import { collectMeasurementProvenance } from './lib/measurement-provenance.mjs';
 
 const BUDGETS = "perf/d25-budgets.json";
 const REPORT = "perf/d25-report.json";
@@ -69,7 +70,8 @@ function valueOf(item, kv) {
   return null;
 }
 
-const report = { tier, profile: PROFILE, generatedAt: new Date().toISOString(), items: [], coverage: { instrumented: 0, pending: 0, failed: 0 } };
+const runProv = collectMeasurementProvenance({ exePath: null, argv, label: 'D-25 cargo test sampler' });
+const report = { tier, profile: PROFILE, generatedAt: new Date().toISOString(), exePath: runProv.exePath, exeSha256: runProv.exeSha256, exeBytes: runProv.exeBytes, codeCommit: runProv.codeCommit, sourceCommit: runProv.sourceCommit, codeDirty: runProv.codeDirty, measuredAt: runProv.measuredAt, machine: runProv.machine, provenance: runProv, items: [], coverage: { instrumented: 0, pending: 0, failed: 0 } };
 let failed = 0;
 for (const item of spec.budgets) {
   const kv = measured.get(item.id);

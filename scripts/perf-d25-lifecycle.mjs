@@ -19,6 +19,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { collectMeasurementProvenance, formatMeasurementProvenanceFailure } from './lib/measurement-provenance.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -26,6 +27,8 @@ const exe = path.resolve(arg("--exe", path.join("target", "debug", "knowl-pad.ex
 const seconds = Number(arg("--seconds", "30"));
 const jsonOut = arg("--json", "");
 if (!existsSync(exe)) { console.error("❌ 找不到可执行文件：" + exe); process.exit(2); }
+const runProv = collectMeasurementProvenance({ exePath: exe, argv, label: 'NFR-PERF-13/14 idle lifecycle' });
+if (runProv.failed) { console.error("❌ " + formatMeasurementProvenanceFailure(runProv)); process.exit(2); }
 
 const ps = (script) =>
   execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }).trim();
@@ -93,7 +96,7 @@ console.log("进程核对：目标 pid 仍存活 = " + (alive !== "0") + "；残
 if (alive !== "0" || leftovers !== "0") { console.error("❌ 采样结束后仍有 knowl-pad 进程"); process.exit(1); }
 
 // ⑦ 汇总（内存为**双判定**：Windows 平台档 500MB 见勘误 D-45，PRD 原标准档 300MB 仍须打印；空闲 CPU < 1%）
-const summary = { exe, seconds, isolatedRoot: root, samples: lines };
+const summary = { exe, seconds, isolatedRoot: root, samples: lines, exePath: runProv.exePath, exeSha256: runProv.exeSha256, exeBytes: runProv.exeBytes, codeCommit: runProv.codeCommit, sourceCommit: runProv.sourceCommit, codeDirty: runProv.codeDirty, measuredAt: runProv.measuredAt, machine: runProv.machine, provenance: runProv };
 if (jsonOut) { writeFileSync(jsonOut, JSON.stringify(summary, null, 2) + "\n"); console.log("已写 " + jsonOut); }
 const mem = lines.find((l) => l.includes("NFR-PERF-13-memory"));
 const cpu = lines.find((l) => l.includes("NFR-PERF-14-idle-cpu"));

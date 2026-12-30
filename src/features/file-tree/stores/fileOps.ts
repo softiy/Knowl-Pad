@@ -1,15 +1,15 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { asKpError } from '@core/ipc/errors';
-import { fileMove, fileRename, folderCreate, noteCreate, type ConflictPolicy } from '@core/ipc/commands';
+import { folderCreate, noteCreate, type ConflictPolicy } from '@core/ipc/commands';
 import { useEditorStore } from '@features/editor';
 import { countReferences } from '../deleteReferences';
-import { ensureNoteExtension, isSameRelPath, normalizeRelPath } from '../logic';
+import { ensureNoteExtension, normalizeRelPath } from '../logic';
 import { useFileTreeStore } from './fileTree';
 import { createNoticeController } from './fileNotice';
-import { caseInsensitiveFs } from './platformFs';
 
 import { planDropMove } from './fileOpsDropMove';
+import { runRenameOrMove, sameRelPathTarget } from './renameRewrite';
 import { deleteFromTree } from './fileOpsBatch';
 import {
   DEFAULT_NOTE_NAME,
@@ -40,6 +40,8 @@ export const useFileOpsStore = defineStore('fileOps', () => {
   const { notice, noticeKind, setNotice, clearNotice } = createNoticeController();
   /** 删除前需要确认（该路径下仍有打开的标签；含未保存的必须先问，R-07） */
   const pendingDelete = ref<{ target: string; open: string[]; dirty: string[]; isDir: boolean } | null>(null);
+  /** 右键/拖拽入口带来的"是否目录"提示（按源路径记录；对话框切到 reactive proxy 后仍能查到）。 */
+  const dirHints = new Map<string, boolean>();
 
   function openNewNote(parentDir: string): void {
     // M5 冒烟 5.6：默认名**带 .md**（否则会建出无扩展名文件，编辑器/索引都不当它是笔记）
@@ -60,17 +62,20 @@ export const useFileOpsStore = defineStore('fileOps', () => {
     dialog.value = makeDialog('newNote', '', '', ensureNoteExtension(name));
   }
 
-  function openRename(relPath: string): void {
+  function openRename(relPath: string, isDir = false): void {
+    dirHints.set(relPath, isDir);
     dialog.value = makeDialog('rename', relPath, dirOf(relPath), relPath.split('/').pop() ?? relPath);
   }
 
   /**
-   * FR-FILE-07 / DEBT-19：**移动到…**（`file_move` 的 UI 入口）。
+   * FR-FILE-07 / DEBT-19：**移动到…**（文件树移动的 UI 入口）。
    *
-   * 预填完整目标路径（= 当前位置），用户改目录部分即可；提交时走与重命名同一条命令，
-   * 因此冲突三选项（AC-FILE-04）与"编辑器跟随"（FR-FILE-28）都照旧生效。
+   * 预填完整目标路径（= 当前位置），用户改目录部分即可；提交时按类型分流：
+   * 笔记/文件夹走链接改写确认流（P0-04），附件等非笔记仍直接 `file_move`（冲突三选项照旧）；
+   * "编辑器跟随"（FR-FILE-28）在两条路径上都生效。
    */
-  function openMove(relPath: string): void {
+  function openMove(relPath: string, isDir = false): void {
+    dirHints.set(relPath, isDir);
     dialog.value = makeDialog('move', relPath, dirOf(relPath), relPath);
   }
 
@@ -117,22 +122,13 @@ export const useFileOpsStore = defineStore('fileOps', () => {
     else if (current.mode !== 'delete') current.value = current.value.trim();
   }
 
-  /**
-   * 目标是否与当前位置**相同**（M5 冒烟 5.4：把移动目标改回原路径不应发命令）。
-   *
-   * 大小写口径按**平台事实**（`vault_current.caseInsensitiveFs`，来自 Rust platform 层）：
-   * Windows/macOS 默认不区分大小写，`归档/A.md` 与 `归档/a.md` 是同一个文件，
-   * 放行只会让 file_move 静默地什么都不做（用户看到"已移动"却没有变化）。R-09：不硬编码平台。
-   */
-  async function sameTarget(to: string, from: string): Promise<boolean> {
-    if (normalizeRelPath(to) === normalizeRelPath(from)) return true;
-    return isSameRelPath(to, from, await caseInsensitiveFs());
-  }
-
-  /** FR-FILE-26：拖拽移动复用既有 move 对话框（冲突三选项/编辑器跟随），不另造覆盖路径。 */
+  /** FR-FILE-26：拖拽移动复用既有 move 对话框流程；笔记/文件夹进入链接改写确认流，附件直接移动。 */
   async function moveByDrop(from: string, toDir: string): Promise<void> {
     const plan = planDropMove(from, toDir);
     if (!plan.dialog) { if (plan.notice) setNotice(plan.notice, plan.error ? 'error' : 'success'); return; }
+    const rows = useFileTreeStore().rows;
+    // 拖拽源行能区分文件夹与附件（附件仍直接 file_move；笔记/文件夹走链接改写确认流）。
+    dirHints.set(from, Array.isArray(rows) && (rows.find((row) => row.relPath === from)?.isDir ?? false));
     dialog.value = plan.dialog;
     await submit('cancel');
   }
@@ -191,27 +187,26 @@ export const useFileOpsStore = defineStore('fileOps', () => {
       dialog.value = null;
       return;
     }
-    if (current.mode === 'rename') {
-      const to = joinRel(current.parentDir, current.value);
-      const result = await fileRename(current.target, to, policy);
-      // FR-FILE-28 / AC-FILE-05：编辑器跟随重命名（不丢未保存内容）
-      useEditorStore().followRenameUnder(result.from, result.to);
-      tree.pathMoved(result.from, result.to);
-      setNotice(`已重命名为 ${result.to}`);
-      dialog.value = null;
-      return;
-    }
-    if (current.mode === 'move') {
-      // M5 冒烟 5.4：目标 == 当前位置 ⇒ **不发命令**，红字说明（大小写按平台口径，见 sameTarget）
-      if (await sameTarget(current.value, current.target)) {
+    if (current.mode === 'rename' || current.mode === 'move') {
+      // M5 冒烟 5.4：目标 == 当前位置 ⇒ **不发命令**，红字说明（大小写按平台口径，见 sameRelPathTarget）
+      if (current.mode === 'move' && (await sameRelPathTarget(current.value, current.target))) {
         current.error = '与当前相同，无需移动';
         return;
       }
-      const result = await fileMove(current.target, current.value, policy);
-      // 移动 = 跨目录的重命名：编辑器跟随（含子树）与本地树同步与重命名完全一致
-      useEditorStore().followRenameUnder(result.from, result.to);
-      tree.pathMoved(result.from, result.to);
-      setNotice(`已移动到 ${result.to}`);
+      const to = current.mode === 'rename' ? joinRel(current.parentDir, current.value) : current.value;
+      // 笔记/文件夹：链接改写确认流（预览 → 确认 → 改名+改写，同一次可回滚操作）；
+      // 附件等非笔记：直接 file_rename/file_move（含冲突策略、备份、编辑器与树跟随）。
+      const outcome = await runRenameOrMove({
+        mode: current.mode,
+        from: current.target,
+        to,
+        isDirHint: dirHints.get(current.target),
+        policy,
+        rows: Array.isArray(tree.rows) ? tree.rows : [],
+      });
+      if (outcome.kind === 'direct') {
+        setNotice(current.mode === 'rename' ? `已重命名为 ${outcome.result.to}` : `已移动到 ${outcome.result.to}`);
+      }
       dialog.value = null;
       return;
     }

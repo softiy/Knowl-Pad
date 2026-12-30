@@ -1,0 +1,916 @@
+{
+  "date": "2026-12-30T13:37:15.931Z",
+  "profile": "debug diagnostic (NOT NFR-12 verdict)",
+  "mode": "hot same page",
+  "purpose": "AC-GRAPH-04 same-process iterations 1..40 RSS/JS-heap series; debug diagnostic, NOT NFR-PERF-12 verdict",
+  "notes": 1000,
+  "iterations": 40,
+  "stats": "节点 1000 · 边 2000",
+  "p95Ms": 435.7,
+  "medianMs": 420.4,
+  "minMs": 406.7,
+  "maxMs": 586.1,
+  "phasesMs": {
+    "statsAtMs": 587.3999999999069,
+    "canvasAtMs": 587.3999999999069
+  },
+  "samplesMs": [
+    586.1,
+    424.8,
+    408.4,
+    411.9,
+    434.5,
+    432.9,
+    420.4,
+    443.3,
+    413.8,
+    435.7,
+    428.3,
+    409.6,
+    423.1,
+    427.1,
+    409.8,
+    427,
+    413.4,
+    406.7,
+    416.4,
+    422.7,
+    433.7,
+    423.3,
+    413.2,
+    412,
+    429.4,
+    425.3,
+    412.6,
+    410.5,
+    427.3,
+    421.8,
+    408.6,
+    423.5,
+    418.3,
+    418.3,
+    431.5,
+    415,
+    413.7,
+    414.1,
+    418,
+    416.4
+  ],
+  "budgetMs": 1000,
+  "note": "non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict",
+  "exePath": "C:\\DSHpro\\Knowl_Pad\\target\\debug\\knowl-pad.exe",
+  "exeSha256": "EFAE292831544B6AA53FCD4FC99075AB30594ED257F42EB5A5BD596B96ADA80E",
+  "exeBytes": 36558848,
+  "codeCommit": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+  "sourceCommit": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+  "codeDirty": true,
+  "measuredAt": "2026-12-30T13:35:55.906Z",
+  "machine": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+    "cpuCount": 16,
+    "totalMemBytes": 64094064640,
+    "hostname": "2b12",
+    "note": "开发机/非基准机（除非报告另行声明）；数字只在本机可比"
+  },
+  "provenance": {
+    "label": "NFR-PERF-12 / AC-GRAPH-04 graph sampler",
+    "kind": "app-exe",
+    "exePath": "C:\\DSHpro\\Knowl_Pad\\target\\debug\\knowl-pad.exe",
+    "exeSha256": "EFAE292831544B6AA53FCD4FC99075AB30594ED257F42EB5A5BD596B96ADA80E",
+    "exeBytes": 36558848,
+    "codeCommit": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+    "sourceCommit": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+    "codeDirty": true,
+    "measuredAt": "2026-12-30T13:35:55.906Z",
+    "machine": {
+      "platform": "win32",
+      "arch": "x64",
+      "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+      "cpuCount": 16,
+      "totalMemBytes": 64094064640,
+      "hostname": "2b12",
+      "note": "开发机/非基准机（除非报告另行声明）；数字只在本机可比"
+    },
+    "provenanceCheck": {
+      "mode": "record-only",
+      "enforced": false,
+      "matched": null,
+      "provenancePath": null,
+      "checks": [],
+      "mismatches": [],
+      "errors": [],
+      "warnings": []
+    },
+    "failed": false,
+    "errors": [],
+    "warnings": []
+  },
+  "marks": [
+    {
+      "name": "kp-graph:mount-start",
+      "at": 16418
+    },
+    {
+      "name": "kp-graph:cy-created",
+      "at": 16685
+    },
+    {
+      "name": "kp-graph:layout-start",
+      "at": 16685
+    },
+    {
+      "name": "kp-graph:layout-return",
+      "at": 16872
+    },
+    {
+      "name": "kp-graph:layoutstop",
+      "at": 16943
+    }
+  ],
+  "memory": {
+    "before": {
+      "jsHeapUsedBytes": 6067020,
+      "nodes": 774,
+      "listeners": 425,
+      "documents": 3
+    },
+    "after": {
+      "jsHeapUsedBytes": 9431788,
+      "nodes": 780,
+      "listeners": 425,
+      "documents": 3
+    },
+    "afterMinusBefore": {
+      "jsHeapUsedBytes": 3364768,
+      "nodes": 6,
+      "listeners": 0,
+      "documents": 0
+    }
+  },
+  "rss": {
+    "before": {
+      "rootPid": 4556,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      },
+      "workingSetBytes": 434659328,
+      "privateBytes": 246239232
+    },
+    "after": {
+      "rootPid": 4556,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      },
+      "workingSetBytes": 474378240,
+      "privateBytes": 306704384
+    },
+    "afterMinusBefore": {
+      "workingSetBytes": 39718912,
+      "privateBytes": 60465152,
+      "processCount": 0
+    }
+  },
+  "rssSeries": {
+    "note": "同进程内每轮关闭图谱后的进程树 RSS（Get-CimInstance）；at20/at40 为第 20/40 轮的值，delta20To40 为同进程增量；不得与两次独立运行终值相减混用",
+    "sampleEveryIteration": true,
+    "series": [
+      {
+        "iteration": 1,
+        "workingSetBytes": 498171904,
+        "privateBytes": 335593472,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 2,
+        "workingSetBytes": 502263808,
+        "privateBytes": 345595904,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 3,
+        "workingSetBytes": 509448192,
+        "privateBytes": 356028416,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 4,
+        "workingSetBytes": 508624896,
+        "privateBytes": 356864000,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 5,
+        "workingSetBytes": 504774656,
+        "privateBytes": 351424512,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 6,
+        "workingSetBytes": 516313088,
+        "privateBytes": 362815488,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 7,
+        "workingSetBytes": 509693952,
+        "privateBytes": 355938304,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 8,
+        "workingSetBytes": 510201856,
+        "privateBytes": 356610048,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 9,
+        "workingSetBytes": 521703424,
+        "privateBytes": 363991040,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 10,
+        "workingSetBytes": 520519680,
+        "privateBytes": 359833600,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 11,
+        "workingSetBytes": 520695808,
+        "privateBytes": 360583168,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 12,
+        "workingSetBytes": 520404992,
+        "privateBytes": 349429760,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 13,
+        "workingSetBytes": 522264576,
+        "privateBytes": 351510528,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 14,
+        "workingSetBytes": 522625024,
+        "privateBytes": 351477760,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 15,
+        "workingSetBytes": 521584640,
+        "privateBytes": 350232576,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 16,
+        "workingSetBytes": 522960896,
+        "privateBytes": 352587776,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 17,
+        "workingSetBytes": 521129984,
+        "privateBytes": 349597696,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 18,
+        "workingSetBytes": 521003008,
+        "privateBytes": 349790208,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 19,
+        "workingSetBytes": 522801152,
+        "privateBytes": 351731712,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 20,
+        "workingSetBytes": 520548352,
+        "privateBytes": 349253632,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 21,
+        "workingSetBytes": 521969664,
+        "privateBytes": 353030144,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 22,
+        "workingSetBytes": 522227712,
+        "privateBytes": 353370112,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 23,
+        "workingSetBytes": 522240000,
+        "privateBytes": 352436224,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 24,
+        "workingSetBytes": 522887168,
+        "privateBytes": 353050624,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 25,
+        "workingSetBytes": 524775424,
+        "privateBytes": 354758656,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 26,
+        "workingSetBytes": 524816384,
+        "privateBytes": 354267136,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 27,
+        "workingSetBytes": 523390976,
+        "privateBytes": 353923072,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 28,
+        "workingSetBytes": 525459456,
+        "privateBytes": 356552704,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 29,
+        "workingSetBytes": 519397376,
+        "privateBytes": 347881472,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 30,
+        "workingSetBytes": 518438912,
+        "privateBytes": 345628672,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 31,
+        "workingSetBytes": 516505600,
+        "privateBytes": 343666688,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 32,
+        "workingSetBytes": 517472256,
+        "privateBytes": 344604672,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 33,
+        "workingSetBytes": 520007680,
+        "privateBytes": 349036544,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 34,
+        "workingSetBytes": 517361664,
+        "privateBytes": 350748672,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 35,
+        "workingSetBytes": 518778880,
+        "privateBytes": 352108544,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 36,
+        "workingSetBytes": 515796992,
+        "privateBytes": 348717056,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 37,
+        "workingSetBytes": 520110080,
+        "privateBytes": 350535680,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 38,
+        "workingSetBytes": 513212416,
+        "privateBytes": 352768000,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 39,
+        "workingSetBytes": 512507904,
+        "privateBytes": 352534528,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      },
+      {
+        "iteration": 40,
+        "workingSetBytes": 513519616,
+        "privateBytes": 353447936,
+        "processCount": 6,
+        "byName": {
+          "kp-graph-app.exe": 1,
+          "msedgewebview2.exe": 5
+        }
+      }
+    ],
+    "at20": {
+      "iteration": 20,
+      "workingSetBytes": 520548352,
+      "privateBytes": 349253632,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      }
+    },
+    "at40": {
+      "iteration": 40,
+      "workingSetBytes": 513519616,
+      "privateBytes": 353447936,
+      "processCount": 6,
+      "byName": {
+        "kp-graph-app.exe": 1,
+        "msedgewebview2.exe": 5
+      }
+    },
+    "delta20To40": {
+      "workingSetBytes": -7028736,
+      "privateBytes": 4194304,
+      "processCount": 0
+    }
+  },
+  "memorySeries": {
+    "note": "同进程内每轮关闭图谱并 collectGarbage 后的 JS heap；at20/at40 为第 20/40 轮的值，delta20To40 为同进程增量",
+    "sampleEveryIteration": true,
+    "series": [
+      {
+        "iteration": 1,
+        "jsHeapUsedBytes": 8450528,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 2,
+        "jsHeapUsedBytes": 8562924,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 3,
+        "jsHeapUsedBytes": 8664012,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 4,
+        "jsHeapUsedBytes": 8789156,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 5,
+        "jsHeapUsedBytes": 8945704,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 6,
+        "jsHeapUsedBytes": 8974268,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 7,
+        "jsHeapUsedBytes": 9025184,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 8,
+        "jsHeapUsedBytes": 9050012,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 9,
+        "jsHeapUsedBytes": 9231044,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 10,
+        "jsHeapUsedBytes": 9252612,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 11,
+        "jsHeapUsedBytes": 9283584,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 12,
+        "jsHeapUsedBytes": 9298380,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 13,
+        "jsHeapUsedBytes": 9301556,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 14,
+        "jsHeapUsedBytes": 9315340,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 15,
+        "jsHeapUsedBytes": 9329184,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 16,
+        "jsHeapUsedBytes": 9336516,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 17,
+        "jsHeapUsedBytes": 9339248,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 18,
+        "jsHeapUsedBytes": 9357556,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 19,
+        "jsHeapUsedBytes": 9362132,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 20,
+        "jsHeapUsedBytes": 9368656,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 21,
+        "jsHeapUsedBytes": 9377804,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 22,
+        "jsHeapUsedBytes": 9381680,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 23,
+        "jsHeapUsedBytes": 9381892,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 24,
+        "jsHeapUsedBytes": 9385476,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 25,
+        "jsHeapUsedBytes": 9389892,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 26,
+        "jsHeapUsedBytes": 9389852,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 27,
+        "jsHeapUsedBytes": 9389852,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 28,
+        "jsHeapUsedBytes": 9391456,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 29,
+        "jsHeapUsedBytes": 9391524,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 30,
+        "jsHeapUsedBytes": 9391908,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 31,
+        "jsHeapUsedBytes": 9392652,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 32,
+        "jsHeapUsedBytes": 9397052,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 33,
+        "jsHeapUsedBytes": 9415604,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 34,
+        "jsHeapUsedBytes": 9415644,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 35,
+        "jsHeapUsedBytes": 9416772,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 36,
+        "jsHeapUsedBytes": 9418412,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 37,
+        "jsHeapUsedBytes": 9418428,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 38,
+        "jsHeapUsedBytes": 9420232,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 39,
+        "jsHeapUsedBytes": 9431872,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      {
+        "iteration": 40,
+        "jsHeapUsedBytes": 9431788,
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      }
+    ],
+    "at20": {
+      "iteration": 20,
+      "jsHeapUsedBytes": 9368656,
+      "nodes": 780,
+      "listeners": 425,
+      "documents": 3
+    },
+    "at40": {
+      "iteration": 40,
+      "jsHeapUsedBytes": 9431788,
+      "nodes": 780,
+      "listeners": 425,
+      "documents": 3
+    },
+    "delta20To40": {
+      "jsHeapUsedBytes": 63132,
+      "nodes": 0,
+      "listeners": 0,
+      "documents": 0
+    }
+  }
+}

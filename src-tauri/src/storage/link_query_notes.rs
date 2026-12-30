@@ -58,9 +58,23 @@ pub fn outgoing_for(pool: &DbPool, src_rel_path: &str) -> Result<Vec<OutgoingRow
         let Some(src) = note_id(conn, src_rel_path)? else {
             return Ok(Vec::new());
         };
+        // 锚点失效（FR-LINK-03/04 / AC-LINK-05）：仅 resolved 且锚点非空时校验。
+        // 标题类锚点查 heading（anchor 或 text —— 索引期两者都写标题文本）；
+        // 块 ID 锚点以 '^' 开头，去掉 '^' 后查 block_id.bid（入库口径同样不带 '^'）。
+        // 目标缺失 / 锚点不存在 → anchor_missing = 1；其余一律 0（链接状态仍是 resolved）。
         let mut stmt = conn
             .prepare(
-                "SELECT l.target_ref, l.status, l.anchor, l.alias, l.link_kind, l.line, l.col, d.rel_path \
+                "SELECT l.target_ref, l.status, l.anchor, l.alias, l.link_kind, l.line, l.col, d.rel_path, \
+                 CASE \
+                   WHEN l.status = 'resolved' AND l.anchor IS NOT NULL AND l.anchor <> '' THEN \
+                     CASE \
+                       WHEN substr(l.anchor, 1, 1) = '^' THEN \
+                         CASE WHEN EXISTS (SELECT 1 FROM block_id b WHERE b.file_id = l.dst_file_id AND b.bid = substr(l.anchor, 2)) THEN 0 ELSE 1 END \
+                       ELSE \
+                         CASE WHEN EXISTS (SELECT 1 FROM heading h WHERE h.file_id = l.dst_file_id AND (h.anchor = l.anchor OR h.text = l.anchor)) THEN 0 ELSE 1 END \
+                     END \
+                   ELSE 0 \
+                 END AS anchor_missing \
                  FROM link l LEFT JOIN file d ON d.id = l.dst_file_id \
                  WHERE l.src_file_id = ?1 ORDER BY l.line, l.col",
             )
@@ -76,6 +90,8 @@ pub fn outgoing_for(pool: &DbPool, src_rel_path: &str) -> Result<Vec<OutgoingRow
                     line: r.get::<_, i64>(5)? as u32,
                     col: r.get::<_, i64>(6)? as u32,
                     dst_rel_path: r.get(7)?,
+                    // SQLite 的 CASE 表达式返回 0/1 整数；非 0 即锚点失效。
+                    anchor_missing: r.get::<_, i64>(8)? != 0,
                 })
             })
             .map_err(|e| AppError::db_with("执行出链查询失败", &e))?;

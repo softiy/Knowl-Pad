@@ -278,6 +278,9 @@ fn indexing_does_not_trigger_itself_but_watcher_stays_alive() {
 
 /// **AC-FILE-07 的删除路径**（M3 复核 M3-2：此前只有"新增"场景，删除/改名**零覆盖**）。
 /// 外部删掉笔记后：① 监听必须报出删除；② 索引里不再有该文件；③ 指向它的链接变 `dangling`。
+///
+/// **≤3s 显式断言（P1-05 复核）**：计时从 `fs::remove_file` 前开始，直到「事件已回调 + 索引已收敛」
+/// 全部成立；预算 3000ms（PRD AC-FILE-07）。实测值打印在 `AC-FILE-07 ... ms` 行。
 #[test]
 fn ac_file_07_external_delete_removes_from_index_and_dangles_links() {
     let dir = tempfile::tempdir().expect("临时目录");
@@ -308,10 +311,33 @@ fn ac_file_07_external_delete_removes_from_index_and_dangles_links() {
     .expect("启动监听");
     std::thread::sleep(SETTLE_BEFORE_CHANGE);
 
+    let started = std::time::Instant::now();
     fs::remove_file(root.join("b.md")).expect("外部删除");
-    let reported = rx
-        .recv_timeout(Duration::from_secs(15))
-        .expect("应报出外部删除");
+    let deadline = started + Duration::from_millis(3000);
+    let mut reported: Vec<Change> = Vec::new();
+    loop {
+        while let Ok(batch) = rx.try_recv() {
+            reported.extend(batch);
+        }
+        let gone = count(&pool, "SELECT count(*) FROM file WHERE rel_path = 'b.md'") == 0;
+        let dangling = count(
+            &pool,
+            "SELECT count(*) FROM link WHERE target_ref = 'b' AND status = 'dangling'",
+        ) == 1;
+        let event_seen = reported
+            .iter()
+            .any(|c| matches!(c, Change::Removed(p) if p == "b.md"));
+        if gone && dangling && event_seen {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "AC-FILE-07 删除路径未在 3 秒内收敛（gone={gone}, dangling={dangling}, event_seen={event_seen}, 已收事件 {reported:?}）"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let elapsed_ms = started.elapsed().as_millis();
+    println!("AC-FILE-07 删除路径（外部删 b.md → 索引移除 + [[b]] 悬空 + Removed 事件）：{elapsed_ms} ms（预算 3000 ms）");
     assert!(
         reported
             .iter()
@@ -331,10 +357,17 @@ fn ac_file_07_external_delete_removes_from_index_and_dangles_links() {
         1,
         "指向被删文件的链接必须变 dangling"
     );
+    assert!(
+        elapsed_ms <= 3000,
+        "AC-FILE-07：删除路径必须在 3 秒内收敛（实测 {elapsed_ms} ms）"
+    );
     handle.stop();
 }
 
 /// **AC-FILE-07 的改名路径**：外部改名后旧路径从索引消失、新路径进索引，且链接重新裁决。
+///
+/// **≤3s 显式断言（P1-05 复核）**：计时从 `fs::rename` 前开始，直到「事件已回调 + 旧行消失 +
+/// 新行出现 + [[b]] 悬空」全部成立；预算 3000ms（PRD AC-FILE-07）。
 #[test]
 fn ac_file_07_external_rename_reindexes_old_and_new_path() {
     let dir = tempfile::tempdir().expect("临时目录");
@@ -364,21 +397,32 @@ fn ac_file_07_external_rename_reindexes_old_and_new_path() {
     .expect("启动监听");
     std::thread::sleep(SETTLE_BEFORE_CHANGE);
 
+    let started = std::time::Instant::now();
     fs::rename(root.join("b.md"), root.join("c.md")).expect("外部改名");
-    // 改名在文件系统上表现为一对事件；等索引收敛（最多 15 秒）
-    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    // 改名在文件系统上表现为一对事件；等索引收敛（≤3 秒，AC-FILE-07）
+    let deadline = started + Duration::from_millis(3000);
+    let mut events: Vec<Change> = Vec::new();
     loop {
+        while let Ok(batch) = rx.try_recv() {
+            events.extend(batch);
+        }
         let old_gone = count(&pool, "SELECT count(*) FROM file WHERE rel_path = 'b.md'") == 0;
         let new_present = count(&pool, "SELECT count(*) FROM file WHERE rel_path = 'c.md'") == 1;
-        if old_gone && new_present {
+        let dangling = count(
+            &pool,
+            "SELECT count(*) FROM link WHERE target_ref = 'b' AND status = 'dangling'",
+        ) == 1;
+        if old_gone && new_present && dangling && !events.is_empty() {
             break;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "改名后索引未在 15 秒内收敛（old_gone={old_gone}, new_present={new_present}）"
+            "AC-FILE-07 改名路径未在 3 秒内收敛（old_gone={old_gone}, new_present={new_present}, dangling={dangling}, 已收事件 {events:?}）"
         );
-        std::thread::sleep(POLL_STEP_FAST); // 另一处有界轮询的步长
+        std::thread::sleep(Duration::from_millis(20));
     }
+    let elapsed_ms = started.elapsed().as_millis();
+    println!("AC-FILE-07 改名路径（外部 b.md→c.md → 旧行消失 + 新行入索引 + [[b]] 悬空 + 事件）：{elapsed_ms} ms（预算 3000 ms）");
     assert_eq!(
         count(
             &pool,
@@ -387,16 +431,121 @@ fn ac_file_07_external_rename_reindexes_old_and_new_path() {
         1,
         "旧目标 [[b]] 应变 dangling"
     );
-    let _ = rx.recv_timeout(Duration::from_secs(2)); // 事件内容已由上面的索引状态覆盖
+    assert!(
+        elapsed_ms <= 3000,
+        "AC-FILE-07：改名路径必须在 3 秒内收敛（实测 {elapsed_ms} ms）"
+    );
     handle.stop();
 }
 
-/// **AC-LINK-02 的规模断言**：知识库到达规模后，**新建**一篇被大量链接指向的笔记，
-/// 增量路径必须在 **2 秒内**把那些链接判为 resolved，且**不是全量重建**。
+/// **AC-FILE-07 原文场景（P1-05 复核补齐）**：同一批外部操作里新增 `new.md`、修改 `exist.md`、
+/// 删除 `old.md` —— 3 秒内：文件树数据源（索引 `file` 行）反映全部三项；`new.md` 可被搜索到；
+/// `exist.md` 的新内容进入搜索（旧词不再命中）；`old.md` 的链接变悬空；`kp://fs/*` 回调已送达。
 ///
-/// 走的是**真实增量入口** `index_watch::apply_changes`（增量写库 → 一次增量裁决 → 计数重算），
-/// 不是直接调裁决函数，因此计时覆盖了 AC 关心的整条链路。
-/// 另外打印"全量索引"的对照耗时（按计划 §8 的做法：宽松断言 + 打印实测，避免慢机器 flaky）。
+/// 注意：真实 UI 文件树由索引 + 事件驱动；本用例断言的是后端止点（索引可见 + 事件回调），
+/// 不含前端 DOM 渲染（真机 E2E 另行验收）。
+#[test]
+fn ac_file_07_external_add_modify_delete_reflect_within_three_seconds() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    fs::write(root.join("a.md"), "# 甲\n\n见 [[exist]] 与 [[old]]\n").expect("写 a");
+    fs::write(root.join("exist.md"), "# 存在\n\n旧词 oldterm\n").expect("写 exist");
+    fs::write(root.join("old.md"), "# 旧\n").expect("写 old");
+    let pool = Arc::new(open(&root).expect("建索引库"));
+    full_index(&pool, &root, |_, _| {}).expect("首次索引");
+    assert_eq!(
+        link_status(&pool, "old"),
+        "resolved",
+        "初始 [[old]] 应 resolved"
+    );
+    assert_eq!(
+        link_status(&pool, "exist"),
+        "resolved",
+        "初始 [[exist]] 应 resolved"
+    );
+
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<Change>>();
+    let handle = start_watcher_with(
+        pool.clone(),
+        root.clone(),
+        move |changes| {
+            let _ = tx.send(changes.to_vec());
+        },
+        |_code, _message| {},
+    )
+    .expect("启动监听");
+    std::thread::sleep(SETTLE_BEFORE_CHANGE);
+
+    let started = std::time::Instant::now();
+    fs::write(root.join("new.md"), "# 新\n\n唯一新词 newterm\n").expect("外部新增 new.md");
+    fs::write(root.join("exist.md"), "# 存在\n\n更新词 newcontent\n").expect("外部修改 exist.md");
+    fs::remove_file(root.join("old.md")).expect("外部删除 old.md");
+
+    let deadline = started + Duration::from_millis(3000);
+    let mut events: Vec<Change> = Vec::new();
+    loop {
+        while let Ok(batch) = rx.try_recv() {
+            events.extend(batch);
+        }
+        let new_present = count(&pool, "SELECT count(*) FROM file WHERE rel_path = 'new.md'") == 1;
+        let new_searchable = fts_hits(&pool, "newterm", "new.md") == 1;
+        let exist_updated = fts_hits(&pool, "newcontent", "exist.md") == 1
+            && fts_hits(&pool, "oldterm", "exist.md") == 0;
+        let old_gone = count(&pool, "SELECT count(*) FROM file WHERE rel_path = 'old.md'") == 0;
+        let old_dangling = count(
+            &pool,
+            "SELECT count(*) FROM link WHERE target_ref = 'old' AND status = 'dangling'",
+        ) == 1;
+        let created = events
+            .iter()
+            .any(|c| matches!(c, Change::Created(p) if p == "new.md"));
+        let modified = events
+            .iter()
+            .any(|c| matches!(c, Change::Modified(p) if p == "exist.md"));
+        let removed = events
+            .iter()
+            .any(|c| matches!(c, Change::Removed(p) if p == "old.md"));
+        if new_present
+            && new_searchable
+            && exist_updated
+            && old_gone
+            && old_dangling
+            && created
+            && modified
+            && removed
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "AC-FILE-07 未在 3 秒内收敛（new={new_present}/{new_searchable}, exist_updated={exist_updated}, old_gone={old_gone}, old_dangling={old_dangling}, created={created}, modified={modified}, removed={removed}, 已收事件 {events:?}）"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let elapsed_ms = started.elapsed().as_millis();
+    println!(
+        "AC-FILE-07 外部新增+修改+删除（文件树索引 / 搜索 / 悬空链接 / 事件）：{elapsed_ms} ms（预算 3000 ms）"
+    );
+    assert!(
+        elapsed_ms <= 3000,
+        "AC-FILE-07：新增/修改/删除必须在 3 秒内反映（实测 {elapsed_ms} ms）"
+    );
+    handle.stop();
+}
+
+/// **AC-LINK-02 的规模断言（10000 篇 / 10000 条链接）**：知识库到达规模后，**新建**一篇被大量
+/// 链接指向的笔记，真实增量入口 `index_watch::apply_changes`（增量写库 → 一次增量裁决 → 计数重算）
+/// 必须在 **2 秒内**把那些链接判为 resolved，且**不是全量重建**。
+///
+/// **「不得全量重建」的可观测证据（不是打印）**：在增量批次前给索引库装上临时审计触发器，
+/// 记录本批次对 `file` / `link` 表的每一次写操作，随后断言：
+///   - `file` 表只有 1 次 INSERT（future.md），0 次 DELETE/UPDATE（全量重建会删改/重建其余 10000 行）；
+///   - `link` 表只有 UPDATE、没有 INSERT/DELETE，且被 UPDATE 的 link.id 集合恰好等于
+///     裁决前 `target_ref = 'future'` 的 10000 条受影响链接（全量重建会重建 link 行）；
+///   - 同时断言事件回调只收到 `Created(future.md)`，且 `file` 总行数只从 N 变成 N+1。
+///
+/// **两面板同步**：直接调用 `link_backlinks_impl` / `link_dangling_list_impl`：
+/// 建目标前悬空面板 1 组 N 引用、反链为空；增量后悬空 0 组、反链 N 组且每条都有上下文片段。
 #[test]
 fn ac_link_02_incremental_resolve_scales() {
     // 审计 T-20：与 10 万行灌库用例串行，避免并行争用让 2 秒口径偶发失效。
@@ -405,45 +554,255 @@ fn ac_link_02_incremental_resolve_scales() {
         .unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().expect("临时目录");
     let root = dir.path().to_path_buf();
-    const N: usize = 2000;
-    for i in 0..N {
-        std::fs::write(
-            root.join(format!("n{i:04}.md")),
-            format!("# 笔记 {i}\n\n见 [[future]]\n"),
-        )
-        .expect("写笔记");
-    }
-    let pool = crate::storage::index::open(&root).expect("建索引库");
+    seed_ac_link_02_vault(&root);
+    let pool = Arc::new(crate::storage::index::open(&root).expect("建索引库"));
     let t_full = std::time::Instant::now();
     crate::index_engine::full_index(&pool, &root, |_, _| {}).expect("首次索引");
     let full_ms = t_full.elapsed().as_millis();
 
-    let before: i64 = count(&pool, "SELECT count(*) FROM link WHERE status = 'dangling'");
-    assert_eq!(before as usize, N, "初始应全部悬空");
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM link WHERE status = 'dangling'") as usize,
+        AC_LINK_02_N,
+        "初始应全部悬空"
+    );
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM file") as usize,
+        AC_LINK_02_N,
+        "初始 file 行数 = N"
+    );
 
-    std::fs::write(root.join("future.md"), "# 目标\n").expect("写目标");
+    // 面板基线（直接走面板实现，不绕过命令层查询拼装）
+    let state = crate::state::AppState::new();
+    state.set_root(Some(root.clone()));
+    state.set_index_db(Some(pool.clone()));
+    assert_link_02_panels_before(&state);
+    let expected_ids = read_future_link_ids(&pool);
+    assert_eq!(expected_ids.len(), AC_LINK_02_N, "受影响链接应为 N 条");
+
+    // 审计触发器：记录本批次对 file / link 表的全部写操作（增量完成后取出并清理）
+    install_link_write_audit(&pool);
+    fs::write(root.join("future.md"), "# 目标\n").expect("写目标");
+    let seen_events = std::sync::Mutex::new(Vec::<crate::index_watch::Change>::new());
     let t = std::time::Instant::now();
     crate::index_watch::apply_changes(
         &pool,
         &root,
         &[crate::index_watch::Change::Created("future.md".into())],
-        |_| {},
+        |changes| {
+            seen_events
+                .lock()
+                .expect("事件锁")
+                .extend_from_slice(changes);
+        },
     )
     .expect("增量批次应当成功（失败会连事件一起不发，见 I1）");
     let inc_ms = t.elapsed().as_millis();
+    let audit = take_link_write_audit(&pool);
     println!(
-        "AC-LINK-02 实测：{N} 篇 + {N} 条链接 —— 全量索引 {full_ms} ms；\
-         新建一篇被 {N} 条链接指向的笔记后的**增量**路径 {inc_ms} ms（红线 2s）"
+        "AC-LINK-02 实测：{} 篇 + {} 条链接 —— 全量索引 {full_ms} ms；\
+         新建一篇被 {} 条链接指向的笔记后的**增量**路径 {inc_ms} ms（红线 2s）；\
+         审计写操作 {} 条",
+        AC_LINK_02_N,
+        AC_LINK_02_N,
+        AC_LINK_02_N,
+        audit.len()
     );
     assert!(inc_ms < 2000, "增量路径必须在 2 秒内（实测 {inc_ms} ms）");
-
-    let dangling: i64 = count(&pool, "SELECT count(*) FROM link WHERE status = 'dangling'");
-    let resolved: i64 = count(&pool, "SELECT count(*) FROM link WHERE status = 'resolved'");
     assert_eq!(
-        dangling, 0,
+        *seen_events.lock().expect("事件锁"),
+        vec![crate::index_watch::Change::Created("future.md".into())],
+        "增量事件只应报 future.md 新建，不得出现全量重建类的批量事件"
+    );
+    assert_incremental_not_full_rebuild(&audit, &expected_ids);
+
+    // 裁决结果与两面板同步
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM link WHERE status = 'dangling'"),
+        0,
         "目标出现后不得再有悬空（一次增量裁决到位的证明）"
     );
-    assert_eq!(resolved as usize, N, "2000 条全部转为 resolved");
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM link WHERE status = 'resolved'") as usize,
+        AC_LINK_02_N,
+        "N 条全部转为 resolved"
+    );
+    assert_link_02_panels_after(&state);
+}
+
+/// AC-LINK-02 的规模：10000 篇笔记、每篇一条 `[[future]]`（下划线指标/命名依据见测试注释）。
+const AC_LINK_02_N: usize = 10000;
+
+fn seed_ac_link_02_vault(root: &Path) {
+    for i in 0..AC_LINK_02_N {
+        fs::write(
+            root.join(format!("n{i:05}.md")),
+            format!("# 笔记 {i}\n\n见 [[future]]\n"),
+        )
+        .expect("写笔记");
+    }
+}
+
+/// 裁决前 `target_ref = 'future'` 的全部 link.id（审计断言用来核对受影响集合）。
+fn read_future_link_ids(pool: &crate::storage::pool::DbPool) -> Vec<i64> {
+    pool.with_reader(|conn| {
+        let mut stmt = conn
+            .prepare("SELECT id FROM link WHERE target_ref = 'future' ORDER BY id")
+            .map_err(|e| AppError::db(&format!("读取受影响链接失败：{e}")))?;
+        let rows = stmt
+            .query_map([], |r| r.get::<_, i64>(0))
+            .map_err(|e| AppError::db(&format!("读取受影响链接失败：{e}")))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| AppError::db(&format!("读取受影响链接失败：{e}")))?);
+        }
+        Ok(out)
+    })
+    .expect("读取受影响链接")
+}
+
+/// 建目标前的两面板：悬空面板 1 组 N 引用；反链面板为空。
+fn assert_link_02_panels_before(state: &crate::state::AppState) {
+    let dangling = crate::commands::link_list::link_dangling_list_impl(state).expect("悬空面板");
+    assert_eq!(dangling.total, 1, "建目标前悬空面板应有 1 组");
+    assert_eq!(dangling.items[0].target_ref, "future");
+    assert_eq!(
+        dangling.items[0].ref_count as usize, AC_LINK_02_N,
+        "N 处引用"
+    );
+    assert_eq!(
+        dangling.items[0].source_count as usize, AC_LINK_02_N,
+        "N 个来源"
+    );
+    assert!(
+        crate::commands::link::link_backlinks_impl(state, "future.md", true)
+            .expect("反链面板")
+            .is_empty(),
+        "目标尚不存在时，反链面板必须为空"
+    );
+}
+
+/// 增量后的两面板：悬空清空；反链 N 组、每条带上下文片段；无歧义。
+fn assert_link_02_panels_after(state: &crate::state::AppState) {
+    let dangling = crate::commands::link_list::link_dangling_list_impl(state).expect("悬空面板");
+    assert_eq!(dangling.total, 0, "悬空面板应同步清空");
+    let back =
+        crate::commands::link::link_backlinks_impl(state, "future.md", true).expect("反链面板");
+    assert_eq!(
+        back.len(),
+        AC_LINK_02_N,
+        "反链面板应同步出现 N 组（每篇来源一组）"
+    );
+    assert_eq!(
+        back.iter().map(|g| g.link_count).sum::<usize>(),
+        AC_LINK_02_N,
+        "反链总数必须等于 N"
+    );
+    assert!(
+        back.iter()
+            .all(|g| g.items.len() == 1 && g.items[0].snippet.is_some()),
+        "每条反链都必须带上下文片段（行号/路径真实可读）"
+    );
+    let ambiguous = crate::commands::link::link_ambiguous_list_impl(state).expect("歧义面板");
+    assert_eq!(ambiguous.total, 0, "不应产生歧义");
+}
+
+/// 「不得全量重建」的审计断言：file 只 insert future.md；link 只 update 受影响集合；总行数只 +1。
+fn assert_incremental_not_full_rebuild(audit: &[(String, String, String)], expected_ids: &[i64]) {
+    let file_ops: Vec<(&str, &str)> = audit
+        .iter()
+        .filter(|(_, tbl, _)| tbl == "file")
+        .map(|(op, _, detail)| (op.as_str(), detail.as_str()))
+        .collect();
+    assert_eq!(
+        file_ops,
+        vec![("insert", "future.md")],
+        "增量只应新增 future.md 的 file 行；出现删除/更新/其它插入即说明发生了重建或全量扫描"
+    );
+    let link_ops: Vec<&(String, String, String)> =
+        audit.iter().filter(|(_, tbl, _)| tbl == "link").collect();
+    assert!(
+        link_ops.iter().all(|(op, _, _)| op == "update"),
+        "只应 UPDATE 受影响的 link 行（全量重建会删/插 link 行）：{link_ops:?}"
+    );
+    let mut updated: Vec<i64> = link_ops
+        .iter()
+        .map(|(_, _, detail)| detail.parse::<i64>().expect("审计 link id 必须是整数"))
+        .collect();
+    updated.sort_unstable();
+    assert_eq!(
+        updated, expected_ids,
+        "被重算的 link 行必须恰好是裁决前指向 future 的 N 条受影响链接"
+    );
+}
+
+/// 给索引库安装临时审计触发器：记录 `file` / `link` 表的每次 INSERT/UPDATE/DELETE。
+/// 仅测试使用；`apply_changes` 之后由 `take_link_write_audit` 读出并清理。
+fn install_link_write_audit(pool: &crate::storage::pool::DbPool) {
+    pool.with_writer(|conn| {
+        conn.execute_batch(
+            "CREATE TABLE _kp_ac_link_02_audit (
+                 seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                 op TEXT NOT NULL,
+                 tbl TEXT NOT NULL,
+                 detail TEXT NOT NULL
+             );
+             CREATE TRIGGER _kp_ac02_file_ins AFTER INSERT ON file BEGIN
+                 INSERT INTO _kp_ac_link_02_audit(op,tbl,detail) VALUES ('insert','file',NEW.rel_path);
+             END;
+             CREATE TRIGGER _kp_ac02_file_del AFTER DELETE ON file BEGIN
+                 INSERT INTO _kp_ac_link_02_audit(op,tbl,detail) VALUES ('delete','file',OLD.rel_path);
+             END;
+             CREATE TRIGGER _kp_ac02_file_upd AFTER UPDATE ON file BEGIN
+                 INSERT INTO _kp_ac_link_02_audit(op,tbl,detail) VALUES ('update','file',NEW.rel_path);
+             END;
+             CREATE TRIGGER _kp_ac02_link_ins AFTER INSERT ON link BEGIN
+                 INSERT INTO _kp_ac_link_02_audit(op,tbl,detail) VALUES ('insert','link',NEW.target_ref);
+             END;
+             CREATE TRIGGER _kp_ac02_link_del AFTER DELETE ON link BEGIN
+                 INSERT INTO _kp_ac_link_02_audit(op,tbl,detail) VALUES ('delete','link',OLD.target_ref);
+             END;
+             CREATE TRIGGER _kp_ac02_link_upd AFTER UPDATE ON link BEGIN
+                 INSERT INTO _kp_ac_link_02_audit(op,tbl,detail) VALUES ('update','link',CAST(NEW.id AS TEXT));
+             END;",
+        )
+        .map_err(|e| AppError::db(&format!("安装审计触发器失败：{e}")))?;
+        Ok(())
+    })
+    .expect("安装审计触发器");
+}
+
+/// 读出审计日志并删除临时触发器/表（返回按写入顺序排列的 (op, table, detail)）。
+fn take_link_write_audit(pool: &crate::storage::pool::DbPool) -> Vec<(String, String, String)> {
+    let rows = pool
+        .with_reader(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT op, tbl, detail FROM _kp_ac_link_02_audit ORDER BY seq")
+                .map_err(|e| AppError::db(&format!("读取审计日志失败：{e}")))?;
+            let rows = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .map_err(|e| AppError::db(&format!("读取审计日志失败：{e}")))?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row.map_err(|e| AppError::db(&format!("读取审计日志失败：{e}")))?);
+            }
+            Ok(out)
+        })
+        .expect("读取审计日志");
+    pool.with_writer(|conn| {
+        conn.execute_batch(
+            "DROP TRIGGER IF EXISTS _kp_ac02_file_ins;
+             DROP TRIGGER IF EXISTS _kp_ac02_file_del;
+             DROP TRIGGER IF EXISTS _kp_ac02_file_upd;
+             DROP TRIGGER IF EXISTS _kp_ac02_link_ins;
+             DROP TRIGGER IF EXISTS _kp_ac02_link_del;
+             DROP TRIGGER IF EXISTS _kp_ac02_link_upd;
+             DROP TABLE IF EXISTS _kp_ac_link_02_audit;",
+        )
+        .map_err(|e| AppError::db(&format!("清理审计对象失败：{e}")))?;
+        Ok(())
+    })
+    .expect("清理审计对象");
+    rows
 }
 
 /// **锁死"写连接不得卡在打开事务里"**（审计 I2）。

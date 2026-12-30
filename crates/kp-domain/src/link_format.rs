@@ -68,7 +68,7 @@ pub fn short_ref_counts(rel_paths: &[String]) -> HashMap<String, usize> {
 ///
 /// - 索引与正文不一致 → `RewriteFailed`（不猜）；
 /// - 锚点、歧义/悬空、以及转成最短名后会出现同名候选的链接 → 原样保留并报告；
-/// - 围栏/行内代码、frontmatter、HTML 注释由 `scan_links` 的保护范围天然不在 occurrences 中。
+/// - 围栏/缩进/行内代码、frontmatter、HTML 注释由 `scan_links` 的保护范围天然不在 occurrences 中。
 pub fn convert_links(
     content: &str,
     infos: &[LinkFormatInfo],

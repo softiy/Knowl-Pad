@@ -15,6 +15,7 @@ mod graph_view;
 pub mod index;
 #[cfg(test)]
 mod index_tests;
+pub mod internal_data;
 pub mod link;
 pub mod link_format;
 pub mod link_list;
@@ -37,6 +38,8 @@ mod search_file;
 // search_index / search_page 需要 `pub(crate)`：M5 批次 5 的 D25 度量用例在 crate 根的
 // perf_d25_tests 里，要按命令入口（search_fulltext_impl）与组装路径（page_with_line_filter）真测；
 // 它们仍是 crate 内部模块，不对外暴露。
+#[cfg(test)]
+mod quality_matrix_tests;
 pub(crate) mod search_index;
 pub(crate) mod search_page;
 #[cfg(test)]
@@ -61,4 +64,5 @@ pub mod trash_index;
 mod trash_view;
 pub mod vault;
 pub mod vault_lifecycle;
+pub mod vault_restore;
 pub mod vault_types;

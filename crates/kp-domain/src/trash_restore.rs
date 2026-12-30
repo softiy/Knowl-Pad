@@ -1,5 +1,6 @@
 //! 回收站恢复（M7 FR-TRASH-04/05）：不覆盖任何已有路径，只移动实体并追加清单终态。
 use crate::error::AppError;
+use crate::file_ops::ensure_writable;
 use crate::path_guard::PathGuard;
 use crate::trash_list::safe_trash_abs;
 use crate::trash_manifest::{append_restore, read_manifest};
@@ -93,6 +94,8 @@ fn target_for(
         RestorePolicy::TargetDir(dir) => {
             let dir_norm = dir.replace('\\', "/");
             let dir_norm = dir_norm.trim_matches('/');
+            // P1-06：恢复也是写入面 —— .knowlpad/.obsidian/.git 等受保护目录一律拒绝（与写操作同一规则）。
+            ensure_writable(dir_norm)?;
             let dir_abs = if dir_norm.is_empty() {
                 guard.canonical_root().to_path_buf()
             } else {
@@ -150,3 +153,7 @@ pub fn restore_trash(
         renamed,
     })
 }
+
+#[cfg(test)]
+#[path = "trash_restore_tests.rs"]
+mod tests;

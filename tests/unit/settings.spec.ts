@@ -15,16 +15,33 @@ import {
   tokensFor,
   watchSystemTheme,
 } from '@core/theme';
-import { preferenceGet } from '@core/ipc/commands';
+import { preferenceGet, vaultList, vaultStateGet, vaultStateSet } from '@core/ipc/commands';
+import { internalDataPreview, internalDataReset } from '@core/ipc/internalDataCommands';
 import { schedulePreferenceSet } from '@core/ipc/preferences';
-import { SETTING_CATEGORIES, SETTING_ITEMS, SettingsPanel, useSettingsStore } from '@features/settings';
+import {
+  DEFAULT_RESTORE_LAST, INTERNAL_DATA_RESET_EVENT, PREF_RESTORE_LAST, SETTING_CATEGORIES, SETTING_ITEMS,
+  SettingsPanel, TRANSFER_DEFAULTS, TRANSFER_SETTING_KEYS, buildSettingsExport, filterSettingCategories,
+  matchesSettingQuery, normalizeSettingQuery, normalizeRestoreLast, parseSettingsImport,
+  pickTransferValues, serializeSettingsExport, settingsExportFileName, triggerJsonDownload, useSettingsStore,
+} from '@features/settings';
+import { useVaultStore } from '@features/vault';
 import { COMMANDS, searchCommands } from '@features/palette';
+
+const internalData = vi.hoisted(() => ({
+  preview: vi.fn(async () => ({ trashItems: 0, backupEntries: 0, totalEntries: 0 })),
+  reset: vi.fn(async () => ({ root: 'C:/vault-reset', displayName: 'vault-reset', vaultId: 7, caseInsensitiveFs: true })),
+}));
 
 vi.mock('@core/ipc/commands', () => ({
   preferenceGet: vi.fn(async (keys: string[]) => ({ values: Object.fromEntries(keys.map((k) => [k, undefined])) })),
   vaultStateGet: vi.fn(async (keys: string[]) => ({ values: Object.fromEntries(keys.map((k) => [k, undefined])) })),
   vaultStateSet: vi.fn(async () => undefined),
+  vaultList: vi.fn(async () => []),
   systemInfo: vi.fn(async () => ({ platform: 'win32', arch: 'x64', version: '0.1.0' })),
+}));
+vi.mock('@core/ipc/internalDataCommands', () => ({
+  internalDataPreview: internalData.preview,
+  internalDataReset: internalData.reset,
 }));
 vi.mock('@core/ipc/preferences', () => ({
   schedulePreferenceSet: vi.fn(),
@@ -73,6 +90,20 @@ afterEach(() => {
   vi.mocked(preferenceGet).mockReset();
   vi.mocked(preferenceGet).mockImplementation(emptyPreferenceGet);
   vi.mocked(schedulePreferenceSet).mockClear();
+  vi.mocked(vaultStateGet).mockReset();
+  vi.mocked(vaultStateGet).mockImplementation(async (keys: string[] = []) => ({
+    values: Object.fromEntries(keys.map((key) => [key, undefined])),
+  }));
+  vi.mocked(vaultStateSet).mockReset();
+  vi.mocked(vaultStateSet).mockResolvedValue(undefined);
+  vi.mocked(vaultList).mockReset();
+  vi.mocked(vaultList).mockResolvedValue([]);
+  internalData.preview.mockReset();
+  internalData.preview.mockImplementation(async () => ({ trashItems: 0, backupEntries: 0, totalEntries: 0 }));
+  internalData.reset.mockReset();
+  internalData.reset.mockImplementation(async () => ({
+    root: 'C:/vault-reset', displayName: 'vault-reset', vaultId: 7, caseInsensitiveFs: true,
+  }));
   window.matchMedia = originalMatchMedia;
   delete document.documentElement.dataset.theme;
   document.documentElement.style.removeProperty('--kp-editor-font-size');
@@ -95,10 +126,10 @@ describe('设置页分类（FR-SET-01/02，逐条对照 PRD §4.11.3）', () => 
     expect(theme.defaultText).toBe('跟随系统');
     const font = SETTING_ITEMS.find((i) => i.id === 'appearance.editorFontSize')!;
     expect(font.defaultText).toBe('16px');
-    // M5 接线 5 项 + M6 图谱 5 项 + 附件策略/目录 2 项（D-59）+ M7 回收站 2 项（D-68）
+    // M5 接线 5 项 + M6 图谱 5 项 + 附件策略/目录 2 项（D-59）+ M7 回收站 2 项（D-68）+ FR-VAULT-06 启动恢复 1 项
     expect(SETTING_ITEMS.filter((i) => i.wired !== undefined).map((i) => i.wired)).toEqual([
       'autosaveDelayMs', 'theme', 'editorFontSize', 'zoomPercent',
-      'attachmentPolicy', 'attachmentDir', 'showHidden',
+      'attachmentPolicy', 'attachmentDir', 'showHidden', 'restoreLast',
       'graphHops', 'graphThreshold', 'graphColorBy', 'graphShowOrphans', 'graphShowDangling',
       'trashExpireDays', 'trashAutoExpire',
     ]);
@@ -301,7 +332,8 @@ describe('AC-SET-02：Vault 级设置隔离（vault_state，不是 preference）
     for (const global of SETTING_ITEMS.filter((i) => i.scope === 'global')) {
       expect([
         'theme', 'autosaveDelayMs', 'editorFontSize', 'zoomPercent', 'graphHops', 'graphThreshold',
-        'graphColorBy', 'graphShowOrphans', 'graphShowDangling', 'trashExpireDays', 'trashAutoExpire', undefined,
+        'graphColorBy', 'graphShowOrphans', 'graphShowDangling', 'trashExpireDays', 'trashAutoExpire',
+        'restoreLast', undefined,
       ]).toContain(global.wired);
     }
   });
@@ -544,5 +576,718 @@ describe('8.7 命令面板：切换主题 / 打开设置（防回归）', () => 
     const ids = COMMANDS.map((c) => c.id);
     expect(ids).toContain('palette.settings');
     expect(ids).toContain('palette.toggle-theme');
+  });
+});
+
+/** 打开设置面板并等首屏异步（system_info / 附件设置 / 本地数据计数）落定。 */
+async function mountOpenPanel() {
+  setActivePinia(createPinia());
+  const store = useSettingsStore();
+  const vault = useVaultStore();
+  store.open();
+  const wrapper = mount(SettingsPanel);
+  await flushPromises();
+  return { store, vault, wrapper };
+}
+
+describe('FR-SET-05 设置搜索（P1-01）', () => {
+  it('纯函数：按标签/键名/分类大小写不敏感匹配，空查询恢复全部', () => {
+    expect(normalizeSettingQuery('  GRAPH.Hops ')).toBe('graph.hops');
+    const all = filterSettingCategories(SETTING_CATEGORIES, SETTING_ITEMS, '');
+    expect(all.map((g) => g.name)).toEqual([...SETTING_CATEGORIES]);
+    expect(all.reduce((n, g) => n + g.items.length, 0)).toBe(SETTING_ITEMS.length);
+    const graph = filterSettingCategories(SETTING_CATEGORIES, SETTING_ITEMS, '图谱');
+    expect(graph.filter((g) => g.items.length > 0).map((g) => g.name)).toEqual(['图谱']);
+    expect(graph.find((g) => g.name === '图谱')!.items).toHaveLength(5);
+    const byKey = filterSettingCategories(SETTING_CATEGORIES, SETTING_ITEMS, 'GRAPH.HOPS');
+    expect(byKey.filter((g) => g.items.length > 0).flatMap((g) => g.items.map((i) => i.id))).toEqual(['graph.hops']);
+    const byCategory = filterSettingCategories(SETTING_CATEGORIES, SETTING_ITEMS, '外观');
+    expect(byCategory.find((g) => g.name === '外观')!.items).toHaveLength(6);
+    const themeItem = SETTING_ITEMS.find((i) => i.id === 'appearance.theme')!;
+    expect(matchesSettingQuery(themeItem, '  APPEARANCE.THEME ')).toBe(true);
+    expect(matchesSettingQuery(themeItem, '主题')).toBe(true);
+    expect(matchesSettingQuery(themeItem, '外观')).toBe(true);
+    expect(matchesSettingQuery(themeItem, '不存在的词')).toBe(false);
+    const restore = SETTING_ITEMS.find((i) => i.id === 'vault.restore_last')!;
+    expect(matchesSettingQuery(restore, '恢复')).toBe(true);
+    expect(matchesSettingQuery(restore, 'RESTORE_LAST')).toBe(true);
+    expect(filterSettingCategories(SETTING_CATEGORIES, SETTING_ITEMS, 'no-such-setting').every((g) => g.items.length === 0)).toBe(true);
+  });
+
+  it('设置面板：输入关键词过滤并保留分类；无结果提示；清空恢复全部分类', async () => {
+    const { wrapper } = await mountOpenPanel();
+    expect(wrapper.findAll('[data-testid^="settings-group-"]')).toHaveLength(9);
+    const input = wrapper.get('[data-testid="settings-search"]');
+    await input.setValue('图谱');
+    expect(wrapper.findAll('[data-testid^="settings-group-"]').map((g) => g.attributes('data-testid'))).toEqual(['settings-group-图谱']);
+    expect(wrapper.find('[data-testid="setting-graph.hops"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="setting-appearance.theme"]').exists()).toBe(false);
+    await input.setValue('APPEARANCE.THEME');
+    expect(wrapper.get('[data-testid="settings-group-外观"]').text()).toContain('外观');
+    expect(wrapper.find('[data-testid="setting-appearance.theme"]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-testid^="settings-group-"]')).toHaveLength(1);
+    await input.setValue('绝对不存在的关键词xyz');
+    expect(wrapper.find('[data-testid="settings-search-empty"]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-testid^="settings-group-"]')).toHaveLength(0);
+    await wrapper.get('[data-testid="settings-search-clear"]').trigger('click');
+    expect((wrapper.get('[data-testid="settings-search"]').element as HTMLInputElement).value).toBe('');
+    expect(wrapper.findAll('[data-testid^="settings-group-"]')).toHaveLength(9);
+    expect(wrapper.find('[data-testid="settings-search-empty"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('设置面板：搜索「恢复」定位到启动恢复开关，且该行不再标「未接入」', async () => {
+    const { wrapper } = await mountOpenPanel();
+    await wrapper.get('[data-testid="settings-search"]').setValue('恢复');
+    expect(wrapper.find('[data-testid="setting-vault.restore_last"]').exists()).toBe(true);
+    const row = wrapper.get('[data-testid="setting-vault.restore_last"]');
+    expect(row.text()).not.toContain('未接入');
+    expect(row.text()).toContain('下次启动生效');
+    wrapper.unmount();
+  });
+});
+
+describe('FR-SET-06 恢复默认（P1-01）', () => {
+  it('store：单项恢复默认覆盖全部全局已接入项，并即时生效 + 写回偏好', async () => {
+    setActivePinia(createPinia());
+    const store = useSettingsStore();
+    const written: boolean[] = [];
+    store.configureVaultScope({ read: async () => store.showHidden, write: async (value) => { written.push(value); } });
+    store.setTheme('dark'); store.setFontSize(20); store.setZoom(125); store.setAutosaveDelay(2500);
+    store.setGraphHops(5); store.setGraphThreshold(999); store.setGraphColorBy('tag');
+    store.setGraphShowOrphans(false); store.setGraphShowDangling(true);
+    store.setTrashExpireDays(7); store.setTrashAutoExpire(false); store.setRestoreLast(false);
+    await store.setShowHidden(true);
+    vi.mocked(schedulePreferenceSet).mockClear();
+
+    await store.restoreDefault('theme');
+    expect(store.theme).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(schedulePreferenceSet).toHaveBeenCalledWith({ 'appearance.theme': 'system' });
+    await store.restoreDefault('editorFontSize');
+    expect(store.fontSize).toBe(16);
+    expect(document.documentElement.style.getPropertyValue('--kp-editor-font-size')).toBe('16px');
+    await store.restoreDefault('zoomPercent');
+    expect(store.zoom).toBe(100);
+    expect(document.documentElement.style.getPropertyValue('--kp-zoom')).toBe('1');
+    await store.restoreDefault('autosaveDelayMs');
+    expect(store.autosaveDelayMs).toBe(1000);
+    expect(schedulePreferenceSet).toHaveBeenCalledWith({ 'editor.autosaveDelayMs': 1000 });
+    await store.restoreDefault('graphHops');
+    expect(store.graphHops).toBe(2);
+    await store.restoreDefault('graphThreshold');
+    expect(store.graphThreshold).toBe(3000);
+    await store.restoreDefault('graphColorBy');
+    expect(store.graphColorBy).toBe('folder');
+    await store.restoreDefault('graphShowOrphans');
+    expect(store.graphShowOrphans).toBe(true);
+    await store.restoreDefault('graphShowDangling');
+    expect(store.graphShowDangling).toBe(false);
+    await store.restoreDefault('trashExpireDays');
+    expect(store.trashExpireDays).toBe(30);
+    await store.restoreDefault('trashAutoExpire');
+    expect(store.trashAutoExpire).toBe(true);
+    await store.restoreDefault('restoreLast');
+    expect(store.restoreLast).toBe(true);
+    expect(schedulePreferenceSet).toHaveBeenCalledWith({ 'vault.restore_last': true });
+    await store.restoreDefault('showHidden');
+    expect(store.showHidden).toBe(false);
+    expect(written).toEqual([true, false]);
+  });
+
+  it('store：全部恢复默认一次批量落盘、外观即时生效、Vault 级隐藏文件同步恢复；无关偏好不写', async () => {
+    setActivePinia(createPinia());
+    const store = useSettingsStore();
+    const written: boolean[] = [];
+    store.configureVaultScope({ read: async () => store.showHidden, write: async (value) => { written.push(value); } });
+    const current = ref(2500);
+    const autosaveWrites: number[] = [];
+    store.configureAutosave({ get: () => current.value, set: (ms) => { current.value = ms; autosaveWrites.push(ms); } });
+    store.setTheme('dark'); store.setFontSize(20); store.setZoom(125);
+    store.setGraphHops(5); store.setGraphThreshold(999); store.setGraphColorBy('tag');
+    store.setGraphShowOrphans(false); store.setGraphShowDangling(true);
+    store.setTrashExpireDays(7); store.setTrashAutoExpire(false); store.setRestoreLast(false);
+    await store.setShowHidden(true);
+    vi.mocked(schedulePreferenceSet).mockClear();
+
+    await store.restoreAllDefaults();
+
+    expect(store.theme).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(store.fontSize).toBe(16);
+    expect(store.zoom).toBe(100);
+    expect(document.documentElement.style.getPropertyValue('--kp-editor-font-size')).toBe('16px');
+    expect(document.documentElement.style.getPropertyValue('--kp-zoom')).toBe('1');
+    expect(autosaveWrites).toEqual([1000]);
+    expect(store.autosaveDelayMs).toBe(1000);
+    expect(store.graphHops).toBe(2);
+    expect(store.graphThreshold).toBe(3000);
+    expect(store.graphColorBy).toBe('folder');
+    expect(store.graphShowOrphans).toBe(true);
+    expect(store.graphShowDangling).toBe(false);
+    expect(store.trashExpireDays).toBe(30);
+    expect(store.trashAutoExpire).toBe(true);
+    expect(store.restoreLast).toBe(true);
+    expect(store.showHidden).toBe(false);
+    expect(written).toEqual([true, false]);
+    expect(schedulePreferenceSet).toHaveBeenCalledTimes(1);
+    const batch = vi.mocked(schedulePreferenceSet).mock.calls[0]![0] as Record<string, unknown>;
+    expect(batch).toEqual(TRANSFER_DEFAULTS);
+    expect(Object.keys(batch).sort()).toEqual([...TRANSFER_SETTING_KEYS].sort());
+    expect(batch).not.toHaveProperty('palette.recent');
+    expect(batch).not.toHaveProperty('files.attachmentDir');
+    expect(batch['editor.autosaveDelayMs']).toBe(1000);
+  });
+});
+
+describe('FR-SET-06 设置面板：单项与全部恢复默认（二次确认）', () => {
+  it('单项「恢复默认」只作用于该项；未接入项与只读项没有恢复按钮', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    store.setTheme('dark'); store.setFontSize(20); store.setZoom(125); store.setAutosaveDelay(2500);
+    store.setGraphHops(5); store.setTrashExpireDays(7);
+    await wrapper.vm.$nextTick();
+    vi.mocked(schedulePreferenceSet).mockClear();
+
+    expect(wrapper.find('[data-testid="setting-restore-editor.defaultMode"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="setting-editor.defaultMode"]').text()).toContain('未接入');
+    expect(wrapper.find('[data-testid="setting-restore-about.version"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="setting-restore-graph.hops"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="setting-restore-appearance.theme"]').trigger('click');
+    await flushPromises();
+    expect(store.theme).toBe('system');
+    expect(store.fontSize, '只恢复当前项，别的设置不变').toBe(20);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'appearance.theme': 'system' });
+    expect(wrapper.get('[data-testid="settings-action-notice"]').text()).toContain('主题');
+
+    await wrapper.get('[data-testid="setting-restore-appearance.editorFontSize"]').trigger('click');
+    await flushPromises();
+    expect(store.fontSize).toBe(16);
+    expect(document.documentElement.style.getPropertyValue('--kp-editor-font-size')).toBe('16px');
+    expect(store.zoom).toBe(125);
+
+    await wrapper.get('[data-testid="setting-restore-trash.expireDays"]').trigger('click');
+    await flushPromises();
+    expect(store.trashExpireDays).toBe(30);
+    expect(store.graphHops).toBe(5);
+    wrapper.unmount();
+  });
+
+  it('附件策略/目录单项恢复默认走 vault_state（保持当前 Vault，不写 preference）', async () => {
+    vi.mocked(vaultStateGet).mockResolvedValueOnce({ values: { 'files.attachmentPolicy': 'vaultRoot', 'files.attachmentDir': 'assets' } });
+    const { wrapper } = await mountOpenPanel();
+    expect((wrapper.get('[data-testid="settings-attachment-policy"]').element as HTMLSelectElement).value).toBe('vaultRoot');
+    expect((wrapper.get('[data-testid="settings-attachment-dir"]').element as HTMLInputElement).value).toBe('assets');
+    vi.mocked(vaultStateSet).mockClear();
+    vi.mocked(schedulePreferenceSet).mockClear();
+
+    await wrapper.get('[data-testid="setting-restore-files.attachmentPolicy"]').trigger('click');
+    await flushPromises();
+    expect((wrapper.get('[data-testid="settings-attachment-policy"]').element as HTMLSelectElement).value).toBe('sameDir');
+    expect(vi.mocked(vaultStateSet)).toHaveBeenCalledWith({ 'files.attachmentPolicy': 'sameDir', 'files.attachmentDir': 'assets' });
+
+    vi.mocked(vaultStateSet).mockClear();
+    await wrapper.get('[data-testid="setting-restore-files.attachmentDir"]').trigger('click');
+    await flushPromises();
+    expect((wrapper.get('[data-testid="settings-attachment-dir"]').element as HTMLInputElement).value).toBe('attachments');
+    expect(vi.mocked(vaultStateSet)).toHaveBeenCalledWith({ 'files.attachmentPolicy': 'sameDir', 'files.attachmentDir': 'attachments' });
+    expect(vi.mocked(schedulePreferenceSet), 'Vault 级设置不得走全局偏好').not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('「全部恢复默认」取消：不改任何设置、不落盘、不写 vault_state', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    store.setTheme('dark'); store.setFontSize(20); store.setZoom(125); store.setTrashExpireDays(7);
+    await wrapper.vm.$nextTick();
+    vi.mocked(schedulePreferenceSet).mockClear();
+    vi.mocked(vaultStateSet).mockClear();
+    expect(wrapper.find('[data-testid="settings-reset-all-confirm"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="settings-reset-all"]').trigger('click');
+    expect(wrapper.find('[data-testid="settings-reset-all-confirm"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="settings-reset-all-confirm"]').text()).toContain('未接入');
+    await wrapper.get('[data-testid="settings-reset-all-cancel"]').trigger('click');
+    expect(wrapper.find('[data-testid="settings-reset-all-confirm"]').exists()).toBe(false);
+    expect(store.theme).toBe('dark');
+    expect(store.fontSize).toBe(20);
+    expect(store.zoom).toBe(125);
+    expect(store.trashExpireDays).toBe(7);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(vi.mocked(schedulePreferenceSet)).not.toHaveBeenCalled();
+    expect(vi.mocked(vaultStateSet)).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('「全部恢复默认」二次确认：恢复所有已接入项、即时生效并持久化；未接入项/无关偏好不动', async () => {
+    vi.mocked(vaultStateGet).mockResolvedValueOnce({ values: { 'files.attachmentPolicy': 'vaultRoot', 'files.attachmentDir': 'assets' } });
+    const { store, wrapper } = await mountOpenPanel();
+    const written: boolean[] = [];
+    store.configureVaultScope({ read: async () => store.showHidden, write: async (value) => { written.push(value); } });
+    store.setTheme('dark'); store.setFontSize(20); store.setZoom(125); store.setAutosaveDelay(2500);
+    store.setGraphHops(5); store.setGraphThreshold(999); store.setGraphColorBy('tag');
+    store.setGraphShowOrphans(false); store.setGraphShowDangling(true);
+    store.setTrashExpireDays(7); store.setTrashAutoExpire(false); store.setRestoreLast(false);
+    await store.setShowHidden(true);
+    vi.mocked(schedulePreferenceSet).mockClear();
+    vi.mocked(vaultStateSet).mockClear();
+
+    await wrapper.get('[data-testid="settings-reset-all"]').trigger('click');
+    await wrapper.get('[data-testid="settings-reset-all-yes"]').trigger('click');
+    await flushPromises();
+
+    expect(store.theme).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(store.fontSize).toBe(16);
+    expect(store.zoom).toBe(100);
+    expect(document.documentElement.style.getPropertyValue('--kp-editor-font-size')).toBe('16px');
+    expect(document.documentElement.style.getPropertyValue('--kp-zoom')).toBe('1');
+    expect(store.autosaveDelayMs).toBe(1000);
+    expect(store.graphHops).toBe(2);
+    expect(store.graphThreshold).toBe(3000);
+    expect(store.graphColorBy).toBe('folder');
+    expect(store.graphShowOrphans).toBe(true);
+    expect(store.graphShowDangling).toBe(false);
+    expect(store.trashExpireDays).toBe(30);
+    expect(store.trashAutoExpire).toBe(true);
+    expect(store.restoreLast).toBe(true);
+    expect(store.showHidden).toBe(false);
+    expect(written).toEqual([true, false]);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith(TRANSFER_DEFAULTS);
+    expect((wrapper.get('[data-testid="settings-theme"]').element as HTMLSelectElement).value).toBe('system');
+    expect((wrapper.get('[data-testid="settings-font-size"]').element as HTMLInputElement).value).toBe('16');
+    expect((wrapper.get('[data-testid="settings-restore-last"]').element as HTMLInputElement).checked).toBe(true);
+    expect((wrapper.get('[data-testid="settings-attachment-policy"]').element as HTMLSelectElement).value).toBe('sameDir');
+    expect((wrapper.get('[data-testid="settings-attachment-dir"]').element as HTMLInputElement).value).toBe('attachments');
+    expect(vi.mocked(vaultStateSet)).toHaveBeenCalledWith({ 'files.attachmentPolicy': 'sameDir', 'files.attachmentDir': 'attachments' });
+    expect(wrapper.find('[data-testid="settings-reset-all-confirm"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="settings-action-notice"]').text()).toContain('恢复为默认值');
+    expect(wrapper.find('[data-testid="settings-action-error"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});
+
+describe('FR-SET-08 导出/导入设置 JSON（P1-01）', () => {
+  it('白名单：导出只含可迁移的全局设置键，不含无关偏好与 Vault 级设置', () => {
+    expect([...TRANSFER_SETTING_KEYS]).toEqual([
+      'editor.autosaveDelayMs', 'appearance.theme', 'appearance.editorFontSize', 'appearance.zoomPercent',
+      'vault.restore_last', 'graph.hops', 'graph.nodeThreshold', 'graph.colorBy', 'graph.showOrphans',
+      'graph.showDangling', 'trash.expireDays', 'trash.autoExpire',
+    ]);
+    expect(TRANSFER_DEFAULTS).toEqual({
+      'editor.autosaveDelayMs': 1000, 'appearance.theme': 'system', 'appearance.editorFontSize': 16,
+      'appearance.zoomPercent': 100, 'vault.restore_last': true, 'graph.hops': 2,
+      'graph.nodeThreshold': 3000, 'graph.colorBy': 'folder', 'graph.showOrphans': true,
+      'graph.showDangling': false, 'trash.expireDays': 30, 'trash.autoExpire': true,
+    });
+    const raw = {
+      ...TRANSFER_DEFAULTS,
+      'appearance.theme': 'dark',
+      'palette.recent': ['palette.settings'],
+      'vault.last_opened': 3,
+      'files.attachmentDir': 'assets',
+      'ui.showHiddenFiles': true,
+      'search.history': ['secret query'],
+    } as unknown as Parameters<typeof buildSettingsExport>[0];
+    const exported = buildSettingsExport(raw, '2026-12-30T12:00:00.000Z');
+    expect(exported.format).toBe('knowlpad-settings');
+    expect(exported.version).toBe(1);
+    expect(exported.exportedAt).toBe('2026-12-30T12:00:00.000Z');
+    expect(Object.keys(exported.settings).sort()).toEqual([...TRANSFER_SETTING_KEYS].sort());
+    expect(exported.settings['appearance.theme']).toBe('dark');
+    for (const forbidden of ['palette.recent', 'vault.last_opened', 'files.attachmentDir', 'ui.showHiddenFiles', 'search.history']) {
+      expect(exported.settings).not.toHaveProperty(forbidden);
+    }
+    expect(pickTransferValues(raw)).toEqual(exported.settings);
+    const text = serializeSettingsExport(exported);
+    expect(text.endsWith('\n')).toBe(true);
+    expect(JSON.parse(text) as unknown).toEqual(exported);
+  });
+
+  it('导出文件名带本地时间戳', () => {
+    expect(settingsExportFileName(new Date(2026, 11, 30, 21, 5, 30))).toBe('knowl-pad-settings-20261230-210530.json');
+    // jsdom 没有 URL.createObjectURL：下载辅助必须明确返回 false（界面据此回退到可复制文本，不静默）
+    expect(triggerJsonDownload('knowl-pad-settings.json', '{}')).toBe(false);
+  });
+
+  it('parseSettingsImport：合法完整/部分导出通过；非法 JSON/格式/版本/白名单/类型整份拒绝', () => {
+    const valid = buildSettingsExport({ ...TRANSFER_DEFAULTS, 'appearance.theme': 'dark', 'graph.hops': 4 }, '2026-12-30T12:00:00.000Z');
+    const parsed = parseSettingsImport(serializeSettingsExport(valid));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.keys).toEqual([...TRANSFER_SETTING_KEYS]);
+      expect(parsed.values['appearance.theme']).toBe('dark');
+      expect(parsed.values['graph.hops']).toBe(4);
+    }
+    const partial = parseSettingsImport(JSON.stringify({ format: 'knowlpad-settings', version: 1, settings: { 'appearance.theme': 'light', 'vault.restore_last': false } }));
+    expect(partial).toEqual({ ok: true, values: { 'appearance.theme': 'light', 'vault.restore_last': false }, keys: ['appearance.theme', 'vault.restore_last'] });
+
+    const envelope = (settings: unknown): string => JSON.stringify({ format: 'knowlpad-settings', version: 1, settings });
+    const withExtraTop = JSON.stringify({ ...(JSON.parse(envelope({ 'appearance.theme': 'dark' })) as Record<string, unknown>), extra: 1 });
+    const invalid: [string, string][] = [
+      ['not json', 'JSON'],
+      ['[]', '对象'],
+      ['null', '对象'],
+      [JSON.stringify({ format: 'other', version: 1, settings: {} }), 'format'],
+      [JSON.stringify({ format: 'knowlpad-settings', version: 2, settings: {} }), '版本'],
+      [JSON.stringify({ format: 'knowlpad-settings', version: 1 }), 'settings'],
+      [envelope([]), 'settings'],
+      [envelope({}), '没有任何'],
+      [withExtraTop, '顶层字段'],
+      [envelope({ 'palette.recent': ['x'] }), 'palette.recent'],
+      [envelope({ 'files.attachmentDir': 'assets' }), 'files.attachmentDir'],
+      [envelope({ 'ui.showHiddenFiles': true }), 'ui.showHiddenFiles'],
+      [envelope({ 'appearance.theme': 'blue' }), 'appearance.theme'],
+      [envelope({ 'appearance.editorFontSize': '18' }), 'appearance.editorFontSize'],
+      [envelope({ 'appearance.editorFontSize': 99 }), 'appearance.editorFontSize'],
+      [envelope({ 'appearance.zoomPercent': 70 }), 'appearance.zoomPercent'],
+      [envelope({ 'editor.autosaveDelayMs': 100 }), 'editor.autosaveDelayMs'],
+      [envelope({ 'graph.hops': 0 }), 'graph.hops'],
+      [envelope({ 'graph.nodeThreshold': 0 }), 'graph.nodeThreshold'],
+      [envelope({ 'graph.colorBy': 'size' }), 'graph.colorBy'],
+      [envelope({ 'graph.showOrphans': 'true' }), 'graph.showOrphans'],
+      [envelope({ 'trash.expireDays': 0 }), 'trash.expireDays'],
+      [envelope({ 'trash.autoExpire': 1 }), 'trash.autoExpire'],
+      [envelope({ 'vault.restore_last': 'false' }), 'vault.restore_last'],
+    ];
+    for (const [text, expected] of invalid) {
+      const result = parseSettingsImport(text);
+      expect(result.ok, `应拒绝：${text.slice(0, 80)}`).toBe(false);
+      if (!result.ok) expect(result.error).toContain(expected);
+    }
+  });
+});
+
+describe('FR-SET-08 设置面板：导出 / 导入交互', () => {
+  it('导出当前设置快照为 JSON（仅白名单键）；jsdom 无 Blob 下载能力时展示可复制文本', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    store.setTheme('dark'); store.setFontSize(20); store.setZoom(125); store.setRestoreLast(false);
+    store.setGraphHops(4); store.setTrashExpireDays(7);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="settings-export-json"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="settings-export"]').trigger('click');
+    await flushPromises();
+    const area = wrapper.get('[data-testid="settings-export-json"]');
+    const exported = JSON.parse((area.element as HTMLTextAreaElement).value) as {
+      format: string; version: number; settings: Record<string, unknown>;
+    };
+    expect(exported.format).toBe('knowlpad-settings');
+    expect(exported.version).toBe(1);
+    expect(Object.keys(exported.settings).sort()).toEqual([...TRANSFER_SETTING_KEYS].sort());
+    expect(exported.settings['appearance.theme']).toBe('dark');
+    expect(exported.settings['appearance.editorFontSize']).toBe(20);
+    expect(exported.settings['appearance.zoomPercent']).toBe(125);
+    expect(exported.settings['vault.restore_last']).toBe(false);
+    expect(exported.settings['graph.hops']).toBe(4);
+    expect(exported.settings['trash.expireDays']).toBe(7);
+    expect(exported.settings).not.toHaveProperty('palette.recent');
+    expect(exported.settings).not.toHaveProperty('files.attachmentDir');
+    expect(exported.settings).not.toHaveProperty('ui.showHiddenFiles');
+    expect(wrapper.get('[data-testid="settings-transfer-message"]').text()).toContain('已生成设置 JSON');
+    // 无剪贴板环境：复制必须给出可见失败提示（不静默）
+    await wrapper.get('[data-testid="settings-export-copy"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="settings-import-error"]').text()).toContain('不支持一键复制');
+    wrapper.unmount();
+  });
+
+  it('有 URL.createObjectURL 时触发 Blob 下载并释放 URL', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    store.setTheme('dark');
+    await wrapper.vm.$nextTick();
+    const create = vi.fn(() => 'blob:settings');
+    const revoke = vi.fn();
+    const hadCreate = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const hadRevoke = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { value: create, configurable: true, writable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revoke, configurable: true, writable: true });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      await wrapper.get('[data-testid="settings-export"]').trigger('click');
+      await flushPromises();
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(wrapper.get('[data-testid="settings-transfer-message"]').text()).toContain('已导出设置 JSON');
+      await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+      expect(revoke).toHaveBeenCalledWith('blob:settings');
+    } finally {
+      clickSpy.mockRestore();
+      if (hadCreate) Object.defineProperty(URL, 'createObjectURL', hadCreate); else Reflect.deleteProperty(URL, 'createObjectURL');
+      if (hadRevoke) Object.defineProperty(URL, 'revokeObjectURL', hadRevoke); else Reflect.deleteProperty(URL, 'revokeObjectURL');
+      wrapper.unmount();
+    }
+  });
+
+  it('粘贴 JSON 文本导入 → 校验后应用到 store、即时生效并持久化', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    vi.mocked(schedulePreferenceSet).mockClear();
+    const payload = {
+      format: 'knowlpad-settings', version: 1,
+      settings: {
+        'appearance.theme': 'dark', 'appearance.editorFontSize': 20, 'appearance.zoomPercent': 120,
+        'editor.autosaveDelayMs': 1500, 'vault.restore_last': false, 'graph.hops': 4,
+        'graph.nodeThreshold': 5000, 'graph.colorBy': 'tag', 'graph.showOrphans': false,
+        'graph.showDangling': true, 'trash.expireDays': 7, 'trash.autoExpire': false,
+      },
+    };
+    await wrapper.get('[data-testid="settings-import-text"]').setValue(JSON.stringify(payload));
+    await wrapper.get('[data-testid="settings-import-apply"]').trigger('click');
+    await flushPromises();
+
+    expect(store.theme).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(store.fontSize).toBe(20);
+    expect(store.zoom).toBe(120);
+    expect(document.documentElement.style.getPropertyValue('--kp-editor-font-size')).toBe('20px');
+    expect(document.documentElement.style.getPropertyValue('--kp-zoom')).toBe('1.2');
+    expect(store.autosaveDelayMs).toBe(1500);
+    expect(store.restoreLast).toBe(false);
+    expect(store.graphHops).toBe(4);
+    expect(store.graphThreshold).toBe(5000);
+    expect(store.graphColorBy).toBe('tag');
+    expect(store.graphShowOrphans).toBe(false);
+    expect(store.graphShowDangling).toBe(true);
+    expect(store.trashExpireDays).toBe(7);
+    expect(store.trashAutoExpire).toBe(false);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'appearance.theme': 'dark' });
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'vault.restore_last': false });
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'trash.autoExpire': false });
+    expect(wrapper.get('[data-testid="settings-transfer-message"]').text()).toContain('导入 12 项设置');
+    expect(wrapper.find('[data-testid="settings-import-error"]').exists()).toBe(false);
+    expect((wrapper.get('[data-testid="settings-restore-last"]').element as HTMLInputElement).checked).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('部分导入只应用出现的键，其余保持现值', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    store.setTheme('light'); store.setGraphHops(4);
+    await wrapper.vm.$nextTick();
+    await wrapper.get('[data-testid="settings-import-text"]').setValue(JSON.stringify({
+      format: 'knowlpad-settings', version: 1, settings: { 'graph.hops': 5 },
+    }));
+    await wrapper.get('[data-testid="settings-import-apply"]').trigger('click');
+    await flushPromises();
+    expect(store.graphHops).toBe(5);
+    expect(store.theme, '未出现在导入文件中的键保持现值').toBe('light');
+    expect(store.trashExpireDays).toBe(30);
+    expect(wrapper.get('[data-testid="settings-transfer-message"]').text()).toContain('导入 1 项设置');
+    wrapper.unmount();
+  });
+
+  it('非法导入（坏 JSON / 未知键 / 类型错误）可见报错且不改 store、不落盘', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    store.setTheme('light');
+    const before = store.exportSettings().settings;
+    vi.mocked(schedulePreferenceSet).mockClear();
+    const textarea = wrapper.get('[data-testid="settings-import-text"]');
+    const apply = wrapper.get('[data-testid="settings-import-apply"]');
+
+    await textarea.setValue('{ not json');
+    await apply.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="settings-import-error"]').text()).toContain('JSON');
+
+    await textarea.setValue(JSON.stringify({ format: 'knowlpad-settings', version: 1, settings: { 'palette.recent': ['x'] } }));
+    await apply.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="settings-import-error"]').text()).toContain('palette.recent');
+
+    await textarea.setValue(JSON.stringify({ format: 'knowlpad-settings', version: 1, settings: { 'appearance.editorFontSize': 99 } }));
+    await apply.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="settings-import-error"]').text()).toContain('appearance.editorFontSize');
+
+    expect(store.exportSettings().settings).toEqual(before);
+    expect(store.theme).toBe('light');
+    expect(vi.mocked(schedulePreferenceSet)).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('选择 JSON 文件导入（input file）成功应用并提示', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    const payload = JSON.stringify({ format: 'knowlpad-settings', version: 1, settings: { 'appearance.theme': 'dark', 'graph.hops': 3 } });
+    const file = new File([payload], 'settings.json', { type: 'application/json' });
+    const input = wrapper.get('[data-testid="settings-import-file"]');
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true });
+    await input.trigger('change');
+    await flushPromises();
+    await vi.waitFor(() => { expect(store.theme).toBe('dark'); });
+    expect(store.graphHops).toBe(3);
+    expect(wrapper.get('[data-testid="settings-transfer-message"]').text()).toContain('已从文件导入 2 项设置');
+    wrapper.unmount();
+  });
+});
+
+describe('FR-VAULT-06 启动时恢复上次知识库开关（P1-03）', () => {
+  it('catalog 项为已接入（非占位）：默认开、全局作用域、标注下次启动生效、键名与后端一致', () => {
+    const item = SETTING_ITEMS.find((i) => i.id === 'vault.restore_last');
+    expect(item).toBeDefined();
+    expect(item!.label).toBe('启动时恢复上次知识库');
+    expect(item!.defaultText).toBe('开');
+    expect(item!.scope).toBe('global');
+    expect(item!.wired).toBe('restoreLast');
+    expect(item!.hint).toBe('下次启动生效');
+    expect(PREF_RESTORE_LAST).toBe('vault.restore_last');
+    expect(DEFAULT_RESTORE_LAST).toBe(true);
+  });
+
+  it('默认 true；后端键读回 false 时启动后为关；非法值按宽松口径回落开启', async () => {
+    setActivePinia(createPinia());
+    const store = useSettingsStore();
+    expect(store.restoreLast).toBe(true);
+    expect(normalizeRestoreLast(undefined)).toBe(true);
+    expect(normalizeRestoreLast('nonsense')).toBe(true);
+    expect(normalizeRestoreLast(false)).toBe(false);
+    expect(normalizeRestoreLast('false')).toBe(false);
+    expect(normalizeRestoreLast('0')).toBe(false);
+    expect(normalizeRestoreLast(true)).toBe(true);
+
+    vi.mocked(preferenceGet).mockImplementation(async (keys: string[] = []) => ({
+      values: Object.fromEntries(keys.map((key) => [key, ({ 'vault.restore_last': false } as Record<string, unknown>)[key]])),
+    }));
+    setActivePinia(createPinia());
+    const store2 = useSettingsStore();
+    await store2.init();
+    expect(store2.restoreLast, '库里存 false ⇒ 启动后开关为关').toBe(false);
+    expect(store2.theme, '未存的主题取默认').toBe('system');
+  });
+
+  it('设置面板真控件：默认勾选；关闭/开启即时写回 vault.restore_last，不显示「未接入」', async () => {
+    const { store, wrapper } = await mountOpenPanel();
+    const row = wrapper.get('[data-testid="setting-vault.restore_last"]');
+    expect(row.text()).not.toContain('未接入');
+    expect(row.text()).toContain('下次启动生效');
+    const box = wrapper.get('[data-testid="settings-restore-last"]');
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    expect(store.restoreLast).toBe(true);
+    vi.mocked(schedulePreferenceSet).mockClear();
+    await box.setValue(false);
+    await box.trigger('change');
+    expect(store.restoreLast).toBe(false);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'vault.restore_last': false });
+    await box.setValue(true);
+    await box.trigger('change');
+    expect(store.restoreLast).toBe(true);
+    expect(vi.mocked(schedulePreferenceSet)).toHaveBeenCalledWith({ 'vault.restore_last': true });
+    wrapper.unmount();
+  });
+});
+
+describe('FR-SIG-04 本地数据警示与清空（P0-10）', () => {
+  it('设置面板：显示回收站/备份/合计准确计数；警示写明删除 .knowlpad 会永久丢失且不可恢复', async () => {
+    internalData.preview.mockResolvedValueOnce({ trashItems: 3, backupEntries: 2, totalEntries: 5 });
+    const { wrapper } = await mountOpenPanel();
+    expect(wrapper.get('[data-testid="settings-local-data"]').text()).toContain('本地数据');
+    expect(wrapper.get('[data-testid="local-data-trash"]').text()).toBe('回收站条目：3 项');
+    expect(wrapper.get('[data-testid="local-data-backup"]').text()).toBe('备份条目：2 项');
+    expect(wrapper.get('[data-testid="local-data-total"]').text()).toBe('合计待删：5 项');
+    const warning = wrapper.get('[data-testid="local-data-warning"]').text();
+    expect(warning).toContain('.knowlpad');
+    expect(warning).toContain('回收站');
+    expect(warning).toContain('备份');
+    expect(warning).toContain('永久丢失');
+    expect(warning).toContain('不可恢复');
+    expect(warning, '警示正文含回收站计数').toContain('回收站 3 项');
+    expect(warning, '警示正文含备份计数').toContain('备份 2 项');
+    expect(warning).toContain('合计 5 项');
+    expect(internalDataPreview).toHaveBeenCalledTimes(1);
+    expect(internalDataReset, '未确认前绝不调用删除命令').not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="local-data-confirm"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('点击「删除本地数据并重建」只打开二次确认（展示待删计数）；取消不调用 reset、不删除', async () => {
+    internalData.preview.mockResolvedValueOnce({ trashItems: 3, backupEntries: 2, totalEntries: 5 });
+    const { wrapper } = await mountOpenPanel();
+    expect(wrapper.find('[data-testid="local-data-confirm"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="local-data-reset-open"]').trigger('click');
+    const confirm = wrapper.get('[data-testid="local-data-confirm"]');
+    expect(confirm.text()).toContain('二次确认');
+    expect(confirm.text()).toContain('.knowlpad');
+    expect(wrapper.get('[data-testid="local-data-confirm-trash"]').text()).toBe('3');
+    expect(wrapper.get('[data-testid="local-data-confirm-backup"]').text()).toBe('2');
+    expect(wrapper.get('[data-testid="local-data-confirm-total"]').text()).toBe('5');
+    expect(wrapper.get('[data-testid="local-data-reset-confirm"]').text()).toContain('确认删除并重建');
+    expect(internalDataReset).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="local-data-reset-cancel"]').trigger('click');
+    expect(wrapper.find('[data-testid="local-data-confirm"]').exists()).toBe(false);
+    expect(internalDataReset).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="local-data-trash"]').text()).toBe('回收站条目：3 项');
+    wrapper.unmount();
+  });
+
+  it('确认后调用 internal_data_reset，更新 vault store、刷新计数并提示成功（事件通知布局层）', async () => {
+    internalData.preview
+      .mockResolvedValueOnce({ trashItems: 3, backupEntries: 2, totalEntries: 5 })
+      .mockResolvedValueOnce({ trashItems: 0, backupEntries: 0, totalEntries: 0 });
+    const { vault, wrapper } = await mountOpenPanel();
+    const events: unknown[] = [];
+    const listener = (event: Event): void => { events.push((event as CustomEvent).detail); };
+    window.addEventListener(INTERNAL_DATA_RESET_EVENT, listener);
+    const old = vault.current;
+    await wrapper.get('[data-testid="local-data-reset-open"]').trigger('click');
+    await wrapper.get('[data-testid="local-data-reset-confirm"]').trigger('click');
+    await flushPromises();
+    window.removeEventListener(INTERNAL_DATA_RESET_EVENT, listener);
+
+    expect(internalDataReset).toHaveBeenCalledTimes(1);
+    expect(internalDataPreview).toHaveBeenCalledTimes(2);
+    expect(vault.current).toEqual({ root: 'C:/vault-reset', displayName: 'vault-reset', vaultId: 7, caseInsensitiveFs: true });
+    expect(vault.current).not.toBe(old);
+    expect(vi.mocked(vaultList)).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-testid="local-data-confirm"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="local-data-reset-success"]').text()).toContain('已删除并重建本地数据');
+    expect(wrapper.get('[data-testid="local-data-trash"]').text()).toBe('回收站条目：0 项');
+    expect(wrapper.get('[data-testid="local-data-backup"]').text()).toBe('备份条目：0 项');
+    expect(wrapper.get('[data-testid="local-data-total"]').text()).toBe('合计待删：0 项');
+    expect(events).toEqual([{ root: 'C:/vault-reset', displayName: 'vault-reset', vaultId: 7, caseInsensitiveFs: true }]);
+    expect(wrapper.find('[data-testid="local-data-reset-error"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('回收站与备份为空（SJ-03 空前提）：仍显示警示与 0 计数，确认流程可用', async () => {
+    const { wrapper } = await mountOpenPanel();
+    expect(wrapper.get('[data-testid="local-data-trash"]').text()).toBe('回收站条目：0 项');
+    expect(wrapper.get('[data-testid="local-data-backup"]').text()).toBe('备份条目：0 项');
+    expect(wrapper.get('[data-testid="local-data-warning"]').text()).toContain('永久丢失');
+    await wrapper.get('[data-testid="local-data-reset-open"]').trigger('click');
+    expect(wrapper.get('[data-testid="local-data-confirm-total"]').text()).toBe('0');
+    await wrapper.get('[data-testid="local-data-reset-confirm"]').trigger('click');
+    await flushPromises();
+    expect(internalDataReset).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-testid="local-data-reset-success"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('删除失败：可见错误并保留确认框可重试，计数不变；不误报成功', async () => {
+    internalData.preview.mockResolvedValueOnce({ trashItems: 1, backupEntries: 1, totalEntries: 2 });
+    internalData.reset.mockRejectedValueOnce(new Error('文件被占用'));
+    const { wrapper } = await mountOpenPanel();
+    await wrapper.get('[data-testid="local-data-reset-open"]').trigger('click');
+    await wrapper.get('[data-testid="local-data-reset-confirm"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="local-data-reset-error"]').text()).toContain('文件被占用');
+    expect(wrapper.find('[data-testid="local-data-reset-success"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="local-data-confirm"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="local-data-trash"]').text()).toBe('回收站条目：1 项');
+    expect(wrapper.get('[data-testid="local-data-reset-confirm"]').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('预览失败：可见错误、删除按钮禁用；刷新计数成功后恢复可用', async () => {
+    internalData.preview
+      .mockRejectedValueOnce(new Error('统计不可用'))
+      .mockResolvedValueOnce({ trashItems: 4, backupEntries: 1, totalEntries: 5 });
+    const { wrapper } = await mountOpenPanel();
+    expect(wrapper.get('[data-testid="local-data-error"]').text()).toContain('统计不可用');
+    expect(wrapper.get('[data-testid="local-data-reset-open"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="local-data-trash"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="local-data-refresh"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="local-data-error"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="local-data-trash"]').text()).toBe('回收站条目：4 项');
+    expect(wrapper.get('[data-testid="local-data-backup"]').text()).toBe('备份条目：1 项');
+    expect(wrapper.get('[data-testid="local-data-total"]').text()).toBe('合计待删：5 项');
+    expect(wrapper.get('[data-testid="local-data-reset-open"]').attributes('disabled')).toBeUndefined();
+    wrapper.unmount();
   });
 });

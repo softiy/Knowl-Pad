@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyLinkStatus,
+  anchorMissingOf,
   buildLinkStatusIndex,
   dstRelPathOf,
   loadLinkStatus,
@@ -152,5 +153,109 @@ describe('链接裁决索引：携带真实目标路径（D2 / 10.7）', () => {
     const index = buildLinkStatusIndex([link({ targetRef: 'a', status: 'resolved', dstRelPath: null })]);
     expect(stateOfTarget(index, 'a')).toBe('dangling');
     expect(dstRelPathOf(index, 'a')).toBeNull();
+  });
+});
+
+/**
+ * AC-LINK-05 / FR-LINK-03/04：锚点失效检测。
+ * 链接本身仍 `resolved`（可跳到目标顶部），只是多一个 `anchorMissing` 标记与视觉类；
+ * 索引按 target+anchor 区分（同目标不同锚点可不同），无 anchor 的旧调用保持兼容。
+ */
+describe('链接状态索引：锚点失效（AC-LINK-05 / FR-LINK-03/04）', () => {
+  it('同 target 不同锚点各自独立：缺失锚点保留 resolved + anchorMissing，且仍可跳转', () => {
+    const index = buildLinkStatusIndex([
+      link({ targetRef: 'B', anchor: '存在', status: 'resolved', dstRelPath: 'B.md' }),
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true }),
+    ]);
+    expect(stateOfTarget(index, 'B', '存在')).toBe('resolved');
+    expect(anchorMissingOf(index, 'B', '存在')).toBe(false);
+    expect(stateOfTarget(index, 'B', '已删除')).toBe('resolved');
+    expect(anchorMissingOf(index, 'B', '已删除')).toBe(true);
+    // 锚点失效仍可跳：dstRelPath 照常给出（上层 reveal(target, 1) 落顶部）
+    expect(dstRelPathOf(index, 'B', '已删除')).toBe('B.md');
+    // 索引里有该目标的锚点数据，但此锚点不在清单里 ⇒ 中性（不拿别的锚点/裸目标顶替）
+    expect(stateOfTarget(index, 'B', '不存在')).toBeNull();
+    expect(anchorMissingOf(index, 'B', '不存在')).toBe(false);
+    // 无 anchor 的调用保持兼容（旧口径按目标聚合；任一处缺失即保守提示）
+    expect(stateOfTarget(index, 'B')).toBe('resolved');
+    expect(anchorMissingOf(index, 'B')).toBe(true);
+    expect(dstRelPathOf(index, 'B')).toBe('B.md');
+  });
+
+  it('无锚点链接不继承同目标锚点链接的失效标记（无 anchor 查询优先取无锚点条目）', () => {
+    const index = buildLinkStatusIndex([
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true }),
+      link({ targetRef: 'B', status: 'resolved', dstRelPath: 'B.md' }),
+    ]);
+    expect(stateOfTarget(index, 'B')).toBe('resolved');
+    expect(anchorMissingOf(index, 'B')).toBe(false);
+    expect(stateOfTarget(index, 'B', '已删除')).toBe('resolved');
+    expect(anchorMissingOf(index, 'B', '已删除')).toBe(true);
+  });
+
+  it('悬空/歧义不标锚点失效（仅 resolved 才校验锚点）；旧数据无锚点时按目标兼容回退', () => {
+    const index = buildLinkStatusIndex([
+      link({ targetRef: 'd', status: 'dangling', anchor: '标题', anchorMissing: true }),
+      link({ targetRef: 'a', status: 'ambiguous', anchor: '标题', anchorMissing: true }),
+      link({ targetRef: 'old', status: 'resolved', dstRelPath: 'old.md' }),
+    ]);
+    expect(anchorMissingOf(index, 'd', '标题')).toBe(false);
+    expect(anchorMissingOf(index, 'a', '标题')).toBe(false);
+    // 旧夹具/旧后端没有 anchor 字段：带 anchor 的 DOM 查询回退到按 target 的条目（不误判悬空）
+    expect(stateOfTarget(index, 'old', '某个标题')).toBe('resolved');
+    expect(dstRelPathOf(index, 'old', '某个标题')).toBe('old.md');
+    expect(anchorMissingOf(index, 'old', '某个标题')).toBe(false);
+  });
+
+  it('applyLinkStatus 读 data-kp-anchor：同目标不同锚点分别打标，并且能退掉旧的 anchor-missing 类', () => {
+    const doc = new DOMParser().parseFromString(
+      '<div>' +
+        '<span data-kp-link="B" data-kp-anchor="已删除"></span>' +
+        '<span data-kp-link="B" data-kp-anchor="存在"></span>' +
+        '<span data-kp-link="B"></span>' +
+        '<span data-kp-link="B" data-kp-anchor="已删除" class="kp-link--dangling kp-link--anchor-missing"></span>' +
+      '</div>',
+      'text/html',
+    );
+    const root = doc.body;
+    const index = buildLinkStatusIndex([
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true }),
+      link({ targetRef: 'B', anchor: '存在', status: 'resolved', dstRelPath: 'B.md' }),
+      link({ targetRef: 'B', status: 'resolved', dstRelPath: 'B.md' }),
+    ]);
+    applyLinkStatus(root, index);
+    const spans = Array.from(root.querySelectorAll('[data-kp-link]'));
+    expect(spans[0]?.classList.contains('kp-link--anchor-missing')).toBe(true);
+    expect(spans[0]?.classList.contains('kp-link--dangling')).toBe(false);
+    expect(spans[1]?.classList.contains('kp-link--anchor-missing')).toBe(false);
+    // 无锚点 DOM（有对应的无锚点出链）不继承同目标锚点缺失
+    expect(spans[2]?.classList.contains('kp-link--anchor-missing')).toBe(false);
+    // 旧类必须退掉（索引刷新后不能残留）
+    expect(spans[3]?.classList.contains('kp-link--dangling')).toBe(false);
+    expect(spans[3]?.classList.contains('kp-link--anchor-missing')).toBe(true);
+
+    // 标题恢复/锚点修好后，anchor-missing 也必须能退掉
+    const repaired = buildLinkStatusIndex([
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md' }),
+    ]);
+    applyLinkStatus(root, repaired);
+    for (const span of spans) {
+      expect(span.classList.contains('kp-link--anchor-missing')).toBe(false);
+    }
+  });
+});
+describe('链接状态索引：旧调用方兼容', () => {
+  it('手工构造的 { byTarget } 索引（无新字段）仍可按目标查询与带锚点回退', () => {
+    const legacy = {
+      byTarget: new Map([
+        ['b', { state: 'resolved' as const, dstRelPath: 'b.md', anchorMissing: false }],
+      ]),
+    };
+    expect(stateOfTarget(legacy, 'b')).toBe('resolved');
+    expect(dstRelPathOf(legacy, 'b')).toBe('b.md');
+    // 无锚点数据时，带 data-kp-anchor 的查询回退到按 target 的条目（不误判悬空）
+    expect(stateOfTarget(legacy, 'b', '某锚点')).toBe('resolved');
+    expect(dstRelPathOf(legacy, 'b', '某锚点')).toBe('b.md');
+    expect(anchorMissingOf(legacy, 'b', '某锚点')).toBe(false);
   });
 });

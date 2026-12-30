@@ -45,7 +45,13 @@ vi.mock('@core/ipc/commands', () => ({
   })),
 }));
 
-vi.mock('@core/ipc/linkCommands', () => ({ linkOutgoing: vi.fn(async () => []) }));
+vi.mock('@core/ipc/linkCommands', () => ({
+  linkOutgoing: vi.fn(async () => []),
+  // P0-04：文件树改名/移动入口会走链接改写预览/执行/回滚
+  linkRewritePreview: vi.fn(),
+  linkRewriteApply: vi.fn(),
+  linkRewriteRollback: vi.fn(),
+}));
 
 /** E1 接线级替身：布局注入的 resolveAsset 必须带「vault root + 当前笔记 relPath」调用它。 */
 const assetHoisted = vi.hoisted(() => ({
@@ -207,6 +213,37 @@ describe('WorkspaceLayout（M2 接线）', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="fileops-dialog"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="fileops-name"]').element as HTMLInputElement).toBeTruthy();
+  });
+
+  it('P0-04：右键重命名笔记 → 提交后关闭 FileOpsDialog，打开链接改写对话框并只读预览（不直接 file_rename）', async () => {
+    vi.mocked(vaultCurrent).mockResolvedValue({ root: 'C:/v', displayName: '库', vaultId: 1, caseInsensitiveFs: true } as never);
+    const commands = await import('@core/ipc/commands');
+    const link = await import('@core/ipc/linkCommands');
+    vi.mocked(commands.fileValidateName).mockResolvedValue({ valid: true });
+    vi.mocked(link.linkRewritePreview).mockResolvedValue({
+      previewId: 'p1', fromRef: 'dir/a.md', toRef: 'dir/b.md', rename: { from: 'dir/a.md', to: 'dir/b.md' },
+      fileCount: 1, spanCount: 3, skipped: [],
+      edits: [{ relPath: 'ref.md', hits: 3, occurrences: [] }], createdAtMs: 1,
+    });
+    const wrapper = mountLayout();
+    await flushPromises();
+    wrapper.findComponent(FileTreeStub).vm.$emit('action', { type: 'rename', relPath: 'dir/a.md', isDir: false });
+    await flushPromises();
+    await wrapper.get('[data-testid="fileops-name"]').setValue('b.md');
+    await wrapper.get('[data-testid="fileops-submit"]').trigger('click');
+    await flushPromises();
+    expect(link.linkRewritePreview).toHaveBeenCalledWith('dir/a.md', 'dir/b.md', { from: 'dir/a.md', to: 'dir/b.md' });
+    expect(wrapper.find('[data-testid="fileops-dialog"]').exists()).toBe(false);
+    const dialog = wrapper.find('[data-testid="rename-rewrite-dialog"]');
+    expect(dialog.exists()).toBe(true);
+    expect(wrapper.get('[data-testid="rename-rewrite-summary"]').text()).toContain('将修改 1 个文件中的 3 处链接');
+    expect(commands.fileRename).not.toHaveBeenCalled();
+    // 预览阶段磁盘零改动；取消后对话框关闭、仍不执行
+    expect(link.linkRewriteApply).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="rename-rewrite-cancel"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="rename-rewrite-dialog"]').exists()).toBe(false);
+    expect(link.linkRewriteApply).not.toHaveBeenCalled();
   });
 });
 
@@ -533,5 +570,81 @@ describe('WorkspaceLayout：顶部栏间距（真机 2026-11-29 反馈）', () =
     expect(source).toMatch(/\.kp-workspace__bar\s*\{[^}]*display:\s*flex/);
     expect(source).toMatch(/\.kp-workspace__bar\s*\{[^}]*gap:\s*10px/);
     expect(source).toMatch(/\.kp-workspace__switch\s*\{[^}]*flex:\s*0 0 auto/);
+  });
+});
+
+/**
+ * FR-SIG-04：设置页「本地数据重置」成功后派发 `kp-internal-data-reset`；
+ * reset 后 vaultId 不变 ⇒ watch(vaultId) 不触发 applyVaultScope，界面残留必须由布局层主动清理。
+ */
+describe('WorkspaceLayout：本地数据重置后的界面清理（FR-SIG-04）', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const commands = await import('@core/ipc/commands');
+    vi.mocked(commands.vaultCurrent).mockResolvedValue({ root: 'C:/v', displayName: '库', vaultId: 1, caseInsensitiveFs: true } as never);
+    vi.mocked(commands.vaultStateGet).mockResolvedValue({ values: {} } as never);
+    vi.mocked(commands.systemInfo).mockResolvedValue({ platform: 'windows', arch: 'x86_64', version: '0.1.0', globalDbRebuilt: false } as never);
+    vi.mocked(commands.fileTree).mockResolvedValue([]);
+    const { useSearchStore } = await import('@features/search');
+    useSearchStore().panelOpen = false;
+    const { useTagsStore } = await import('@features/tags');
+    useTagsStore().panelOpen = false;
+  });
+
+  it('关闭回收站/图谱、重置链接与面板、刷新文件树；卸载后不再响应事件', async () => {
+    const { useTrashStore } = await import('@features/trash');
+    const { useGraphStore } = await import('@features/graph');
+    const { useLinksStore } = await import('@features/links');
+    const { useWorkspaceStore } = await import('@features/layout');
+    const { useFileTreeStore } = await import('@features/file-tree');
+    const { useSearchStore } = await import('@features/search');
+    const { useTagsStore } = await import('@features/tags');
+    const wrapper = mountLayout();
+    await flushPromises();
+    const trash = useTrashStore();
+    const graph = useGraphStore();
+    const links = useLinksStore();
+    const workspace = useWorkspaceStore();
+    const fileTree = useFileTreeStore();
+    const search = useSearchStore();
+    const tags = useTagsStore();
+    // 模拟重置前残留的界面态
+    links.activeRelPath = 'old.md';
+    links.backlinks = [{ srcRelPath: 'a.md', srcName: 'a', linkCount: 1, embedCount: 0, items: [] }];
+    search.panelOpen = true;
+    tags.panelOpen = true;
+    const closeTrash = vi.spyOn(trash, 'close');
+    const closeGraph = vi.spyOn(graph, 'close');
+    const resetLinks = vi.spyOn(links, 'reset');
+    const closePanels = vi.spyOn(workspace, 'closePanels');
+    const refreshTree = vi.spyOn(fileTree, 'refresh').mockResolvedValue(undefined);
+
+    window.dispatchEvent(new Event('kp-internal-data-reset'));
+    await flushPromises();
+    expect(closeTrash).toHaveBeenCalledTimes(1);
+    expect(closeGraph).toHaveBeenCalledTimes(1);
+    expect(resetLinks).toHaveBeenCalledTimes(1);
+    expect(closePanels).toHaveBeenCalledTimes(1);
+    expect(refreshTree).toHaveBeenCalledTimes(1);
+    expect(links.activeRelPath).toBeNull();
+    expect(search.panelOpen).toBe(false);
+    expect(tags.panelOpen).toBe(false);
+
+    wrapper.unmount();
+    window.dispatchEvent(new Event('kp-internal-data-reset'));
+    await flushPromises();
+    expect(closeTrash).toHaveBeenCalledTimes(1); // 卸载后监听已注销
+  });
+
+  it('当前在 /trash 路由时，重置后返回工作区', async () => {
+    const { router } = await import('@/app/router');
+    const wrapper = mountLayout();
+    await flushPromises();
+    await router.push('/trash');
+    await flushPromises();
+    window.dispatchEvent(new Event('kp-internal-data-reset'));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/');
+    wrapper.unmount();
   });
 });

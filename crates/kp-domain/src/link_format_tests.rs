@@ -86,3 +86,22 @@ fn refs_handle_md_and_attachment_extensions() {
     assert_eq!(link_ref_short("folder/pic.PNG"), "pic.PNG");
     assert_eq!(link_ref_full("folder\\note.md"), "folder/note");
 }
+
+/// FR-LINK-23：缩进代码块（4 空格 / Tab）里的链接与围栏/行内代码一样必须跳过不改。
+#[test]
+fn indented_code_block_links_are_skipped_not_converted() {
+    let content = "[[folder/note]]\n\n    [[folder/note]]\n\n\t[[folder/note|显示]]\n\n```\n[[folder/note]]\n```\n";
+    let infos = vec![info("folder/note", "resolved", Some("folder/note.md"), 1)];
+    let counts = short_ref_counts(&["folder/note.md".to_string()]);
+    let (out, hits, skipped) =
+        convert_links(content, &infos, LinkFormatTarget::Shortest, &counts).unwrap();
+    assert_eq!(hits, 1, "只有正文那一处转换");
+    assert!(
+        skipped.is_empty(),
+        "代码内链接不进 occurrences，也不该报跳过：{skipped:?}"
+    );
+    assert_eq!(
+        out,
+        "[[note]]\n\n    [[folder/note]]\n\n\t[[folder/note|显示]]\n\n```\n[[folder/note]]\n```\n"
+    );
+}

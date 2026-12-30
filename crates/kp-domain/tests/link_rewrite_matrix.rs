@@ -64,7 +64,14 @@ fn every_case_has_required_fields_and_unique_id() {
 fn protected_contexts_all_have_counterexamples() {
     let json = load_cases();
     let cases = json["cases"].as_array().unwrap();
-    for ctx in ["fenced-code", "inline-code", "frontmatter", "html-comment"] {
+    for ctx in [
+        "fenced-code",
+        "inline-code",
+        "frontmatter",
+        "indented-code",
+        "bom-frontmatter",
+        "html-comment",
+    ] {
         let found = cases
             .iter()
             .any(|c| c["context"] == ctx && c["shouldRewrite"].as_bool() == Some(false));

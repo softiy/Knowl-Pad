@@ -12,6 +12,7 @@ import { useEditorScrollMemory } from '../composables/useEditorScrollMemory';
 import { bindEditorShortcuts } from '../composables/useEditorShortcuts';
 import { createEditorAttachmentBridge } from '@features/attachments/useEditorAttachmentBridge';
 import EditorTabs from './EditorTabs.vue';
+import LinkWarnings from './LinkWarnings.vue';
 import MarkdownView from './MarkdownView.vue';
 
 /**
@@ -43,6 +44,12 @@ const {
 );
 
 const active = computed(() => store.buffers.find((b) => b.relPath === store.activeRelPath) ?? null);
+/** 锚点警示的刷新键：保存完成后 mtimeMs 会更新（saving 置回 false），索引完成另有事件订阅。 */
+const warningRefreshKey = computed(() => {
+  const buffer = active.value;
+  if (!buffer) return '';
+  return `${buffer.mtimeMs}:${buffer.saving ? 1 : 0}:${buffer.replacedAt}`;
+});
 const modes: { value: EditorMode; label: string }[] = [
   { value: 'edit', label: '编辑' },
   { value: 'split', label: '分屏' },
@@ -102,6 +109,11 @@ onBeforeUnmount(() => {
 
 function resolveConflict(choice: ConflictChoice): void {
   if (store.activeRelPath) void store.resolveConflict(store.activeRelPath, choice);
+}
+
+/** FR-LINK-03/04：点锚点警示项 ⇒ 复用既有 reveal 通路定位到来源行（与反链/搜索同一条）。 */
+function onWarningReveal(line: number): void {
+  if (store.activeRelPath) void store.reveal(store.activeRelPath, line);
 }
 
 const emit = defineEmits<{
@@ -177,6 +189,13 @@ const routing = createClickRouting({
     <p v-if="attachmentError" class="kp-editor__error" data-testid="attachment-error">
       {{ attachmentError }}
     </p>
+
+    <!-- FR-LINK-03/04 / AC-LINK-05：当前笔记的锚点失效出链警示（点击定位到来源行） -->
+    <LinkWarnings
+      :rel-path="active?.relPath ?? null"
+      :refresh-key="warningRefreshKey"
+      @reveal="onWarningReveal"
+    />
 
     <p v-if="!active" class="kp-editor__empty" data-testid="editor-empty">从文件树打开一篇笔记开始编辑</p>
 
