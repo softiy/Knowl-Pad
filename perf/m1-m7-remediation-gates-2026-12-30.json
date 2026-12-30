@@ -1,67 +1,67 @@
 {
-  "generatedAt": "2026-12-30T14:35:41.568Z",
-  "gitSha": "12e7483893cb6904dd576b21c21f8de6a3543dea",
+  "generatedAt": "2026-12-30T14:51:57.184Z",
+  "gitSha": "bf61792dbf470c3be42595e1ac490be121a5d41d",
   "gitDirty": false,
   "results": [
     {
       "id": "1",
       "name": "TypeScript 类型检查",
       "ok": true,
-      "ms": 6930
+      "ms": 6931
     },
     {
       "id": "2",
       "name": "前端 Lint",
       "ok": true,
-      "ms": 14816
+      "ms": 15178
     },
     {
       "id": "14",
       "name": "前端构建 + 完整性（准备 dist）",
       "ok": true,
-      "ms": 1282
+      "ms": 1285
     },
     {
       "id": "3",
       "name": "Rust Lint (clippy -D warnings)",
       "ok": true,
-      "ms": 4206
+      "ms": 869
     },
     {
       "id": "4",
       "name": "Rust 格式 (fmt --check)",
       "ok": true,
-      "ms": 540
+      "ms": 565
     },
     {
       "id": "6",
       "name": "Rust 单元/集成测试",
       "ok": true,
-      "ms": 32107
+      "ms": 27624
     },
     {
       "id": "15",
       "name": "Rust domain 覆盖率 ≥ 85%",
       "ok": true,
-      "ms": 14454
+      "ms": 14750
     },
     {
       "id": "15b",
       "name": "命令层覆盖率 ≥ 56%",
       "ok": true,
-      "ms": 43187
+      "ms": 42992
     },
     {
       "id": "5",
       "name": "前端单元/组件测试 + 覆盖率",
       "ok": true,
-      "ms": 14481
+      "ms": 14597
     },
     {
       "id": "7",
       "name": "依赖安全审计（pnpm + cargo）",
       "ok": true,
-      "ms": 12498
+      "ms": 12803
     },
     {
       "id": "8",
@@ -73,55 +73,55 @@
       "id": "8b",
       "name": "jieba-rs feature 集合（声明 vs cargo metadata 解析）",
       "ok": true,
-      "ms": 1329
+      "ms": 1355
     },
     {
       "id": "9",
       "name": "Rust 应用构建（tauri build 的本地等价）",
       "ok": true,
-      "ms": 680
+      "ms": 649
     },
     {
       "id": "10",
       "name": "性能基准（预算 + 回退 ≤ 2×）",
       "ok": true,
-      "ms": 7324
+      "ms": 6707
     },
     {
       "id": "10b",
       "name": "索引性能基线（列表 + 裁决）",
       "ok": true,
-      "ms": 7792
+      "ms": 6624
     },
     {
       "id": "11",
       "name": "安全测试集（AC-SEC）",
       "ok": true,
-      "ms": 1928
+      "ms": 1952
     },
     {
       "id": "12",
       "name": "可靠性测试集（AC-REL）",
       "ok": true,
-      "ms": 2149
+      "ms": 2196
     },
     {
       "id": "13",
       "name": "命名一致性与文件长度（门禁 13 + CODE-11）",
       "ok": true,
-      "ms": 1045
+      "ms": 1029
     },
     {
       "id": "16",
       "name": "路径封装检查（SEC PATH-02）",
       "ok": true,
-      "ms": 440
+      "ms": 442
     },
     {
       "id": "17",
       "name": "IPC 契约一致性（TS↔Rust）",
       "ok": true,
-      "ms": 581
+      "ms": 586
     }
   ]
 }
