@@ -220,7 +220,10 @@ fn backup_never_overwrites_an_existing_backup_in_same_millisecond() {
     let dir = vault();
     let root = dir.path();
     let stamp = 1_800_000_000_000i64;
-    let path = write_file(root, "a.md", "第一版");
+    write_file(root, "a.md", "第一版");
+    // 与生产调用一致：经写解析器得到规范化路径（Windows 上 tempdir 可能含 8.3 短名，
+    // 直接 root.join 的短路径无法 strip 规范根，会误报 PathOutsideVault——CI Windows 冒烟实测）。
+    let path = crate::commands::paths::resolve_write_in(root, "a.md").expect("解析已存在的 a.md");
     let first = backup_before_conflict_write(root, &path, stamp).expect("第一次备份应成功");
     assert_eq!(first, ".knowlpad/backup/conflict-1800000000000/a.md");
 

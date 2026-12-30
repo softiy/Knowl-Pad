@@ -220,7 +220,16 @@ mod tests {
         let old_id = state.current_vault_id();
         let info = reset_current_vault(&state, root).expect("reset");
         assert_eq!(info.vault_id, old_id, "重开同一注册 Vault");
-        assert_eq!(state.current_root().as_deref(), Some(root));
+        // current_root 经 PathGuard 规范化（Windows 上 tempdir 可能含 8.3 短名，如 RUNNER~1）；
+        // 不能拿未规范化的 tempdir 字面路径直接比较（CI Windows 冒烟实测）。
+        let canonical_root = kp_domain::path_guard::PathGuard::new(root)
+            .expect("guard")
+            .canonical_root()
+            .to_path_buf();
+        assert_eq!(
+            state.current_root().as_deref(),
+            Some(canonical_root.as_path())
+        );
         assert!(state.index_db().is_some(), "索引库重新打开");
         assert_eq!(
             std::fs::read_to_string(root.join("note.md")).unwrap(),
