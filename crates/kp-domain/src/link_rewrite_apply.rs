@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::error::AppError;
 use crate::link_rewrite::rewrite_references;
 use crate::note_io;
+use crate::path_guard::PathGuard;
 
 #[path = "link_rewrite_rename.rs"]
 mod rename;
@@ -117,6 +118,14 @@ pub fn apply_with_prefix(
             backup_dir: backup_root.to_path_buf(),
         });
     }
+    // 写入口统一走 resolve_write：拒绝 `.knowlpad`/`.obsidian`/`.git` 及其 8.3 短名/符号链接变体；
+    // 所有目标先解析（失败时不创建备份目录、不写任何文件）。
+    let guard = PathGuard::new(root)?;
+    let targets: Vec<std::path::PathBuf> = plan
+        .changes
+        .iter()
+        .map(|change| guard.resolve_write(&change.rel_path))
+        .collect::<Result<_, _>>()?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
@@ -135,8 +144,8 @@ pub fn apply_with_prefix(
     // ② 逐个原子写；任一失败 → 还原已写的
     let mut written: Vec<usize> = Vec::new();
     for (i, change) in plan.changes.iter().enumerate() {
-        let target = root.join(&change.rel_path);
-        match note_io::atomic_write(&target, change.new_content.as_bytes()) {
+        let target = &targets[i];
+        match note_io::atomic_write(target, change.new_content.as_bytes()) {
             Ok(()) => written.push(i),
             Err(err) => {
                 // 技术方案 §6.1.6：回滚失败是**唯一无法保证「用户数据完好」**的路径 ——
@@ -144,8 +153,8 @@ pub fn apply_with_prefix(
                 let mut failures: Vec<String> = Vec::new();
                 for j in written.iter().rev() {
                     let done = &plan.changes[*j];
-                    let target = root.join(&done.rel_path);
-                    if let Err(e) = note_io::atomic_write(&target, done.old_content.as_bytes()) {
+                    let target = &targets[*j];
+                    if let Err(e) = note_io::atomic_write(target, done.old_content.as_bytes()) {
                         failures.push(format!("{}（{e}）", done.rel_path));
                     }
                 }

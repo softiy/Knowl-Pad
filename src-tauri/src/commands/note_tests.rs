@@ -49,6 +49,80 @@ fn write_args(
     }
 }
 
+/// P0-01 / DEBT-16：`note_write` 必须与其它写入口同样拒绝受保护目录（按规范化真实路径）。
+#[test]
+fn note_write_rejects_protected_dirs_and_never_touches_existing_files() {
+    let dir = vault();
+    let root = dir.path();
+    write_file(root, ".knowlpad/index.db", "索引");
+    write_file(root, ".obsidian/app.json", "{}");
+    write_file(root, ".git/config", "[core]");
+    for (rel, expected) in [
+        (".knowlpad/index.db", "索引"),
+        (".KNOWLPAD/index.db", "索引"),
+        (".obsidian/app.json", "{}"),
+        (".git/config", "[core]"),
+    ] {
+        let err = note_write_impl(root, write_args(rel, "EVIL", None, false))
+            .expect_err("受保护目录不得被 note_write 写入");
+        assert_eq!(err.0.code(), "E_PATH_ESCAPE_DENY", "{rel}");
+        let disk = if rel.starts_with(".KNOWLPAD") { ".knowlpad/index.db" } else { rel };
+        assert_eq!(fs::read_to_string(root.join(disk)).expect("原文件应可读"), expected);
+    }
+    // 普通笔记仍可写入
+    note_write_impl(root, write_args("normal.md", "ok", None, false)).expect("普通写入应成功");
+}
+
+#[cfg(windows)]
+fn short_name(path: &Path) -> Option<String> {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    unsafe extern "system" {
+        fn GetShortPathNameW(long: *const u16, short: *mut u16, len: u32) -> u32;
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buf = vec![0u16; 1024];
+    let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) };
+    if n == 0 || n as usize >= buf.len() {
+        return None;
+    }
+    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+}
+
+/// 独立复评 B-1 回归：`note_write` 经 8.3 短名也不能写入 `.knowlpad`/`.obsidian`/`.git`。
+#[cfg(windows)]
+#[test]
+fn note_write_rejects_8_3_short_name_aliases() {
+    let dir = vault();
+    let root = dir.path();
+    write_file(root, ".knowlpad/index.db", "索引");
+    write_file(root, ".obsidian/app.json", "{}");
+    let mut saw_any_alias = false;
+    for (long, rel) in [(".knowlpad", ".knowlpad/index.db"), (".obsidian", ".obsidian/app.json")] {
+        let Some(short) = short_name(&root.join(long)) else {
+            continue;
+        };
+        let seg = Path::new(&short)
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if seg.eq_ignore_ascii_case(long) {
+            continue;
+        }
+        saw_any_alias = true;
+        let via_short = format!("{seg}/{}", rel.rsplit('/').next().unwrap_or(rel));
+        let err = note_write_impl(root, write_args(&via_short, "EVIL", None, false))
+            .expect_err("短名写入必须被拒绝");
+        assert_eq!(err.0.code(), "E_PATH_ESCAPE_DENY", "{via_short}");
+    }
+    assert_eq!(
+        fs::read_to_string(root.join(".knowlpad/index.db")).expect("索引应保留"),
+        "索引"
+    );
+    if !saw_any_alias {
+        eprintln!("跳过：本机/本盘未启用 8.3 短名");
+    }
+}
+
 #[test]
 fn serde_defaults_backup_existing_false_and_accepts_camel_case() {
     // 旧调用方不传 backupExisting ⇒ 默认 false（行为不变）。

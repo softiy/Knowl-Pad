@@ -223,3 +223,92 @@ fn rejects_symlink_escape() {
         "E_PATH_ESCAPE_DENY"
     );
 }
+
+/// P0-01 / FR-STORAGE-02：写路径必须按**规范化真实路径**拒绝受保护目录；读路径仍允许
+/// （AC-FILE-09 要求 `.obsidian`/`.git` 在文件树中可见）。
+#[test]
+fn resolve_write_rejects_protected_dirs_but_read_still_resolves() {
+    let (dir, g) = guard();
+    fs::create_dir_all(dir.path().join(".knowlpad/trash")).unwrap();
+    fs::create_dir_all(dir.path().join(".obsidian")).unwrap();
+    fs::create_dir_all(dir.path().join(".git")).unwrap();
+    for rejected in [
+        ".knowlpad/index.db",
+        ".KNOWLPAD/index.db",
+        ".knowlpad/trash/a.md",
+        ".obsidian/app.json",
+        ".git/config",
+    ] {
+        assert!(
+            g.resolve_write(rejected).is_err(),
+            "{rejected} 是写路径，必须被拒绝"
+        );
+        assert!(
+            g.resolve(rejected).is_ok(),
+            "{rejected} 是读路径，仍应可解析（AC-FILE-09）"
+        );
+    }
+    // 嵌套同名目录是用户普通目录（与 vault_paths 口径一致）
+    assert!(g.resolve_write("notes/.knowlpad/x.md").is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn resolve_write_rejects_symlink_alias_into_protected_dir() {
+    let (dir, g) = guard();
+    fs::create_dir_all(dir.path().join(".knowlpad")).unwrap();
+    std::os::unix::fs::symlink(dir.path().join(".knowlpad"), dir.path().join("alias")).unwrap();
+    assert!(g.resolve("alias/index.db").is_ok(), "读路径按既有规则解析");
+    assert_eq!(
+        g.resolve_write("alias/index.db").unwrap_err().code(),
+        "E_PATH_ESCAPE_DENY"
+    );
+}
+
+#[cfg(windows)]
+fn short_name(path: &std::path::Path) -> Option<String> {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    unsafe extern "system" {
+        fn GetShortPathNameW(long: *const u16, short: *mut u16, len: u32) -> u32;
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buf = vec![0u16; 1024];
+    let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) };
+    if n == 0 || n as usize >= buf.len() {
+        return None;
+    }
+    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+}
+
+/// Windows 8.3 短名（`KNOWLP~1` 等）会在 canonicalize 前伪装成普通目录；写护栏必须拦住。
+#[cfg(windows)]
+#[test]
+fn resolve_write_rejects_8_3_short_name_aliases() {
+    let (dir, g) = guard();
+    for long in [".knowlpad", ".obsidian", ".git"] {
+        fs::create_dir_all(dir.path().join(long)).unwrap();
+    }
+    let mut saw_any_alias = false;
+    for long in [".knowlpad", ".obsidian", ".git"] {
+        let Some(short) = short_name(&dir.path().join(long)) else {
+            continue;
+        };
+        let seg = std::path::Path::new(&short)
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if seg.eq_ignore_ascii_case(long) {
+            continue; // 该盘未启用 8.3 名
+        }
+        saw_any_alias = true;
+        let rel = format!("{seg}/evil.md");
+        assert!(
+            g.resolve_write(&rel).is_err(),
+            "短名 {seg} 指向 {long}，写路径必须被拒绝"
+        );
+        assert!(g.resolve_write(&format!("{long}/evil.md")).is_err());
+    }
+    if !saw_any_alias {
+        eprintln!("跳过：本机/本盘未启用 8.3 短名");
+    }
+}

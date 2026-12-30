@@ -29,6 +29,8 @@ describe('未引用附件（FR-ATTACH-09）', () => {
     await flushPromises();
     expect(h.list).toHaveBeenCalledTimes(1);
     expect(w.get('[data-testid="unreferenced-dialog"]').text()).toContain('assets/unused.png');
+    expect(w.get('[data-testid="unreferenced-boundary"]').text()).toContain('引用式链接');
+    expect(w.get('[data-testid="unreferenced-boundary"]').text()).toContain('暂不识别');
     expect(w.get('[data-testid="unreferenced-delete"]').text()).toContain('2');
     (window.confirm as ReturnType<typeof vi.fn>).mockReturnValueOnce(false);
     await w.get('[data-testid="unreferenced-delete"]').trigger('click');

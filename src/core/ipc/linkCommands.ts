@@ -43,9 +43,9 @@ export interface OutgoingLink {
   dstRelPath?: string | null;
   /**
    * FR-LINK-03/04 / AC-LINK-05：链接仍 `resolved`，但其标题 / 块 ID 锚点已不存在。
-   * 后端仅在 `status='resolved'` 且带锚点时计算；缺省按 false 处理（兼容旧夹具）。
+   * 后端恒返回该字段（仅 `status='resolved'` 且带锚点时为 true）；类型与 Rust `OutgoingLink` 对齐为必填。
    */
-  anchorMissing?: boolean;
+  anchorMissing: boolean;
 }
 export interface HeadingItem {
   level: number;

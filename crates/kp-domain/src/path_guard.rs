@@ -213,6 +213,38 @@ impl PathGuard {
         }
         Ok(canonical)
     }
+
+    /// 写路径解析：在 [`resolve`](Self::resolve) 之外，按**规范化后的真实路径**拒绝受保护目录。
+    ///
+    /// 为什么必须放在 canonicalize 之后：Windows 的 8.3 短名（`KNOWLP~1`、`OBSIDI~1`、`GIT~1`）、
+    /// 目录符号链接/junction 与大小写变体都能在词法首段检查下伪装成普通目录；只有 canonicalize
+    /// 会把它们还原成真实的 `.knowlpad` / `.obsidian` / `.git`。读路径不走本方法（AC-FILE-09 要求
+    /// 隐藏目录在文件树中可见）；所有写入口都必须用本方法。
+    pub fn resolve_write(&self, rel_path: &str) -> Result<PathBuf, AppError> {
+        let canonical = self.resolve(rel_path)?;
+        self.ensure_not_protected(&canonical)?;
+        Ok(canonical)
+    }
+
+    /// 受保护目录的规范化判定（供已拿到绝对路径的写入口复用）。
+    pub fn ensure_not_protected(&self, canonical: &Path) -> Result<(), AppError> {
+        let rel = canonical
+            .strip_prefix(&self.canonical_root)
+            .map_err(|_| AppError::PathOutsideVault)?;
+        let first = rel.components().find_map(|comp| match comp {
+            Component::Normal(seg) => Some(seg.to_string_lossy().into_owned()),
+            _ => None,
+        });
+        if let Some(name) = first {
+            let third_party = crate::vault_paths::NEVER_TOUCH_DIRS
+                .iter()
+                .any(|dir| dir.eq_ignore_ascii_case(&name));
+            if crate::vault_paths::is_internal_path(&name) || third_party {
+                return Err(AppError::ProtectedDir(name));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// 词法规范化：只保留 Normal 段，消除任何点段（防御性；正常情况下上游已拒绝）。

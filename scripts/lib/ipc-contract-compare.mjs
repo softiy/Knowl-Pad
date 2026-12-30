@@ -82,4 +82,3 @@ export function compareShapes(rust, ts, path, ctx, visited, out) {
   visited.add(key);
   compareObjectFields(rust.name, rFields, t, path, ctx, visited, out);
 }
-

@@ -27,11 +27,11 @@ pub fn validate_rename(root: &Path, from: &str, to: &str) -> Result<(), AppError
     file_ops::ensure_writable(&from)?;
     file_ops::ensure_writable(&to)?;
     let guard = PathGuard::new(root)?;
-    let src = guard.resolve(&from)?;
+    let src = guard.resolve_write(&from)?;
     if !src.exists() {
         return Err(AppError::FileNotFound(from));
     }
-    let dst = guard.resolve(&to)?;
+    let dst = guard.resolve_write(&to)?;
     if src.is_dir() && dst.starts_with(&src) {
         return Err(AppError::IoFailure(
             "不能把文件夹移动到它自己的子目录".to_string(),

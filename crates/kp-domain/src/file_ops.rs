@@ -91,7 +91,7 @@ pub fn create_note(
 ) -> Result<WriteOutcome, AppError> {
     ensure_writable(rel_path)?;
     let guard = PathGuard::new(root)?;
-    let abs = guard.resolve(rel_path)?;
+    let abs = guard.resolve_write(rel_path)?;
     let mut backed_up_to = None;
     if abs.exists() {
         match policy {
@@ -128,7 +128,7 @@ pub fn create_note(
 pub fn create_folder(root: &Path, rel_path: &str) -> Result<(), AppError> {
     ensure_writable(rel_path)?;
     let guard = PathGuard::new(root)?;
-    let abs = guard.resolve(rel_path)?;
+    let abs = guard.resolve_write(rel_path)?;
     if abs.exists() {
         if abs.is_dir() {
             return Ok(());
@@ -154,11 +154,11 @@ pub fn rename_path(
     // 违反 FR-STORAGE-02（P0：第三方软件配置目录不得被修改）。
     ensure_writable(to)?;
     let guard = PathGuard::new(root)?;
-    let src = guard.resolve(from)?;
+    let src = guard.resolve_write(from)?;
     if !src.exists() {
         return Err(AppError::FileNotFound(from.to_string()));
     }
-    let mut dst = guard.resolve(to)?;
+    let mut dst = guard.resolve_write(to)?;
     let mut out_rel = normalize_rel(to);
     let mut backed_up_to = None;
     // 目录不得移入自身子树（否则会自我吞噬）
@@ -218,7 +218,7 @@ pub fn delete_path(
 ) -> Result<DeleteOutcome, AppError> {
     ensure_writable(rel_path)?;
     let guard = PathGuard::new(root)?;
-    let abs = guard.resolve(rel_path)?;
+    let abs = guard.resolve_write(rel_path)?;
     if !abs.exists() {
         return Err(AppError::FileNotFound(rel_path.to_string()));
     }

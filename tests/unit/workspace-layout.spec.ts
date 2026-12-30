@@ -285,7 +285,7 @@ describe('WorkspaceLayout：阅读态的点击路由接线（FR-EDITOR-25/27、F
   it('Ctrl+点击已裁决链接 ⇒ 走既有 editor.reveal 通路（不新造定位机制）', async () => {
     const { linkOutgoing } = await import('@core/ipc/linkCommands');
     vi.mocked(linkOutgoing).mockResolvedValue([
-      { targetRef: '笔记A', status: 'resolved', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: '笔记A.md' },
+      { targetRef: '笔记A', status: 'resolved', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: '笔记A.md', anchorMissing: false },
     ]);
     const wrapper = await mountReading('见 [[笔记A]]');
     const { noteRead } = await import('@core/ipc/commands');
@@ -306,7 +306,7 @@ describe('WorkspaceLayout：阅读态的点击路由接线（FR-EDITOR-25/27、F
   it('普通点击悬空链接 ⇒ 打开既有"新建笔记"对话框并预填建议名（FR-EDITOR-27，新增能力）', async () => {
     const { linkOutgoing } = await import('@core/ipc/linkCommands');
     vi.mocked(linkOutgoing).mockResolvedValue([
-      { targetRef: '缺笔记', status: 'dangling', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null },
+      { targetRef: '缺笔记', status: 'dangling', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, anchorMissing: false },
     ]);
     const wrapper = await mountReading('见 [[缺笔记]]');
     await wrapper.find('[data-kp-link]').trigger('click');

@@ -33,6 +33,24 @@ pub(crate) fn resolve_in(root: &Path, rel_path: &str) -> Result<PathBuf, KpError
     }
 }
 
+/// 写路径解析（SEC-02 + FR-STORAGE-02/04）：在七步校验之后，按规范化真实路径拒绝受保护目录
+/// （`.knowlpad`/`.obsidian`/`.git`，含 Windows 8.3 短名、符号链接/junction 与大小写变体）。
+/// 所有写命令必须经此入口；读命令继续用 [`resolve_in`]（AC-FILE-09 要求隐藏目录在文件树可见）。
+pub(crate) fn resolve_write_in(root: &Path, rel_path: &str) -> Result<PathBuf, KpError> {
+    let guard = PathGuard::new(root).map_err(KpError)?;
+    match guard.resolve_write(rel_path) {
+        Ok(path) => Ok(path),
+        Err(err) => {
+            tracing::warn!(
+                code = err.code(),
+                rel_path = rel_path,
+                "写路径校验拒绝（SEC-02 / 受保护目录）"
+            );
+            Err(KpError(err))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

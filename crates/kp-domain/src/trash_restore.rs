@@ -75,7 +75,7 @@ fn target_for(
     is_dir: bool,
     policy: &RestorePolicy,
 ) -> Result<(String, PathBuf, bool), AppError> {
-    let original_abs = guard.resolve(original)?;
+    let original_abs = guard.resolve_write(original)?;
     match policy {
         RestorePolicy::Fail => {
             if original_abs.exists() {
@@ -88,7 +88,7 @@ fn target_for(
                 return Ok((original.to_string(), original_abs, false));
             }
             let rel = available_rename(guard, original, is_dir)?;
-            let abs = guard.resolve(&rel)?;
+            let abs = guard.resolve_write(&rel)?;
             Ok((rel, abs, true))
         }
         RestorePolicy::TargetDir(dir) => {
@@ -99,7 +99,7 @@ fn target_for(
             let dir_abs = if dir_norm.is_empty() {
                 guard.canonical_root().to_path_buf()
             } else {
-                guard.resolve(dir_norm)?
+                guard.resolve_write(dir_norm)?
             };
             if !dir_abs.is_dir() {
                 return Err(AppError::FileNotFound(format!(
@@ -112,7 +112,7 @@ fn target_for(
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| AppError::FileNotFound(original.to_string()))?;
             let target_rel = joined(dir_norm, name);
-            let target_abs = guard.resolve(&target_rel)?;
+            let target_abs = guard.resolve_write(&target_rel)?;
             if target_abs.exists() {
                 return Err(conflict(original, &target_rel));
             }

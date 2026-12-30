@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 function link(over: Partial<OutgoingLink> & { targetRef: string; status: string }): OutgoingLink {
-  return { linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, ...over };
+  return { linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, anchorMissing: false, ...over };
 }
 
 async function mountWith(source: string, relPath = 'a.md') {

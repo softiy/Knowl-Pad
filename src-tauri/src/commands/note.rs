@@ -1,4 +1,4 @@
-use crate::commands::paths::{resolve_in, root_of};
+use crate::commands::paths::{resolve_in, resolve_write_in, root_of};
 use crate::error_wrapper::KpError;
 use crate::state::AppState;
 use kp_domain::error::AppError;
@@ -147,7 +147,10 @@ pub(crate) fn note_write_impl(root: &Path, args: NoteWriteArgs) -> Result<WriteR
         base_mtime,
         backup_existing,
     } = args;
-    let path = resolve_in(root, &rel_path)?;
+    // P0-01/DEBT-16：写笔记必须与其它写入口同样过受保护目录护栏，且按规范化真实路径判定
+    // （`note_read` 的旧检查只在读侧；`note_write` 此前完全没有，且 Windows 8.3 短名可绕过词法检查）。
+    kp_domain::file_ops::ensure_writable(&rel_path)?;
+    let path = resolve_write_in(root, &rel_path)?;
     if backup_existing && path.is_file() {
         let backup_rel = backup_before_conflict_write(root, &path, now_ms())?;
         // SEC-09：只记「发生过备份」与相对位置，不记正文；Vault 绝对路径不入日志（D-68 Q6）。

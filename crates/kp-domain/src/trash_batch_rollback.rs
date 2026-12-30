@@ -102,7 +102,7 @@ pub(crate) fn failure_after_rollback(
 /// 启动恢复：把崩溃留下的半批目录从 trash 逐项移回原处并追加 abort。
 pub(crate) fn rollback_partial_batch(root: &Path, rec: &TrashRecord) -> Result<(), AppError> {
     let guard = PathGuard::new(root)?;
-    let original = guard.resolve(&rec.original_rel_path)?;
+    let original = guard.resolve_write(&rec.original_rel_path)?;
     let trash = safe_trash_abs(root, rec).ok_or(AppError::PathOutsideVault)?;
     let mut entries = Vec::new();
     collect(&trash, "", &mut entries)?;

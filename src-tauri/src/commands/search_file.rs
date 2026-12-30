@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use crate::commands::paths::{resolve_in, root_of};
+use crate::commands::paths::{resolve_in, resolve_write_in, root_of};
 use crate::commands::search::{FindOptionsArg, InFileArgs, ReplaceArgs, ReplaceMatchArg};
 use crate::commands::search_view::{InFileMatch, ReplaceResult};
 use crate::error_wrapper::KpError;
@@ -80,7 +80,7 @@ pub(crate) fn replace_in_file_impl(
     // ① 受保护目录（.knowlpad / .obsidian / .git…）不得被改写（FR-STORAGE-02/04）
     kp_domain::file_ops::ensure_writable(&args.rel_path).map_err(KpError)?;
     let root = root_of(state)?;
-    let path = resolve_in(&root, &args.rel_path)?;
+    let path = resolve_write_in(&root, &args.rel_path)?;
     // ③ 的基准值必须**先于**读正文取得：这样读取期间的任何外部改动都会被 write_note 检出
     let base_mtime = note_io::mtime_ms(&path).map_err(KpError)?;
     let content = decode_text(note_io::read_note(&path).map_err(KpError)?)?;

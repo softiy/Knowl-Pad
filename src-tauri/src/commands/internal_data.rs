@@ -81,7 +81,7 @@ fn remove_internal_dir(root: &Path) -> Result<(), AppError> {
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| {
             AppError::IoFailure(format!(
-                "删除 .knowlpad 失败：{e}；本地数据未被删除，可重试"
+                "删除 .knowlpad 失败：{e}；本地数据**可能已部分删除**，请重试或重启应用后再检查回收站/备份"
             ))
         })?;
     }
