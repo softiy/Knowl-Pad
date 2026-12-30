@@ -247,7 +247,7 @@ Knowl Pad 采用 Tauri 2.0 的**前后端分离混合架构**：
 | UI | Tailwind CSS 4.3.3 / shadcn-vue 2.8.2（基于 Reka UI）/ lucide-vue-next 1.0.0 |
 | 编辑器 | md-editor-v3 6.5.6（MVP 阶段，**刻意不升 7.0.0**）→ CodeMirror 6（M8 正式版） |
 | 代码高亮 | MVP 用 md-editor-v3 内置高亮；M8 起**统一用 CodeMirror 6 / Lezer 原生方案**，不引入第三方高亮库（技术方案 §3.2.4） |
-| 渲染 | markdown-it 15.0.3 + DOMPurify 3.4.17 |
+| 渲染 | markdown-it 15.0.3 + DOMPurify 3.5.1 |
 | 可视化 | cytoscape 3.34.3 + cytoscape-fcose 2.2.0 |
 | 模糊搜索 | fuse.js 7.5.0 |
 | 虚拟滚动 | @tanstack/vue-virtual 3.13.39 |
@@ -748,7 +748,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 **AC-VAULT-02｜Vault 路径失效**
 - Given 已注册的 Vault 位于可移动磁盘，该磁盘未连接
 - When 启动软件并尝试恢复该 Vault
-- Then 显示「无法访问知识库 <名称>，路径 <路径> 不存在或不可访问」，提供「重新定位」与「从列表移除」两个操作；软件不崩溃、不创建任何目录
+- Then 显示 `无法访问知识库「<名称>」，路径「<路径>」不存在或不可访问`（路径存在但打开失败时为 `无法访问知识库「<名称>」，路径「<路径>」存在但无法打开；请检查访问权限或重启应用后重试`），提供「重新定位」与「从列表移除」两个操作；软件不崩溃、不创建任何目录。**2026-12-30 补证（D-71）**：启动恢复失败经 `system_info.lastVaultUnavailable` 透出，欢迎页无需点击即自动展示原文提示与两个操作；对应测试见 `vault-list.spec.ts` / `vault-store.spec.ts` 与 `vault_tests.rs`。
 
 **AC-VAULT-03｜切换 Vault 的数据完整性**
 - Given Vault A 中有一篇笔记处于已编辑未保存状态，且索引队列中有 5 个待处理文件
@@ -855,12 +855,14 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 
 > **度量口径（2026-10-05 登记，兑现 M2 计划 §5② 的承诺）**：自动化以**合成的 10 万节点**在组件层验证
 > 「渲染行数有界、滚动窗口跟随、反复滚动不增长」；**真实帧率、内存与 200ms 渲染**需要真实 WebView 与
-> 真实规模夹具，属 **M3/M9**（届时以真机度量补足本 AC）。索引引擎（M3）落地后，文件树数据源由直接读盘切到索引，
+> 真实规模夹具，正式归 **M9**（D-71；届时以真机度量补足本 AC）。索引引擎（M3）落地后，文件树数据源由直接读盘切到索引，
 > 本 AC 的度量点随之固定。
 **AC-FILE-07｜外部变更感知**
 - Given Vault 已打开且索引就绪
 - When 用户通过系统文件管理器在 Vault 内新增 `new.md`、修改 `exist.md` 内容、删除 `old.md`
 - Then 3 秒内文件树反映全部三项变更；`new.md` 可被搜索到；`exist.md` 的新内容进入搜索索引；`old.md` 的链接变为悬空状态
+
+> **2026-12-30 P1-05 补证（D-75）**：`index_watch_tests.rs` 三个 `ac_file_07_*` 用例均显式断言 `elapsed_ms <= 3000`；Windows debug 9 轮实测删除 224–226ms、改名 225–226ms、新增+修改+删除合并 231–279ms；自动化止点为索引 `file`/FTS/`link` 裁决/`kp://fs/*` 事件回调，不含前端 DOM 渲染。
 
 **AC-FILE-08｜树形展示与折叠状态**
 - Given 一个含 3 级嵌套目录的 Vault，用户展开了第 2 级目录后关闭软件
@@ -947,7 +949,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 
 | 需求 ID | 需求描述 | 优先级 |
 | --- | --- | --- |
-| `FR-EDITOR-40` | Markdown → HTML 由 `markdown-it` 15.0.3 完成，**`html: true` 配置下必须**经 `DOMPurify` 3.4.17 净化后再插入 DOM | P0 |
+| `FR-EDITOR-40` | Markdown → HTML 由 `markdown-it` 15.0.3 完成，**`html: true` 配置下必须**经 `DOMPurify` 3.5.1 净化后再插入 DOM | P0 |
 | `FR-EDITOR-41` | 净化必须移除 `<script>`、事件属性（`onerror`、`onclick` 等）、`javascript:` 协议 URL、`<iframe>`、`<object>`、`<embed>` | P0 |
 | `FR-EDITOR-42` | **禁止**使用 `DOMPurify.setConfig()` 持久化配置 API（该 API 在 3.4.11 之前存在绕过 clone-guard 的 XSS 漏洞）。配置必须在每次 `sanitize()` 调用时以参数传入 | P0 |
 | `FR-EDITOR-43` | 渲染图片时使用 `referrerPolicy="no-referrer"`，**禁止**自动加载远程资源（仅渲染 Vault 内本地附件；远程 URL 图片按 FR-ATTACH-11 / SEC-08 **始终不加载**，仅占位+系统浏览器，见勘误 D-56） | P0 |
@@ -964,6 +966,8 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 - Given 一篇笔记处于编辑态，自动保存防抖设置为 1 秒
 - When 用户连续输入 5 秒（每 100ms 一次按键）后停止输入
 - Then 输入期间磁盘文件**未被写入**（避免高频写放大）；停止输入 1 秒后磁盘文件内容与编辑器内容一致；全过程输入延迟 < 50ms，无可感知卡顿
+
+> **2026-12-30 复核（D-71）**：自动保存「输入期间不写盘、停止 1 秒后内容一致」有自动测试证据；**输入延迟 < 50ms 未测**，正式顺延 **M8** 的 `NFR-PERF-07`（不再计入 M2 已证部分）。
 
 **AC-EDITOR-03｜外部修改冲突**
 - Given 笔记 `A.md` 在编辑器中打开，用户已输入未保存内容
@@ -1079,7 +1083,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | `FR-SEARCH-05` | 同一笔记多处命中时合并为一条结果，显示命中次数与首个片段（可展开查看全部片段） | P1 |
 | `FR-SEARCH-06` | 结果排序：默认按相关度（FTS5 `bm25`）；可切换为按修改时间、按文件名、按路径 | P0 |
 | `FR-SEARCH-07` | 点击结果跳转到笔记并**滚动定位到命中位置**，高亮该处 | P0 |
-| `FR-SEARCH-08` | 搜索为增量式：用户输入停顿 200ms 后触发（防抖），支持输入过程中取消上一次未完成的查询 | P0 |
+| `FR-SEARCH-08` | 搜索为增量式：用户输入停顿 200ms 后触发（防抖），支持输入过程中取消上一次未完成的查询。**实现口径（D-74）**：以请求代次/序号丢弃过期响应（不真正 abort 在途查询），最终只展示与完整输入匹配的结果；AC-SEARCH-03 的每键 <50ms 端到端测量 → M9 | P0 |
 | `FR-SEARCH-09` | 10000 篇笔记规模下，常规搜索响应 < 200ms（见 NFR-PERF-04） | P0 |
 | `FR-SEARCH-10` | 搜索历史：保留最近 20 条查询（存于全局库；**跨 Vault 共享**），可一键复用、可清空 | P1 |
 | `FR-SEARCH-11` | 空结果时给出建议（检查拼写、放宽条件、确认索引状态） | P1 |
@@ -1127,6 +1131,8 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 - Given 10000 篇笔记的 Vault
 - When 用户在搜索框中快速连续输入 10 个字符（每字符间隔 50ms）
 - Then 输入过程不卡顿（每键响应 < 50ms）；仅在停顿 200ms 后发起查询；前序未完成的查询被取消，最终仅展示与完整输入匹配的结果；无中间态结果闪烁残留
+
+> **2026-12-30 复核（D-74）**：每键响应 <50ms 的端到端测量未完成，正式接收 **M9**；实现以请求代次丢弃过期响应（不真正 abort 在途查询，见 FR-SEARCH-08）。
 
 **AC-SEARCH-04｜搜索与索引一致性**
 - Given 笔记 `A.md` 已被索引且可搜到关键词 `foo`
@@ -1189,6 +1195,8 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 - Given 用户反复打开与关闭图谱视图 20 次（每次含 1000 节点）
 - When 全部关闭后检查
 - Then 内存占用回落至接近初始水平（无持续增长）；无残留的 cytoscape 实例或动画帧回调
+
+> **2026-12-30 复算与 D-67 口径（D-75）**：D-67 主判据为 20→40 轮 JS heap 终值增长 ≤1MB + close 后无 graph-canvas 且 rAF=0（实测 9.249→9.324MB = **+0.0745MB**，通过；D-67 原文“−0.07MB”符号更正为 +0.07MB）；**RSS 观测另列**：两次 release 运行内 WS +60.00/+62.01MB、Private +104.94/+103.52MB、JS heap +3.42/+3.48MB，跨运行终值 −11.45MB 由基线差 −13.46MB 主导，不能证明“不增长/回落至接近初始”；同进程 debug 20→40 WS −7.03MB、Private +4.19MB、JS heap +0.063MB（非 release 判定，提示增长主要发生在前 20 轮/首开）；release 同进程逐轮增量→M8 补测，图谱后 RSS 维持 M8 观察项。
 
 ---
 
@@ -1255,9 +1263,9 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | `FR-ATTACH-06` | 阅读态直接渲染图片附件；支持点击放大查看、缩放 | P1 |
 | `FR-ATTACH-07` | PDF 附件在阅读态以内嵌查看器打开或调用系统默认程序（可配置） | P2 |
 | `FR-ATTACH-08` | 音视频附件在阅读态提供播放控件 | P2 |
-| `FR-ATTACH-09` | 未引用附件检测：列出 Vault 内未被任何笔记引用的附件，支持批量删除（进回收站） | P2 |
+| `FR-ATTACH-09` | 未引用附件检测：列出 Vault 内未被任何笔记引用的附件，支持批量删除（进回收站）。**引用口径（D-73）**：同时包含 `link` 表 wikilink/embed 与标准 Markdown inline 图片/链接（`![alt](dest)` / `[x](dest)`；引用式链接、HTML `<img>/<a>`、autolink 尚未识别） | P2 |
 | `FR-ATTACH-10` | 附件在文件树中与笔记视觉区分（图标不同） | P0 |
-| `FR-ATTACH-11` | **远程资源限制**：Markdown 中的远程 URL 图片（`http(s)://...`）**应用内始终不加载**，显示占位符与来源域名；用户点击占位符时**交由系统默认浏览器打开该 URL**（复用 shell:allow-open 的 https 白名单），应用进程自身不发起任何请求（保 AC-SEC-03 的零网络请求） | P0 |
+| `FR-ATTACH-11` | **远程资源限制**：Markdown 中的远程 URL 图片（`http(s)://...`）**应用内始终不加载**，显示占位符与来源域名；用户点击占位符时**交由系统默认浏览器打开该 URL**（经 Rust 侧 `open_external` 的 http/https/mailto 白名单；前端能力仅保留 `shell:allow-open` 的 `https://**`/`mailto:**`，不授予 opener 权限），应用进程自身不发起任何请求（保 AC-SEC-03 的零网络请求） | P0 |
 | `FR-ATTACH-12` | 附件文件不进入全文搜索索引（仅文件名可被搜索到） | P0 |
 
 #### 4.8.2 验收标准
@@ -1265,7 +1273,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 **AC-ATTACH-01｜粘贴图片**
 - Given 剪贴板中有一张 2MB 的 PNG 图片，附件目录设置为 `attachments/`
 - When 用户在编辑器中执行粘贴
-- Then `attachments/` 下生成命名规范的 PNG 文件；编辑器光标处插入 `![[Pasted image <时间戳>.png]]`；阅读态能正确显示该图片
+- Then `attachments/` 下生成命名规范的 PNG 文件（`Pasted image <毫秒时间戳>.<ext>`）；编辑器光标处插入 `![[attachments/Pasted image <毫秒时间戳>.png]]`（引用目标为相对当前笔记的 Vault 相对路径；按附件目录策略可为 `attachments/…` 或同目录/`<笔记名>.assets/…`）；阅读态能正确显示该图片。**2026-12-30 文本口径回写（D-73）**：此前写作 `![[Pasted image <时间戳>.png]]`，与实现不一致
 
 **AC-ATTACH-02｜同名不覆盖**
 - Given `attachments/` 下已存在 `diagram.png`（内容 A）
@@ -1310,7 +1318,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 **AC-PALETTE-02｜上下文过滤**
 - Given 当前焦点在图谱视图（无笔记打开）
 - When 用户唤起命令面板
-- Then 「保存笔记」等编辑器专属命令置灰并提示「当前无打开的笔记」；「导出图谱」等图谱相关命令可用
+- Then 「保存笔记」等编辑器专属命令置灰并提示「当前无打开的笔记」；图谱相关命令（打开知识图谱、刷新图谱等真实已实现命令）可用。**2026-12-30 口径回写（D-73）**：原「导出图谱」无需求/命令，改用真实图谱命令验收
 
 ---
 
@@ -1428,6 +1436,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | 文件与链接 | 链接改写模式（预览确认/自动） | 预览确认 | Vault |
 | 文件与链接 | 新建链接默认格式（最短路径/完整路径） | 最短路径 | Vault |
 | 文件与链接 | 显示隐藏文件 | 关 | Vault |
+| 文件与链接 | 启动时恢复上次知识库（`vault.restore_last`；默认开，关闭后下次启动不自动恢复；即时写偏好） | 开 | 全局 |
 | 搜索 | 搜索防抖 | 200ms | 全局 |
 | 搜索 | 默认匹配模式（AND/OR） | AND | 全局 |
 | 搜索 | 结果默认排序 | 相关度 | 全局 |
@@ -1444,6 +1453,8 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | 更新 | 更新通道 | stable | 全局 |
 | 索引 | 索引线程数 | CPU 核数 - 1 | 全局 |
 | 索引 | 单文件大小上限（超出跳过并警告） | 5MB | 全局 |
+
+> **设置项统计（2026-12-30，D-73）**：§4.11.3 + 「关于」只读共 **39 项**（可配置 35 项 + 关于 4 项只读），分布在 **9 个分类**（编辑器、外观、文件与链接、搜索、图谱、回收站、更新、索引、关于）；其中已接入（wired）**15 项**（`editor.autosaveDelayMs`、`appearance.theme/editorFontSize/zoomPercent`、`files.attachmentPolicy/attachmentDir/showHidden`、`vault.restore_last`、`graph.hops/nodeThreshold/colorBy/showOrphans/showDangling`、`trash.expireDays/autoExpire`）。设置搜索/单项与全部恢复默认/JSON 导入导出见 D-73；未接入项去向：files 3 + search 4 → M8，index 2 → M9，其余见 D-59/D-67。
 
 ---
 
@@ -1527,7 +1538,7 @@ FTS5 默认 `unicode61` 分词器按 Unicode 词边界切分，**对中文不分
 | `IPC-03` | 全部 Command **必须**返回 `Result<T, AppError>`。成功时 `T` 为业务数据，失败时为 §5.2 定义的错误结构 |
 | `IPC-04` | 路径参数一律使用**相对 Vault 根**的路径（`/` 分隔）。Rust 侧**必须**对每个路径参数执行安全校验（SEC-02） |
 | `IPC-05` | 单个 Command 的响应体**不得**超过 4MB。大批量数据必须分页或流式（通过事件推送） |
-| `IPC-06` | 全部 Command 在 Tauri Capabilities 中显式声明。**禁止**使用 `core:default` 之外的通配权限；**禁止**授予 `fs:allow-*` 全量文件权限（对应 AC-01） |
+| `IPC-06` | 全部 Command 在 Tauri Capabilities 中显式声明。**禁止**使用 `core:default`、`opener:*` 等会夹带额外能力的默认集或通配权限；只允许显式最小权限；**禁止**授予 `fs:allow-*` 全量文件权限（对应 AC-01、AC-SEC-02；D-73） |
 
 ### 5.2 统一错误结构
 
@@ -1582,7 +1593,7 @@ interface KpError {
 
 ### 5.3 Command 清单
 
-共 **72** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
+共 **74** 个 Command，按域分组。标注 ⚠️ 的为**写操作**，需施加额外的确认与审计（见 SEC-05）。
 
 #### 5.3.1 Vault 域（9）
 
@@ -1605,7 +1616,7 @@ interface KpError {
 | `file_tree` | `{ parent_rel_path?, include_hidden? }` | `FileNode[]` | **单层**子节点（虚拟滚动数据源，逐层展开）。**禁止**一次返回全量树，避免单响应超过 IPC-05 的 4MB 上限 |
 | `file_list_dir` | `{ rel_path }` | `FileNode[]` | 单层目录列表（懒加载用） |
 | `note_read` | `{ rel_path }` | `NoteContent` | 读取笔记全文 |
-| `note_write` ⚠️ | `{ rel_path, content, base_mtime? }` | `WriteResult` | 原子写入（`base_mtime` 用于冲突检测） |
+| `note_write` ⚠️ | `{ rel_path, content, base_mtime?, backup_existing? }` | `WriteResult` | 原子写入（`base_mtime` 用于冲突检测）。**D-71**：`backupExisting?: boolean` 默认 `false`；为 `true` 且目标已存在时，写入前把当前磁盘原文件备份到 `.knowlpad/backup/conflict-<timestamp>[-N]/<相对路径>`，备份失败拒绝覆盖（`keepMine` 冲突解决走此路径） |
 | `note_create` ⚠️ | `{ rel_path, content?, on_conflict }` | `WriteResult` | 新建笔记 |
 | `file_rename` ⚠️ | `{ from, to, on_conflict }` | `RenameResult` | 重命名（不含链接改写） |
 | `file_move` ⚠️ | `{ from, to, on_conflict }` | `RenameResult` | 移动 |
@@ -1616,7 +1627,7 @@ interface KpError {
 | `file_validate_name` | `{ name }` | `ValidationResult` | 文件名合法性校验 |
 | `attachment_import` ⚠️ | `{ source, target_dir?, on_conflict? }` | `ImportResult` | 导入外部文件为附件（`source` 是用户授权的 Vault 外绝对路径，属 SEC-02 的明示例外） |
 | `attachment_paste_image` ⚠️ | `{ bytes_b64, ext, target_dir? }` | `ImportResult` | 剪贴板图片落盘 |
-| `attachment_unreferenced_list` | — | `AttachmentUnreferencedItem[]` | 未被任何笔记链接的附件清单（FR-ATTACH-09；M6 补，见 D-58） |
+| `attachment_unreferenced_list` | — | `AttachmentUnreferencedItem[]` | 未被任何笔记引用的附件清单（FR-ATTACH-09；M6 补 D-58）。**D-73**：排除 `link` 表引用 **及** 标准 Markdown inline 图片/链接引用（`![alt](dest)` / `[x](dest)`；按笔记目录解析→Vault 根回退、`#`/`?` 截断、%XX 解码、平台大小写折叠；跳过代码/frontmatter/HTML 注释；忽略远程/协议/锚点；引用式链接、HTML `<img>/<a>`、autolink 暂不识别） |
 | `attachment_search_by_name` | `{ query }` | `AttachmentUnreferencedItem[]` | 仅按附件**文件名**做大小写不敏感子串搜索（FR-ATTACH-12；M6 补，见 D-64）；最多 50 条，不读正文、不写 note_fts |
 | `attachment_open` | `{ rel_path }` | `null` | 用系统默认程序打开 Vault 内附件（FR-ATTACH-07 的 PDF 出口；M6-5 补，见 D-62）；应用自身不发网络请求 |
 
@@ -1645,19 +1656,22 @@ interface KpError {
 - `on_conflict`：缺省 `renameNew`；`cancel` 遇到同名立刻返回 `E_FILE_EXISTS`；**不接受 `overwrite`**（FR-ATTACH-05 的 P0“不得覆盖已有附件”）。`source` 只允许用户拖入/选择的外部文件：必须存在且为普通文件；仅作为读取来源，**绝不允许作为写入目标**。
 - `attachment_paste_image.ext`：不带点的小写扩展名，只接受 `png`/`jpg`/`jpeg`/`gif`/`webp`/`bmp`；`bytes_b64` 是 base64，解码失败或超过附件大小上限返回无副作用错误；内容须通过魔数校验，不可用 `svg` 粘贴。
 - 同名自动编号：`<stem> 1.<ext>`、`<stem> 2.<ext>`…（`stem` 为原文件名去扩展名）；已有任一目标文件存在就递增，**不得覆盖**；最终路径以 `ImportResult.relPath` 为准。
-- `attachment_unreferenced_list`：只列 `deleted=0 AND kind<>note` 的文件，且没有任何 `link`（`dst_file_id=<id>` 且 `status<>'ambiguous'`）引用它；返回按 `relPath` 升序。批量删除前端逐个调用既有 `file_delete`（回收站归 M7，见 D-61）。
+- `attachment_unreferenced_list`：只列 `deleted=0 AND kind<>note` 的文件，且没有任何 `link`（`dst_file_id=<id>` 且 `status<>'ambiguous'`）引用它，并且未被任何笔记正文的标准 Markdown inline 引用命中（**D-73**；笔记目录解析→Vault 根回退、去 `#`/`?`、%XX 解码、平台大小写折叠；跳过代码/frontmatter/HTML 注释；忽略 http/https/data/mailto/file/# 等）；返回按 `relPath` 升序。批量删除前端逐个调用既有 `file_delete`（回收站归 M7，见 D-61）。
+- **附件大小上限（P1-06 / D-73）**：`attachment_import` 与 `attachment_paste_image` 共用单文件 **20MB** 上限；超限在读取/落盘前拒绝（有界读取最多读「上限+1」字节，不整文件读入、不落盘、不消耗同名编号、不改动目标目录），当前错误码为 `E_IO_FAILURE`（文案含文件名与上限；未改用 `E_FILE_TOO_LARGE`，登记技术方案 DEBT-54）。
 
 #### 5.3.3 链接改写域（5）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `link_rewrite_preview` | `{ from_ref, to_ref, rename? }` | `RewritePreview` | 预览将改写的文件与处数（FR-FILE-21）。`rename: { from, to }` 时冻结改名规格，供执行阶段与改写合并为同一次可回滚操作 |
-| `link_rewrite_apply` ⚠️ | `{ preview_id, rename? }` | `RewriteResult` | 执行改写（全有或全无）。传入 `rename: { from, to }` 时，**重命名与链接改写属于同一次可回滚操作**（FR-FILE-22、NFR-REL-04） |
+| `link_rewrite_preview` | `{ from_ref, to_ref, rename? }` | `RewritePreview` | 预览将改写的文件与处数（FR-FILE-21）。`rename: { from, to }`：`from`/`to` 为 Vault 相对文件或目录路径；预览执行 PathGuard、受保护目录、源存在、目标不存在（拒绝覆盖）、目录不得移入自身等校验；成功后**冻结改名规格**（D-72） |
+| `link_rewrite_apply` ⚠️ | `{ preview_id, rename? }` | `RewriteResult` | 执行改写（全有或全无）。`rename` 传入时必须与预览冻结规格一致，否则拒绝且磁盘零改动；省略则按冻结规格执行；**重命名/移动与链接改写属于同一次可回滚操作**（FR-FILE-22、NFR-REL-04；D-72） |
 | `link_format_preview` | `{ target_format }` | `LinkFormatPreview` | 只读预览（FR-LINK-23）：把全库可安全转换的 wikilink/embed 切到 `shortest` 或 `fullRelative`；歧义/悬空/锚点/同名候选跳过并列入 skipped，确认用既有 `link_rewrite_apply(preview_id)`（备份/回滚同源） |
 | `link_rewrite_rollback` ⚠️ | `{ operation_id }` | `null` | 从备份回滚指定操作 |
 | `tag_rename_apply` ⚠️ | `{ from_tag, to_tag, preview_id }` | `RewriteResult` | 标签批量重命名（FR-TAG-07） |
 
 > **FR-LINK-23（2026-12-26，M7）**：`LinkFormatPreview` = `previewId`、`targetFormat`（`shortest` | `fullRelative`）、`fileCount`、`spanCount`、`edits`、`skipped`、`createdAtMs`。只读预览后复用 `link_rewrite_apply(previewId)` 与 `link_rewrite_rollback(operationId)`；`targetFormat` 为完整相对路径时生成 `folder/note`（不写 .md），最短形式为唯一可裁决的同名文件（歧义/悬空/锚点/同名候选一律跳过并报告，不猜）。
+>
+> **链接改名/移动语义（2026-12-30，D-72）**：计划按索引 `link` 表（`status='resolved'` 且 `dst_file_id` 命中受影响文件）构造 old→new `target_ref`，保留锚点/别名/嵌入，不误改同名他文或别名引用；目录移动/改名递归；失败回滚，回滚先恢复链接再安全撤销改名。代码块保护覆盖围栏、4 空格/Tab 缩进、行内代码、BOM frontmatter 与跨行 HTML 注释。文件树右键/拖拽改名移动统一走 `RenameRewriteDialog`（预览→确认→apply/rollback；取消零改动；0 链接可改名；文件夹递归；附件仍直接 `file_rename`/`file_move`）；`RewriteConfirmDialog` 收敛为纯批量改写（不再同时改名）。`FR-FILE-27`（>100 处进度/执行中取消）未实现，正式顺延 **M8**（当前有预览计数/skipped、执行前取消、成功后回滚）。
 
 #### 5.3.4 搜索域（6）
 
@@ -1916,14 +1930,14 @@ interface KpError {
 | 结构 | 字段（IPC 键） | 说明 |
 | --- | --- | --- |
 | `TrashItem` | `trashId`、`originalRelPath`、`deletedAtMs`、`isDir`、`sizeBytes`、`childCount` | `trashId` 为 manifest 中跨重启稳定的不透明 ID；`originalRelPath` 已规范化为 `/` 分隔的 Vault 相对路径；`sizeBytes` 对文件为字节数、对目录为递归常规文件字节和（不跟随符号链接）；`childCount` 对目录为后代条目数、文件为 0 |
-| `TrashPage` | `items: TrashItem[]`、`total`、`page`、`pageSize`、`warnings: string[]` | `page` 1-based，`pageSize` 固定 50；`total` 为全部可解析条目数；按 `deletedAtMs` 降序、`trashId` 升序；`warnings` 报告被跳过的损坏/截断行（只含行号等非正文信息，不静默） |
-| `RestoreConflictPolicy` | `"fail" \| "renameNew" \| { targetDir: string }` | `fail`：原路径存在即 `E_TRASH_RESTORE_CONFLICT`（缺省）；`renameNew`：原目录内自动选第一个未占用的 `<stem> N.<ext>`；`{ targetDir }`：恢复到指定 Vault 相对目录（保留原名），目标仍被占用也返回 `E_TRASH_RESTORE_CONFLICT`。**任何分支都不覆盖已有文件**，不提供 `overwrite` |
+| `TrashPage` | `items: TrashItem[]`、`total`、`page`、`pageSize`、`warnings: string[]` | `page` 1-based，`pageSize` 固定 50；`total` 为全部可解析条目数；按 `deletedAtMs` 降序、`trashId` 升序；`warnings` 报告被跳过的损坏/截断行（只含行号等非正文信息，不静默）。**D-73**：`total > 200` 时 UI 对当前页 50 条启用定高窗口化（行高 56px、overscan 4、默认视口 400px），分页仍 50/页 |
+| `RestoreConflictPolicy` | `"fail" \| "renameNew" \| { targetDir: string }` | `fail`：原路径存在即 `E_TRASH_RESTORE_CONFLICT`（缺省）；`renameNew`：原目录内自动选第一个未占用的 `<stem> N.<ext>`；`{ targetDir }`：恢复到指定 Vault 相对目录（保留原名），目标仍被占用也返回 `E_TRASH_RESTORE_CONFLICT`；**D-73**：`targetDir` 命中 `.knowlpad` / `.obsidian` / `.git` 等受保护目录（大小写不敏感）返回 `E_PATH_ESCAPE_DENY`。**任何分支都不覆盖已有文件**，不提供 `overwrite` |
 | `RestoreResult` | `relPath`、`renamed` | 恢复后的最终 Vault 相对路径；`renamed=true` 表示因 `renameNew` 改了文件名 |
 | `EmptyResult` | `deletedCount` | 本次清空并永久删除的回收站条目数（0 表示空回收站，幂等） |
 | `CleanupResult` | `deletedCount`、`keptCount` | 本次过期清理永久删除的条目数、未过期保留的条目数（禁用自动过期时均为 0） |
 | `TrashProgress` | `operationId`、`phase`、`done`、`total` | `kp://trash/progress` 载荷；`phase ∈ {moving, rollingBack}`，`done/total` 按本次批作业的子项计；`operationId` 由调用方生成（1–128 个 ASCII `[A-Za-z0-9_-]`，活动作业内唯一），非法/重复时不启动作业并返回可见错误 |
 
-- 恢复冲突：原路径被占用时 `E_TRASH_RESTORE_CONFLICT`（§5.2）；前端按结果给「恢复为新名称」「恢复到其他位置」「取消」三选项。`targetDir` 为 Vault 相对目录（空串=根），必须是已存在目录并过 SEC-02 路径守卫。
+- 恢复冲突：原路径被占用时 `E_TRASH_RESTORE_CONFLICT`（§5.2）；前端按结果给「恢复为新名称」「恢复到其他位置」「取消」三选项。`targetDir` 为 Vault 相对目录（空串=根），必须是已存在目录并过 SEC-02 路径守卫，且不得指向 `.knowlpad`/`.obsidian`/`.git` 等受保护目录（`E_PATH_ESCAPE_DENY`；D-73）。
 - 批删除：`trash_delete_batch` 只对大目录/多文件的可取消场景使用，单文件仍可走 `file_delete`；取消请求必须停止继续移入，把已移入项全部恢复到原路径并保持原字节后再返回 `null`，失败的恢复返回 `E_*` 且不得冒充取消成功。进度事件只作 UI 提示，最终结果以命令返回为准。
 
 **索引域的返回结构**（勘误 **D-18** 的索引域部分，2026-10-05 补齐；文件域见 §5.3.2.1）：
@@ -1935,7 +1949,7 @@ interface KpError {
 | `SignatureInfo` | `expected: SignatureParts`、`stored: SignatureParts \| null`、`matched: boolean`、`reason: string \| null` | 诊断用：`stored` 为 null 表示索引库未记录签名（首次打开或未完成），一律按「不可信即重建」处理 |
 | `SignatureParts` | `schemaVersion`、`parserVersion`、`tokenizerVersion`、`tokenizerDictHash`、`vaultRoot`、`digest` | 签名六要素；`digest` 为规范化拼接后的 SHA-256 |
 
-#### 5.3.9 设置与系统域（6）
+#### 5.3.9 设置与系统域（8）
 
 | Command | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
@@ -1943,10 +1957,24 @@ interface KpError {
 | `preference_set` ⚠️ | `{ entries }` | `null` | 批量写入偏好 |
 | `vault_state_get` | `{ keys? }` | `Record<string, unknown>` | 读取**当前 Vault** 的界面状态（文件树展开、滚动位置等；**勘误 D-13 补齐**） |
 | `vault_state_set` ⚠️ | `{ entries }` | `null` | 批量写入当前 Vault 的界面状态（界面防抖后调用） |
-| `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`）。**DEBT-41（2026-12-27）**：追加 `globalDbDegraded` / `globalDbDegradedReason` —— 启动有界等待耗尽后的非模态降级提示（正常启动恒 false/缺省） |
+| `system_info` | — | `SystemInfo` | 平台、版本、路径信息（关于页）。**2026-10-21（DEBT-20）**：返回值追加 `globalDbRebuilt` / `globalDbBackup` / `globalDbReason` —— 全局库损坏后**重建**时的一次性告知（正常启动恒 `false`/缺省；见技术方案 §13.2 `DEBT-20`、需求 `FR-GLOBAL-01`）。**DEBT-41（2026-12-27）**：追加 `globalDbDegraded` / `globalDbDegradedReason` —— 启动有界等待耗尽后的非模态降级提示（正常启动恒 false/缺省）。**2026-12-30（D-71）**：追加 `lastVaultUnavailable`（见下形状），启动恢复上次 Vault 失败时由 `system_info` 透出给欢迎页 |
 | `open_external` | `{ url }` | `null` | 用**系统浏览器**打开经白名单校验的外部 URL（仅 `http` / `https` / `mailto`；非法 scheme ⇒ `E_*` 拒绝）。**应用内不发起网络请求**（E2 远程图片占位点击；SEC-07 / SEC-08；勘误 **D-47** 补齐契约） |
+| `internal_data_preview` | — | `InternalDataPreview` | 只读预检（FR-SIG-04 / P0-10 / D-73）：返回删除 `.knowlpad/` 前待删的回收站条目数、备份文件数与合计 |
+| `internal_data_reset` ⚠️ | — | `VaultInfo` | 关闭当前 Vault → 删除整个 `.knowlpad/`（含回收站实体与备份，不可恢复；Markdown 笔记不动）→ 重建/重新打开并后台对账；UI 必须二次确认并展示 `internal_data_preview` 计数（D-73） |
 
-> **统计核对**：9 + 17 + 5 + 6 + 11 + 6 + 5 + 7 + 6 = **72** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项，`link_format_preview` 为 FR-LINK-23（M7）补齐项）。其中标注 ⚠️ 的写操作共 **27** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 2（4+8+3+2+1+1+1+5+2 = 27）。
+**`InternalDataPreview`（`internal_data_preview` 返回，D-73）**：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `trashItems` | `number` | 回收站清单中可解析条目数（与 `trash_list.total` 同口径） |
+| `backupEntries` | `number` | `.knowlpad/backup/` 下普通文件递归计数（不跟随符号链接；读目录失败按 0 计） |
+| `totalEntries` | `number` | 合计待删条目数 = `trashItems + backupEntries` |
+
+**`SystemInfo` 增补（D-71）**：`lastVaultUnavailable: { vaultId: number, name: string, absPath: string, reason: "path_unavailable" | "open_failed", message: string } | null`；正常启动、未开启恢复或无记录时为 `null`；启动恢复失败时由 `system_info` 一次性透出给欢迎页（用户重新定位 / 从列表移除 / 打开任意 Vault 成功后清除）。
+
+> **统计核对**：9 + 17 + 5 + 6 + 11 + 6 + 5 + 7 + 8 = **74** 个 Command（`vault_pin` 为勘误 D-10 补齐项，`vault_state_get/set` 为勘误 D-13 补齐项，`open_external` 为勘误 D-47 补齐项，`attachment_unreferenced_list` 为 M6 勘误 D-58 补齐项，`attachment_open` 为 M6 勘误 D-62 补齐项，`tag_delete_preview` 为 M6 勘误 D-63 补齐项，`attachment_search_by_name` 为 M6 勘误 D-64 补齐项，`link_unlinked_mentions` / `link_unlinked_convert_preview` 为 M6 勘误 D-65 补齐项，`trash_delete_batch` / `trash_delete_cancel` 为 M7 勘误 D-68 补齐项，`link_format_preview` 为 FR-LINK-23（M7）补齐项，`internal_data_preview` / `internal_data_reset` 为 2026-12-30 整改 D-73 补齐项）。其中标注 ⚠️ 的写操作共 **28** 个，分域为：Vault 域 4、文件域 8、链接改写域 3、搜索域 2、链接与图谱域 1、标签域 1、索引域 1、回收站域 5、设置与系统域 3（4+8+3+2+1+1+1+5+3 = 28）。
+
+> **设置面板「本地数据（危险操作）」UI 区（2026-12-30，D-73 / FR-SIG-04）**：位于设置面板底部，**不是 catalog 分类、不计入 9 类/39 项设置**；打开时调用 `internal_data_preview` 展示回收站/备份/合计计数，警示删除 `.knowlpad/` 会永久丢失回收站实体与备份（Markdown 正文不受影响）；「删除本地数据并重建…」只打开二次确认（展示同样的计数），取消不调用 reset、不删除；确认后调用 `internal_data_reset`，成功后更新当前 Vault、刷新计数并通知布局层刷新文件树/回收站视图；失败可见错误。
 
 ### 5.4 事件清单
 
@@ -2035,7 +2063,7 @@ interface KpError {
 | 约束 ID | 内容 |
 | --- | --- |
 | `PERF-01` | **主线程零阻塞**：任何单次 IPC 处理耗时可能 > 16ms 的操作必须移至异步任务，并通过事件推送进度（对应原则 P-3、AC-04；16ms 为一帧预算，> 50ms 的阻塞即红线 R-08 违规） |
-| `PERF-02` | **虚拟化强制**：文件树、搜索结果、反链列表、回收站列表、标签笔记列表在数据量 > 200 项时**必须**启用虚拟滚动 |
+| `PERF-02` | **虚拟化强制**：文件树、搜索结果、反链列表、回收站列表、标签笔记列表在数据量 > 200 项时**必须**启用虚拟滚动。**回收站口径（D-73）**：`TrashPage.pageSize` 固定 50；`total > 200` 时对当前页 50 条启用定高窗口化（行高 56px、overscan 4、默认视口 400px；`data-testid=trash-scroll` 上 `data-virtualized=true`），分页仍 50/页，不一次性渲染 200+ 条 |
 | `PERF-03` | **懒加载**：图谱视图、设置面板、回收站视图采用路由级懒加载，不计入冷启动关键路径 |
 | `PERF-04` | **索引并发**：全量索引使用工作线程池（默认 CPU 核数 - 1，可配置），文件解析并行、DB 写入串行（避免 SQLite 写锁竞争） |
 | `PERF-05` | **批量事务**：索引写入按批提交（默认每 200 文件或每 500ms），禁止逐条 `INSERT` 各自开事务 |
@@ -2062,6 +2090,10 @@ interface KpError {
 | `NFR-PERF-13` 常驻内存 | 采样窗口开始 | 采样窗口结束 | **进程树合计**（主进程 + WebView2/WebKit 子进程）；含编辑器打开 5 篇的场景 | 窗口内的末次与峰值 RSS |
 | `NFR-PERF-14` 空闲态 CPU | 无操作 30 秒后 | 采样窗口结束 | **进程树合计** CPU 时间 ÷ 墙钟 ÷ 核数 | 同一采样窗口 |
 | `NFR-PERF-12` 全局图谱渲染 | 用户触发打开全局图谱（发出 `graph_full`） | cytoscape 的 `layoutstop` 且节点/边已完成可见渲染 | 含 `graph_full` IPC、图谱组装与布局；**冷开**含首次懒加载 chunk 的加载，**热开**不含；不含触发前已有的工作区启动 | `release` 端到端，连续 ≥30 次取 P95；冷开与热开都记录，**判定用冷开**；标准库（≤3000 节点）<1s；大库/压力库不要求整图渲染，验 FR-GRAPH-09 降级提示（D-67） |
+
+> **2026-12-30 P1-05 回写（D-75）**：M5 仅完成后端下界（release 同档 6/62ms、stress 108ms；scope=backend，不含 IPC/前端）；2026-12-30 新增 `scripts/perf-nfr04-search-e2e.mjs`（CDP 真机 UI，起点=防抖结束，止点=结果 DOM+两次 rAF），**debug 诊断**：standard 3000 篇 wide P50 58.3ms/P95 64.9ms/max 111.3ms（n=30）、narrow P50 14.8/P95 16.6ms；按 D-49 debug 不作判定。**正式端到端判定顺延 M9**（release 测量构建；standard P95<100ms/large<200ms/stress<500ms；记录 exe/commit/dirty/时间/机器 provenance）；`AC-SEARCH-03` 的每键 <50ms 端到端测量同归 M9。
+>
+> **2026-12-30 P1-05 回写（NFR-PERF-12，D-75）**：现有 cold30 P95=935.1ms（2026-12-18，非基准机）及同批 16 份 M6 graph 证据均无 exe/hash/commit/dirty/machine provenance，无法追溯至最终构建；作为历史同机测量保留，不回溯补写，M6 结论不改写。测量脚本已补 provenance（exe sha256/bytes、commit/dirty、measuredAt、machine；新 debug 实测 exe sha256 `EFAE2928…`、commit `06d0a69`、dirty）；正式判定需基准/同档机 release 测量构建复测并记录 provenance，**M9** 接收；图谱后 RSS 同进程观察可 **M8** 先做。
 
 **关于 `NFR-PERF-10` 不含持久化的理由**（这是本次裁定的核心）：
 
@@ -2106,6 +2138,8 @@ interface KpError {
 | `NFR-REL-10` | 长任务（索引、批量改写）必须支持取消，取消后系统处于一致状态 | P0 |
 
 > **回收站 manifest 的明示例外（D-68，2026-12-23）**：`.knowlpad/trash/manifest.json` 按 `FR-TRASH-02` 采用每行一条 JSON 对象的追加日志（追加、fsync、intent→移动→commit、启动幂等恢复、坏行逐条降级），不走本节「临时文件→fsync→rename→fsync 父目录」的整文件替换。该例外**仅限回收站清单**；笔记正文与其余写入仍守本节全部协议。Windows 无目录 fsync API 的平台差异与 `intent/commit` 恢复步骤由技术方案 §6.4 固定。
+>
+> **冲突覆盖备份（D-73 / 技术方案 DEBT-53，2026-12-30）**：`note_write(backupExisting=true)` 的冲突备份写入 `.knowlpad/backup/conflict-<timestamp>[-N]/<相对路径>`，当前**不自动淘汰**；其保留次数/期限与 `NFR-REL-05` 的关系待后续策略明确。删除本地数据前 `internal_data_preview` 会将其计入待删备份条目。
 
 #### 6.2.2 可靠性验收标准
 
@@ -2124,6 +2158,8 @@ interface KpError {
 - When 删除整个 `.knowlpad/` 目录，重新打开 Vault 并完成索引
 - Then 重建后的全部数据与基线**逐项一致**（链接数、标签树与计数、标题数、任意 100 个查询的搜索结果集完全相同）
 - And 该断言以**回收站为空**为前提；回收站内项目在删除 `.knowlpad/` 时一并消失，测试需分别覆盖两种前提
+
+> **2026-12-30 P1-05 补证（D-75）**：`index_reliability_tests.rs` 5 条 `ac_rel_03_*` 通过；100 查询改为比对命令层完整 `SearchResultPage`（total/items/relPath/顺序/score/hitCount/片段），实测 84/100 命中、182 条目、184 片段，重建前后全等；快照补 `link.ambiguous_candidates`（夹具实测 `[1,2]`）、`file_tag.source/explicit`、`file.mtime_ms`、`note_fts` 及 meta 确定性键；删除整个 `.knowlpad` 的回收站为空/非空两前提均测（非空：真实 trash manifest+实体+备份，`internal_data_preview_impl` 断言计数 1+1=2→0；活数据重建前后逐项一致）。
 
 **AC-REL-04｜磁盘满处理**
 - Given 磁盘剩余空间不足以完成写入（通过测试环境模拟）
@@ -2147,8 +2183,8 @@ interface KpError {
 
 | # | 威胁 | 攻击向量 | 影响 | 防护措施 | 需求 ID |
 | --- | --- | --- | --- | --- | --- |
-| T-01 | **Markdown 存储型 XSS** | 用户在笔记中写入 `<script>`、`onerror` 等，渲染时执行 | 在 Webview 内执行任意 JS，可读取已加载的笔记内容 | markdown-it 输出经 DOMPurify 3.4.17 净化；禁用 `setConfig()` | SEC-01 |
-| T-02 | **DOMPurify 配置绕过** | 使用 `setConfig()` 持久化配置导致 clone-guard 被绕过（3.4.11 前的漏洞） | 净化失效，XSS 复活 | 锁定 3.4.17（≥ 3.4.11 即含修复）；禁止使用 `setConfig()`，配置逐次传参 | SEC-01 |
+| T-01 | **Markdown 存储型 XSS** | 用户在笔记中写入 `<script>`、`onerror` 等，渲染时执行 | 在 Webview 内执行任意 JS，可读取已加载的笔记内容 | markdown-it 输出经 DOMPurify 3.5.1 净化；禁用 `setConfig()` | SEC-01 |
+| T-02 | **DOMPurify 配置绕过** | 使用 `setConfig()` 持久化配置导致 clone-guard 被绕过（3.4.11 前的漏洞） | 净化失效，XSS 复活 | 锁定 3.5.1（≥ 3.4.11 即含修复）；禁止使用 `setConfig()`，配置逐次传参 | SEC-01 |
 | T-03 | **路径穿越** | 恶意构造的相对路径（`../../etc/passwd`）通过 IPC 传入 | 读写 Vault 外任意文件 | 全部路径经规范化 + 前缀校验 + 符号链接解析后校验 | SEC-02 |
 | T-04 | **符号链接逃逸** | Vault 内放置指向外部目录的符号链接，绕过路径前缀检查 | 读写 Vault 外文件 | 解析 canonical path 后重新校验是否仍在 Vault 内 | SEC-02 |
 | T-05 | **markdown-it DoS / ReDoS** | 特制 Markdown（linkify、smartquotes 二次复杂度）导致 CPU 飙升 | 软件无响应 | 锁定 markdown-it 15.0.3（已修复）；单文件大小上限；解析超时保护 | SEC-03 |
@@ -2171,11 +2207,11 @@ interface KpError {
 | --- | --- | --- | --- |
 | `SEC-01` | 全部由 Markdown 生成的 HTML **必须**经 `DOMPurify.sanitize()` 净化后才能进入 DOM。净化配置**必须**在每次调用时以参数传入，**禁止**使用 `DOMPurify.setConfig()`。白名单外标签与属性一律移除 | T-01, T-02 | P0 |
 | `SEC-02` | 全部接收路径参数的 Command **必须**执行路径安全校验：① 拒绝绝对路径（除 Vault 注册接口）② 规范化后校验仍在 Vault 根内 ③ 解析符号链接的 canonical path 后**再次**校验 ④ 拒绝含 `\0` 的路径。校验失败返回 `E_PATH_OUTSIDE_VAULT` 并记入日志 | T-03, T-04 | P0 |
-| `SEC-03` | 锁定 `markdown-it` ≥ 15.0.3、`Vite` ≥ 8.x、`DOMPurify` ≥ 3.4.12（**此为安全下限**，即修复对应漏洞的最低版本；当前实际锁定值见技术方案 §3.2.4，为 3.4.17）。单文件解析设置大小上限（默认 5MB）与超时保护（默认 10s），超限跳过并记录警告 | T-05, T-06, T-14 | P0 |
+| `SEC-03` | 锁定 `markdown-it` ≥ 15.0.3、`Vite` ≥ 8.x、`DOMPurify` ≥ 3.4.12（**此为安全下限**，即修复对应漏洞的最低版本；当前实际锁定值见技术方案 §3.2.4，为 3.5.1）。单文件解析设置大小上限（默认 5MB）与超时保护（默认 10s），超限跳过并记录警告 | T-05, T-06, T-14 | P0 |
 | `SEC-04` | 更新包**必须**通过签名验证（公钥固化于 `tauri.conf.json`）与 SHA-256 校验，任一失败即中止安装并删除下载文件。更新源**必须**为 HTTPS | T-08 | P0 |
-| `SEC-05` | Tauri Capabilities 采用最小权限白名单：仅授予本项目自定义 Command 与必需的 `core:` 能力（path、event、window、updater、dialog、shell-open）。**明确禁止** `fs:allow-*`、`shell:allow-execute`/`shell:allow-spawn`、`process:allow-exit` 等宽权限；`process:` 仅允许 `process:allow-restart`（更新后重启，见技术方案 §9.1.1） | T-10 | P0 |
+| `SEC-05` | Tauri Capabilities 采用**逐项最小权限白名单**（2026-12-30，D-73）：仅 `core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`、`process:allow-restart`、`shell:allow-open`（仅 `https://**` 与 `mailto:**`）。**明确禁止** `fs:allow-*`、`shell:allow-execute`/`shell:allow-spawn`、`process:allow-exit`、`core:default`、`core:path:default`、`core:window:default`、`core:webview:default`、`opener:*` 等宽权限或默认集；本地文件 reveal/附件打开/远程 URL 由 Rust 侧自定义 Command 调 opener 实现，不向前端授权。新增权限须先过 SEC-05/AC-SEC-02 复审（见技术方案 §9.1.1） | T-10 | P0 |
 | `SEC-06` | 依赖采用「**声明层面兼容、安装层面锁定**」策略：`package.json` 声明向后兼容范围，实际版本由 `pnpm-lock.yaml` 锁定；`Cargo.toml` 声明范围，`Cargo.lock` 锁定。**两个 lockfile 必须提交入库**，CI 与生产一律用 `pnpm install --frozen-lockfile`（禁止用会自行解析新版本的 `pnpm install` / `npm install`）。依赖升级为显式动作，lockfile 变更单独成 commit。CI 中执行 `pnpm audit --audit-level=high` 与 `cargo audit`，发现高危漏洞即构建失败（详见技术方案 §3.6.1） | T-09 | P0 |
-| `SEC-07` | Webview 导航拦截：应用内**禁止**导航至非 `tauri://` / `http://tauri.localhost` 的 URL。笔记中的外部链接一律调用系统默认浏览器打开（经 `shell:allow-open` 且限定 `https?://` 协议） | T-11 | P0 |
+| `SEC-07` | Webview 导航拦截：应用内**禁止**导航至非 `tauri://` / `http://tauri.localhost` 的 URL。笔记中的外部链接一律交系统默认浏览器打开：由 Rust 侧 `open_external` 白名单（`http`/`https`/`mailto`）承接；前端能力 `shell:allow-open` 仅保留 `https://**` 与 `mailto:**`，不授予 `opener:*`（D-73） | T-11 | P0 |
 | `SEC-08` | 远程资源在应用内**一律不加载**：Markdown 中的 `http(s)://` 图片渲染为占位符并显示完整域名；点击占位符由**系统默认浏览器**打开该 URL，应用进程不发起请求。`<img>` 标签设置 `referrerPolicy="no-referrer"` | T-07 | P0 |
 | `SEC-09` | 日志隐私：日志**禁止**记录笔记正文、frontmatter 内容、搜索查询词。允许记录：错误码、相对路径、操作类型、耗时、文件大小 | T-12 | P0 |
 | `SEC-10` | 索引签名包含 Vault 绝对路径（§3.5），签名不匹配即触发全量重建 | T-13 | P0 |
@@ -2196,7 +2232,7 @@ interface KpError {
 **AC-SEC-02｜Capabilities 最小权限审计**
 - Given 生产构建产物
 - When 检查 `tauri.conf.json` 与 capabilities 配置文件
-- Then 不含 `fs:allow-*`、`shell:allow-execute` 等宽权限；`process:` 仅含 `process:allow-restart`；`shell:allow-open` 限定 `https://` 与 `mailto:`（**不含** `http://` 与 `file://`）；本地文件「在文件管理器中显示」由**自定义 Command 在 Rust 侧**调用 opener 实现，不额外授予前端能力（AC-01）；CSP 的 `script-src` 无 `unsafe-inline`、`unsafe-eval`
+- Then 权限**精确等于** `core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`、`process:allow-restart`、`shell:allow-open`（仅 `https://**` 与 `mailto:**`）五项（D-73）：不含 `fs:allow-*`、`shell:allow-execute`、`process:allow-exit`、`core:default`、`core:path:default`、`core:window:default`、`core:webview:default`、`opener:*` 等宽权限或默认集；`shell:allow-open` 限定 `https://` 与 `mailto:`（**不含** `http://` 与 `file://`）；本地文件「在文件管理器中显示」/附件打开由**自定义 Command 在 Rust 侧**调用 opener 实现，不额外授予前端能力（AC-01）；CSP 的 `script-src` 无 `unsafe-inline`、`unsafe-eval`
 
 **AC-SEC-03｜零网络请求验证（隐私关键）**
 - Given 软件在完全隔离的网络监控环境运行，打开含 100 篇笔记（含远程图片链接）的 Vault，执行编辑、搜索、图谱、标签等全部常规操作 10 分钟
@@ -2368,8 +2404,8 @@ interface KpError {
 | --- | --- | --- | --- |
 | **单元测试** | Rust `domain/` 纯函数（解析器、分词、链接匹配、路径校验）；前端 `core/utils` 纯函数 | `cargo test` + `cargo llvm-cov` / `vitest` | Rust `domain/` 行覆盖率 ≥ 85%（`cargo llvm-cov`，门禁 6 强制，见技术方案 §11.1/DEBT-10）；前端 `core/utils` ≥ 90%（vitest 目录级阈值，见技术方案 §11.7.6） |
 | **组件测试** | Vue 组件渲染与交互 | `@vue/test-utils` + `vitest` | 核心组件（编辑器、文件树、搜索、反链面板）必测 |
-| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 72 个 Command 至少 1 个正向 + 1 个错误用例 |
-| **契约测试** | 前后端类型一致性（TS interface ↔ Rust struct） | 自动生成的类型比对脚本 | 100% Command 覆盖 |
+| **集成测试** | IPC Command 端到端（Rust 侧 + 真实临时 Vault） | `cargo test`（集成测试目录） | 全部 74 个 Command 至少 1 个正向 + 1 个错误用例 |
+| **契约测试** | 前后端命令名/参数键/返回结构字段/事件名双向一致 | `scripts/verify-ipc-contract.mjs` + `scripts/lib/ipc-contract-*.mjs` | 100% Command 覆盖（命令名+参数+返回；事件双向；`--self-test` 反例自检） |
 | **E2E 测试** | 关键用户旅程（打开 Vault → 编辑 → 链接 → 搜索 → 重命名改写 → 回收站恢复） | `tauri-driver` + `WebDriverIO` | §1.3 全部 10 个核心场景 |
 | **安全测试** | §6.3.3 全部 AC-SEC 用例（路径穿越、XSS、签名、零网络请求） | 自动化脚本 + 网络监控 | 100% 通过为发布门禁 |
 | **可靠性测试** | §6.2.2 断电/强杀一致性、索引重建一致性 | 故障注入脚本 | AC-REL-01~04 全通过为发布门禁 |
@@ -2407,7 +2443,7 @@ interface KpError {
 | 14 | 前端构建 + 完整性 | `pnpm build:verify`（校验 chunk 引用全部存在且无零字节产物） | 阻断 |
 | 15 | Rust domain 覆盖率 ≥ 85% | `cargo llvm-cov -p kp-domain --fail-under-lines 85` | 阻断（低于阈值） |
 | 16 | 路径封装检查 | `pnpm gate:path-encapsulation`（SEC PATH-02） | 阻断 |
-| 17 | IPC 契约一致性（TS↔Rust） | `node scripts/verify-ipc-contract.mjs`（TS 调用的命令名必须都存在同名 `#[tauri::command]`） | 阻断 |
+| 17 | IPC 契约一致性（TS↔Rust） | `node scripts/verify-ipc-contract.mjs`：命令名 + 参数键/结构体字段（扁平参数 vs `{ args }`，camelCase 对齐）+ 返回结构字段递归（含嵌套/untagged 联合/`callVoid`）+ 事件双向（Rust emit⊆PRD §5.4；未 emit 白名单；TS 监听名合法；TS `EMITTED_EVENT_NAMES`=Rust）+ FE-04 直接 `invoke` 检查；`--self-test` 15/15 反例自检（2026-12-30 增强，D-75） | 阻断 |
 
 ---
 
@@ -2420,13 +2456,13 @@ interface KpError {
 | 里程碑 | 目标 | 主要交付 | 阶段验收（DoD） |
 | --- | --- | --- | --- |
 | **M0 工程初始化** | 搭建可运行的空壳应用 | Tauri 2 + Vue 3 + TS 6 + Vite 8 脚手架；CI 流水线；Capabilities 最小权限配置；目录结构（§2.5）；错误类型与 IPC 封装骨架 | 三平台能启动空窗口；CI 全绿；`invoke` 一个 ping Command 往返成功 |
-| **M1 存储与 Vault** | 数据层地基 | 全局库/索引库 schema 与迁移；Vault 打开/创建/切换；路径安全校验（SEC-02）；原子写入协议（§6.2.1） | **AC-VAULT-02/03/04 全通过**；AC-VAULT-01 的**存储相关部分**（不修改第三方配置目录、`.knowlpad/` 正确创建、文件计数正确）；AC-REL-01 强杀一致性通过；路径穿越测试全拦截。⚠️ AC-VAULT-01 的**解析断言**与 **AC-VAULT-05** 顺延至 M3（见 D-08） |
-| **M2 文件树与基础编辑** | 能看能改 | 文件树（虚拟滚动）；文件 CRUD；`md-editor-v3` 集成；自动保存；多标签；**DOMPurify 净化管线就位**（SEC-01，安全关键特性不推迟） | AC-FILE-01~05 全通过；AC-EDITOR-01/02 通过；AC-FILE-06 与 AC-EDITOR-05/06 为**近似口径**（**勘误 D-17**） |
-| **M3 解析与索引引擎** | 知识网络的数据基础 | Markdown 解析器（§3.1 全部规则）；jieba 分词；FTS5；全量/增量索引；文件监听；索引签名 | AC-SEARCH-01/04；解析器测试集（附录 B）准确率 ≥ 99%；AC-REL-03 索引重建一致 |
-| **M4 链接与反链** | 核心差异化能力 | 反链/悬空/歧义/孤立**面板**；链接改写（预览+备份+原子+回滚）——**链接裁决本身在 M3 的索引阶段完成**（见勘误 D-20） | AC-LINK-01~05；AC-FILE-01/02（改写与回滚）全通过 |
+| **M1 存储与 Vault** | 数据层地基 | 全局库/索引库 schema 与迁移；Vault 打开/创建/切换；路径安全校验（SEC-02）；原子写入协议（§6.2.1） | **AC-VAULT-02/03/04 全通过**；AC-VAULT-01 的**存储相关部分**（不修改第三方配置目录、`.knowlpad/` 正确创建、文件计数正确）；AC-REL-01 强杀一致性通过；路径穿越测试全拦截。⚠️ AC-VAULT-01 的**解析断言**与 **AC-VAULT-05** 原顺延 M3（D-08），后由 **M5** 接收（D-25），已在 M5 验收（见 D-08 / D-25） |
+| **M2 文件树与基础编辑** | 能看能改 | 文件树（虚拟滚动）；文件 CRUD；`md-editor-v3` 集成；自动保存；多标签；**DOMPurify 净化管线就位**（SEC-01，安全关键特性不推迟） | AC-FILE-03~05 全通过；**AC-FILE-01/02 归 M4（链接改写与回滚；D-71 修正归属矛盾）**；AC-EDITOR-01 通过、AC-EDITOR-02 的自动保存部分通过（输入延迟 <50ms 顺延 **M8/NFR-PERF-07**）；AC-FILE-06 与 AC-EDITOR-05/06 为**近似口径**（**勘误 D-17**；AC-FILE-06 真机指标→**M9**，D-71） |
+| **M3 解析与索引引擎** | 知识网络的数据基础 | Markdown 解析器（§3.1 全部规则）；jieba 分词；FTS5；全量/增量索引；文件监听；索引签名 | AC-SEARCH-01/04；解析器测试集（附录 B）准确率 ≥ 99%；AC-REL-03 索引重建一致。2026-12-30 P1-05 补证：AC-REL-03 100 查询比对完整搜索结果集+回收站空/非空两前提；AC-FILE-07 显式 ≤3s（debug 9 轮实测 224–279ms）；见 D-75 |
+| **M4 链接与反链** | 核心差异化能力 | 反链/悬空/歧义/孤立**面板**；链接改写（预览+备份+原子+回滚）——**链接裁决本身在 M3 的索引阶段完成**（见勘误 D-20） | AC-LINK-01~05；AC-FILE-01/02（改写与回滚）全通过；2026-12-30 整改：AC-LINK-05、AC-FILE-01 混合/代码块、文件树改名/移动入口等已实施（D-72）；FR-FILE-27→M8 |
 | **M5 搜索与标签** | 检索能力完整 | 全文搜索 UI 与高级语法；快速打开；标签树与标签视图；标签重命名；**未链接提及（`FR-LINK-16`，P2；归属见勘误 D-26）**；**并接收 M1/M3 顺延的验收项**（见勘误 **D-25**：AC-VAULT-01 的解析断言、AC-VAULT-05、AC-REL-02、NFR-PERF-02/03/04/10/11/13/14、AC-SEARCH-01/04 严格阈值） | AC-SEARCH 全通过（**含 D-25 的接收清单**）；AC-TAG-01~04 全通过 — **2026-12-17 完成**：DoD 三项达标；NFR-13「编辑 5 篇」按 D-49 release+CDP 口径 481.6–485.8MB/峰值 491.4–496.2MB < 平台档 500MB（PRD 300 按 D-45 保留红；debug 峰值边界/余量 → DEBT-51）；证据/覆盖范围/顺延/挂账见 `docs/history/M5完成报告-2026-12-16.md`；NFR 判定口径 D-49；`FR-LINK-16` 与 `FR-LAYOUT`/`FR-PALETTE`/`FR-SET` 剩余子项顺延 D-50/D-52；`FR-EDITOR-20~24` 归属 M8（D-51） |
-| **M6 图谱与附件** | 可视化与多媒体 | cytoscape 全局/局部图谱；降级策略；附件导入/粘贴/渲染；远程资源限制 | AC-GRAPH-01~04；AC-ATTACH-01~03；性能 NFR-PERF-12 达标 | — **2026-12-23 完成**：D-67 收尾口径；见 `docs/history/M6完成报告-2026-12-23.md` |
-| **M7 安全加固与回收站** | 安全闭环 | CSP 加固；导航拦截；回收站完整流程；日志隐私；安全测试集；`FR-LINK-23`（P2 链接格式转换） | AC-SEC-02~04 全通过（**AC-SEC-05 归 M9，D-68**）；AC-TRASH-01~04 全通过 |
+| **M6 图谱与附件** | 可视化与多媒体 | cytoscape 全局/局部图谱；降级策略；附件导入/粘贴/渲染；远程资源限制 | AC-GRAPH-01~04；AC-ATTACH-01~03；性能 NFR-PERF-12 达标 | — **2026-12-23 完成**：D-67 收尾口径；见 `docs/history/M6完成报告-2026-12-23.md`。2026-12-30 复核整改：FR-SET-05/06/08、FR-ATTACH-09 标准 Markdown 引用、附件 20MB 上限等已实施并回写 D-73/DEBT-53/54；复核判定「有条件通过」。2026-12-30 P1-05 复算（D-75）：AC-GRAPH-04 主判据 JS heap 20→40 **+0.0745MB 通过**，RSS 运行内增长不宣称“不增长”；NFR-PERF-12 历史 cold30 无 provenance，正式判定→M9、RSS 观察→M8 |
+| **M7 安全加固与回收站** | 安全闭环 | CSP 加固；导航拦截；回收站完整流程；日志隐私；安全测试集；`FR-LINK-23`（P2 链接格式转换） | AC-SEC-02~04 全通过（**AC-SEC-05 归 M9，D-68**）；AC-TRASH-01~04 全通过。2026-12-30 复核整改：AC-SEC-02 能力最小集（D-73）已实施、caps-audit 30/30；最终判定待复评 |
 | **M8 编辑器正式版** | 编辑体验达成 | CodeMirror 6 替换 md-editor-v3；Live Preview；悬停预览；外部冲突处理；崩溃恢复（FR-EDITOR-33 / NFR-REL-06，D-68） | AC-EDITOR-01/03/04/07 通过；NFR-PERF-07 输入延迟达标 |
 | **M9 更新与发布** | 可交付 | 自动更新（签名+校验）；semantic-release；多平台打包；跨平台验收 | AC-UPDATE-01~05；**AC-SEC-05（更新签名验证，D-68）**；§6.4.1 三平台清单逐项通过 |
 | **M10 稳定版 V1.0** | 首个稳定版 | 全部 P0 完成；成功判据 SJ-01~06 全通过；文档齐备 | 发布 v1.0.0 |
@@ -2444,17 +2480,17 @@ interface KpError {
 | `FR-VAULT` | 12（8） | **M1** | §9.1 M1 行（Vault 打开/创建/切换；路径安全校验 SEC-02） |
 | `FR-STORAGE` | 4（3） | **M1** | §9.1 M1 行（全局库/索引库 schema 与迁移） |
 | `FR-SIG` | 4（3） | **M3** | §9.1 M3 行（索引签名） |
-| `FR-FILE` | 27（22） | **M2**（文件树与 CRUD）；`FR-FILE-21/22` 改写 → **M4**；命令可达性 → **M5**（已交付，DEBT-19）；**`FR-FILE-26` 拖拽（P1）→ M6**（2026-10-22 落位） | §9.1 M2/M4 行；`DEBT-19` |
+| `FR-FILE` | 27（22） | **M2**（文件树与 CRUD）；`FR-FILE-21/22` 改写 → **M4**；命令可达性 → **M5**（已交付，DEBT-19）；**`FR-FILE-26` 拖拽（P1）→ M6**（2026-10-22 落位）；**`FR-FILE-27`（>100 处进度/执行中取消）→ M8**（2026-12-30，D-72/D-74）；`FR-FILE-20/25` 文件树入口/目录递归已实施（D-72）；**AC-FILE-01/02 归 M4**（D-71 修正 D-17） | §9.1 M2/M4 行；`DEBT-19`；D-71/D-72/D-74 |
 | `FR-EDITOR` | 34（24） | **M2**（md-editor-v3、自动保存、多标签）；`FR-EDITOR-44`/`03` 高亮与 `FR-EDITOR-02/25/27`（P0）、`FR-EDITOR-30` → **M5**（2026-12-16 已交付；`FR-EDITOR-03` 真机目测通过；`FR-EDITOR-02` 的 Block ID 渲染余项 → M8，D-52）；**`FR-EDITOR-20~24`（wikilink/标签补全，P0/P1）→ M8**（2026-12-16 补落位，D-51、`DEBT-48`）；**`FR-EDITOR-29`（嵌入渲染，P1）→ M8**；正式版（CodeMirror 6 / Live Preview / 悬停预览）→ **M8**；**`FR-EDITOR-33`/`NFR-REL-06`（崩溃快照）→ M8（D-68）** | §9.1 M2/M8 行；勘误 **D-19**、**D-51**；`DEBT-18`/`DEBT-30`/`DEBT-34`/`DEBT-48` |
 | `FR-LINK` | 20（8） | **M3**（链接裁决本身，见勘误 D-20）；**M4**（反链/悬空/歧义/孤立面板与改写）；`FR-LINK-16`「未链接提及」（P2）→ **M6**（D-26 原判 M5，M5 未兑现；2026-10-22 改指 M6，**已由 M6 交付**）；**`FR-LINK-23` → M7（D-68）** | §9.1 M3/M4 行；勘误 D-20、**D-26**、**D-68** |
-| `FR-SEARCH` | 23（11） | **M3**（jieba 分词 / FTS5 / 索引）；**M5**（全文搜索 UI 与高级语法）；**`FR-SEARCH-30/31`（编辑器内查找/替换，P0）→ M5 已交付（批次 10；2026-11-15 冒烟 10.1–10.7 通过）**；`FR-SEARCH-07` 持久高亮/预览定位余项 → M8（D-52）、**`FR-SEARCH-10`（搜索历史，P1）→ M6** | §9.1 M3/M5 行；2026-10-22 落位；`DEBT-47` |
+| `FR-SEARCH` | 23（11） | **M3**（jieba 分词 / FTS5 / 索引）；**M5**（全文搜索 UI 与高级语法）；**`FR-SEARCH-30/31`（编辑器内查找/替换，P0）→ M5 已交付（批次 10；2026-11-29 运行/11-15 测试包的历史冒烟 10.1–10.7 通过）**；`FR-SEARCH-07` 持久高亮/预览定位余项 → M8（D-52）；**`FR-SEARCH-10`（搜索历史，P1）→ M6（已交付；D-73）** | §9.1 M3/M5 行；2026-10-22 落位；`DEBT-47` |
 | `FR-TAG` | 13（8） | **M5**（标签树 / 标签视图 / 标签重命名；`FR-TAG-05` 的可点击跳转见 `DEBT-34`）；**`FR-TAG-11`（删除标签，P2）→ M6**（2026-10-22 落位） | §9.1 M5 行；`DEBT-34` |
 | `FR-PALETTE` | 10（6） | **M5**（P0 已交付：16 条真实命令；**图谱命令 → M6**，P1/P2 子项 → M6，见 D-50） | 勘误 **D-19**、**D-50** |
 | `FR-LAYOUT` | 5（3） | **M5**（P0 部分：侧栏折叠/拖拽、Ribbon 真实入口、右侧面板显隐、窄屏折叠；**图谱入口、出链/标签/属性、标签页/滚动恢复 → M6（已交付）；回收站入口 → M7**，见 D-50/D-68） | 勘误 **D-19**、**D-50**、**D-68** |
-| `FR-SET` | 14（7） | **M5**（P0 部分：设置面板 10 分类含「关于」、主题/字号/缩放/自动保存/显示隐藏文件已接入）；M6 已交付图谱/附件/通用设置子集；**余项按 D-59/D-68 分流（回收站 2 项→M7、更新 3 项→M9、编辑器/外观→M8、索引等其他另定）** | 勘误 **D-19**、**D-50**、**D-59**、**D-68**；`DEBT-15`（作用域）/`DEBT-30`（防抖持久化）同期 |
+| `FR-SET` | 14（7） | **M5**（P0 部分：设置面板分类含「关于」、主题/字号/缩放/自动保存/显示隐藏文件已接入）；**M6（2026-12-30 整改后）**：图谱/附件设置、`FR-SET-05/06/08`、`FR-VAULT-06` 设置 UI（`vault.restore_last`）已实现；回收站 2 项→M7、更新 3 项→M9、编辑器/外观→M8；**无主 9 项：files 3 + search 4 → M8，index 2 → M9**（D-73/D-74） | 勘误 **D-19**、**D-50**、**D-59**、**D-68**、**D-71**、**D-73**、**D-74**；`DEBT-15`（作用域）/`DEBT-30`（防抖持久化）同期 |
 | `FR-GLOBAL` | 2（1） | **M5** | 勘误 **D-19**；`FR-GLOBAL-01` 的容错缺口见 `DEBT-19` |
 | `FR-GRAPH` | 12（0） | **M6** | §9.1 M6 行（cytoscape 图谱与降级策略） |
-| `FR-ATTACH` | 12（5） | **M6** | §9.1 M6 行（附件导入/粘贴/渲染；远程资源限制） |
+| `FR-ATTACH` | 12（5） | **M6** | §9.1 M6 行（附件导入/粘贴/渲染；远程资源限制）；`FR-ATTACH-09` 引用口径（含标准 Markdown inline，D-73）与附件 20MB 上限（P1-06）于 2026-12-30 整改 |
 | `FR-TRASH` | 12（9） | **M7** | §9.1 M7 行（回收站完整流程） |
 | `FR-UPDATE` | 14（5） | **M9** | §9.1 M9 行（自动更新：签名 + 校验） |
 
@@ -2523,7 +2559,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-05 | v5 未涉及中文分词 | 明确 jieba-rs 预分词 + FTS5 unicode61 方案 | §3.4 |
 | D-06 | v5 CI 用 `github.*` 变量但声称 Gitee Go | 技术方案 §9 给出 Gitee Go 正确变量映射 | 技术方案 |
 | D-07 | v5 §11.7 与本草稿使用 `update.json` | 统一改为 **`latest.json`**——Tauri 2 updater 的约定文件名（`createUpdaterArtifacts: true` 生成），FR-UPDATE-02/05/09 与验收样例已同步 | 技术方案 §11.5、§12 D-05 |
-| D-08 | M1 的阶段验收写作「AC-VAULT 全通过」，但其中两条在 M1 阶段物理上不可验证 | 修正为可验证口径：AC-VAULT-01 的**解析断言**依赖 M3 解析器与 M4 链接裁决、**AC-VAULT-05** 依赖 M3 索引引擎与 M2 文件树，故 M1 只验收 AC-VAULT-01 的存储相关部分 + AC-VAULT-02/03/04，其余顺延 M3（2026-10-01 确认） | AC-VAULT-01、AC-VAULT-05 |
+| D-08 | M1 的阶段验收写作「AC-VAULT 全通过」，但其中两条在 M1 阶段物理上不可验证 | 修正为可验证口径：AC-VAULT-01 的**解析断言**依赖 M3 解析器与 M4 链接裁决、**AC-VAULT-05** 依赖 M3 索引引擎与 M2 文件树，故 M1 只验收 AC-VAULT-01 的存储相关部分 + AC-VAULT-02/03/04，其余顺延 M3（2026-10-01 确认）（2026-10-07 起由 **D-25** 改由 **M5** 接收；AC-VAULT-01 解析断言、AC-VAULT-05 已于 M5 验收，见 M5 完成报告与 D-25） | AC-VAULT-01、AC-VAULT-05 |
 | D-10 | FR-VAULT-07（P0）要求 Vault 列表「支持置顶」，但 §5.3.1 的 8 个 vault 命令中**没有任何置顶命令**，全局库 `vault.pinned` 列也无写入入口（2026-10-02 复核发现） | 需求与命令契约不一致：按现状置顶无法实现 | **已于 M2 PR-1 落地**：新增 `vault_pin { vault_id, pinned }`（§5.3.1 已补行；命令总数 59 → 60）；`pinned` 列与列表排序在 M1 已就绪 | FR-VAULT-07 / §5.3.1 |
 | D-11 | §5.3.2 的 10 个文件域命令只给出返回类型**名**（`FileNode`/`NoteContent`/`FileStat`/`ValidationResult`/`RenameResult`/`DeleteResult`），**从未定义字段**；且 `note_read` 的 M0 实现返回裸字符串，与表中 `NoteContent` 不符（2026-10-02 复核发现） | 契约不完整会导致 TS 与 Rust 各自臆造形状而漂移（门禁 17 只校验命令名，不校验结构） | 新增 §5.3.2.1 定义全部返回结构；`note_read` → `NoteContent` 的修正列入 M2 计划 WP2 交付行 | §5.3.2 / §5.3.2.1 |
 | D-13 | §3.3 定义了 `vault_state` 表、FR-FILE-01/FR-EDITOR-37/AC-FILE-08 均要求把界面状态持久化到其中，但 §5.3.9 的命令表**没有任何读写入口**（2026-10-04 M2 复核发现，与 D-10 同类） | 需求要求持久化、契约却无通道：实现只能各自造轮子或静默丢弃状态（AC-FILE-08 无法通过） | 新增 `vault_state_get/set` 两条命令（§5.3.9 已补行，命令总数 60 → 62）并在 M2 落地 | FR-FILE-01 / FR-EDITOR-37 / AC-FILE-08 / §5.3.9 |
@@ -2531,7 +2567,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-14 | 应用**没有任何 Vault 打开/新建入口**：`vaultOpen/vaultCreate/vaultPin/vaultRename/vaultRelocate/vaultRegisterRemove` 在前端零调用；M1 报告写「AC-VAULT-02 的 UI 提示与引导属 M2」，而 M2 计划与报告中没有该项（2026-10-05 两轮独立复核发现） | **已于 PR #39 补齐**：新增欢迎页（打开已有文件夹 / 新建知识库 / 切换 / 置顶 / 重命名显示名 / 从列表移除，移除只删注册记录）、AC-VAULT-02 的「重新定位 / 从列表移除」引导、`/welcome` 路由与 **RT-01 守卫**；`current` 收归 vault store（同时修掉状态栏 watch 空转）。FR-VAULT-01/02/03/07/08 的归属明确为 **M1 契约 + M2 UI**（均已交付） | FR-VAULT-01/03/04/07/08、AC-VAULT-02、PRD §7.1 |
 | D-15 | PERF-08 / §8.4 门禁 10 写「回退 > 20% 即阻断」，实现为「绝对预算 + 相对基线 2×」（本机 vs CI 实测差异 47–56%，20% 会产生**跨机假失败**；2026-10-05 M2 复核发现） | 口径修订为：**每项指标 = 绝对预算（硬性，机器无关）+ 相对基线回退 ≤ 2×**（仍能抓 O(n²) 级算法回退）；门禁名称同步改为「性能基准（预算 + 回退 ≤ 2×）」 | NFR-PERF-08 / PERF-08 |
 | D-16 | §5.3 头部写「共 62 个 Command」，而 §5.3 末尾统计与 D-04 均为 **62**（D-10/D-13 各补命令后头部未同步） | 头部修正为 62，与统计行、D-04 一致 | §5.3、D-04 |
-| D-17 | M2 的阶段验收（§9.1）写作「AC-FILE-01~06（除链接改写）；AC-EDITOR-02/05/06 通过」，但其中三条在本阶段只能做到结构性近似（2026-10-05 M2 复核发现） | 按 **D-08 先例**登记可验证口径：**M2 实际判定 = AC-FILE-01~05 + AC-EDITOR-01/02 全通过**；AC-FILE-06 = 组件级近似（真机帧率/内存归 M3/M9，见该 AC 的度量口径注）；AC-EDITOR-05 = 「我们这一侧」解析+渲染预算通过 + 内核侧归 **DEBT-13**（M8）；AC-EDITOR-06 = 保存不回灌内核的**结构保证** + 内核撤销深度归 M8 | AC-FILE-06、AC-EDITOR-05/06 |
+| D-17 | M2 的阶段验收（§9.1）写作「AC-FILE-01~06（除链接改写）；AC-EDITOR-02/05/06 通过」，但其中三条在本阶段只能做到结构性近似（2026-10-05 M2 复核发现） | **2026-12-30 修正（D-71）**：按 **D-08 先例**登记可验证口径：**M2 实际判定 = AC-FILE-03~05 + AC-EDITOR-01/02 的自动保存部分**；**AC-FILE-01/02 归 M4（链接改写/回滚）**——原「AC-FILE-01~05 全通过」与 §9.1 M4 行、M2 范围（不含链接改写）矛盾，已改正；AC-EDITOR-02 的「输入延迟 <50ms」未测，正式顺延 **M8/NFR-PERF-07**（自动保存「输入期间不写盘、停止 1s 后内容一致」仍归 M2）；AC-FILE-06 = 组件级近似（**真机帧率/内存/200ms 指标正式归 M9**）；AC-EDITOR-05 = 「我们这一侧」解析+渲染预算通过 + 内核侧归 **DEBT-13**（M8）；AC-EDITOR-06 = 保存不回灌内核的**结构保证** + 内核撤销深度归 M8 | AC-FILE-01/02/06、AC-EDITOR-02/05/06 |
 | D-18 | §5.3.1/§5.3.7/§5.3.9 的 `VaultInfo`/`VaultSummary`/`IndexStatus`/`SystemInfo`/`CleanupResult` 等**只给类型名、从未定义字段**（与 **D-11** 同类缺陷；2026-10-05 M1 复核发现） | 登记为待补：随 **M3** 的索引域契约一起补 §5.3 的形状表（文件域已在 **§5.3.2.1** 补齐，可作模板） | §5.3.1/§5.3.7/§5.3.9、D-11 |
 | D-19 | **需求域 → 里程碑覆盖缺口**：`FR-SET`（14 条 / 7 条 P0）、`FR-PALETTE`（10 / 6）、`FR-LAYOUT`（5 / 3）、`FR-GLOBAL-01`（P0）以及**渲染态代码块高亮**（`FR-EDITOR-44` P0、`FR-EDITOR-03`）在 §9.1 的里程碑交付行里**没有任何归属**——若不登记，M10 的「全部 P0 完成」不可能达成（2026-10-05 复核发现） | 新增 **§9.1.1「需求域 → 里程碑」覆盖表**并把上述域明确归属（FR-SET / FR-PALETTE / FR-LAYOUT / FR-GLOBAL / 高亮 → **M5**） | §9.1、FR-SET-*、FR-PALETTE-*、FR-LAYOUT-*、FR-GLOBAL-01、FR-EDITOR-44 **2026-10-13 实际落地**：§9.1.1 表已补上（此前只登记未落地；同时补登记了需求级"待落位"清单）。 |
 | D-20 | §9.1 的 M4 行把「**链接解析与裁决**」列为 M4 交付，而 §3.1.2 的 **MD-WL-03** 明文「解析阶段一律不判定有效性，由**索引阶段**链接解析器统一裁决」，技术方案的全量索引流程也把裁决列为第 ⑤ 步（`index_engine/link_resolve.rs`）——两处真相源互相矛盾（2026-10-05 M3 复核发现） | 按**规则条款优先**：**裁决归 M3（索引阶段）**；M4 行改为「反链/悬空/歧义/孤立**面板** + 链接改写（预览+备份+原子+回滚）」。已同步修改 §9.1 的 M4 行措辞 | §3.1.2 MD-WL-03、§9.1 |
@@ -2581,10 +2617,15 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | D-64 | **FR-ATTACH-12 的「仅文件名可被搜索」入口未落（M6 遗留）**：D-61 要求在 M6-4 定入口并回写；附件不进 note_fts 已守住，但搜索面板没有附件名入口。 | **裁定（2026-12-18，M6）**：新增只读命令 `attachment_search_by_name { query } → AttachmentUnreferencedItem[]`（只查 `file.name` 大小写不敏感子串、最多 50 条、LIKE 元字符转义、deleted=0、排除 note）；SearchPanel 增加独立“附件文件名命中”区，点击走 `attachment_open`，不与笔记全文结果混算，也不写 note_fts。§5.3.2 文件域 16→17、命令总数 66→67，写操作仍 26。 | FR-ATTACH-12、§5.3.2 |
 | D-65 | **FR-LINK-16 未链接提及无命令 / 返回 / UI / 匹配规则契约（D-39③）**。 | **裁定（2026-12-18，M6）**：① 新增只读 `link_unlinked_mentions { rel_path } → UnlinkedMention[]`，字段 `relPath/line/col/matchedText/context`；匹配当前笔记文件名 stem 或 frontmatter `aliases`，大小写不敏感字面量；排除自身、frontmatter、代码、已有 wikilink/markdown link 与 HTML 注释，ASCII 词边界（避免 Alphabet 命中 Alpha）；结果按 relPath,line,col 升序。② `link_unlinked_convert_preview { source_rel_path,line,col,target_rel_path } → RewritePreview` 将精确匹配的一处替换为 `[[targetStem|matchedText]]`，复用 `link_rewrite_apply(preview_id)` 的一次性预览/备份/原子写/回滚，不新增 apply 命令；已改内容或位置失效 ⇒ E_REWRITE_FAILED、磁盘零改动。③ UI 为 LinksPanel「未提及」页：列出上下文 → 预览确认 → apply → 回滚。§5.3.5 9→11、命令总数 67→69，写操作仍 26。 | FR-LINK-16、§5.3.5、D-39③ |
 | D-66 | **DEBT-26 歧义候选未随关系数据落库**（`link` 表无候选列，候选只能查询期按 stem 重算；`ambiguous` 判定按源目录可能不同）。 | **关闭（2026-12-18，M6）**：索引 schema **2→3**，`link` 增 `ambiguous_candidates TEXT NOT NULL DEFAULT '[]'`（候选 `file.id` 的 JSON 数组，按 rel_path 升序）；裁决 resolved/dangling 时清空、ambiguous 时写入；`link_ambiguous_list` 优先读此列（空数组才回退旧查询兼容夹具）。`SCHEMA_VERSION` 变化令旧索引按 MIG-01 丢弃全量重建，不新增额外迁移；重建一致性由全量测试与 AC-REL-03 回归负责。 | DEBT-26、§3.2.1、§3.6 |
-| D-67 | **M6 收尾裁定（2026-12-23，业主确认“按推荐建议进行”）**：NFR-PERF-12 大库 20k<2s 两次尝试均 120s 无 layoutstop；FR-GRAPH-03 layoutstop 后 renderer rAF 约165–167/s；AC-GRAPH-04 缺阈值/RSS；chunk 超200KB；DEBT-39/51 未闭合。 | **裁定**：① NFR-PERF-12 保留标准库（≤3000节点）release冷开P95<1s；大库/压力库不要求整图渲染，验 FR-GRAPH-09 默认降级（阈值默认3000，TooLarge/过滤器/局部图）；D-60大库<2s判据由本行替代。② FR-GRAPH-03 “稳定后停止迭代”以 fcose `layoutstop` 为判据；Cytoscape canvas renderer 自身常驻 rAF 不属布局迭代。③ AC-GRAPH-04收口判据：20→40轮 JS heap增长≤1MB、close后无 graph-canvas且 rAF=0，并补进程RSS观测。实测试跑 JS heap 20→40 −0.07MB，release measurement build process-tree working set 20轮491.8MB→40轮480.4MB（−11.45MB，6进程不变），全量关闭后正常。④ 懒加载 chunk预算改按 gzip <200KB（vendor-graph gzip170.25KB）。⑤ DEBT-39门禁13同类盲区转入M7；DEBT-51 M6以edit5 release<500MB证据关闭，图谱后RSS继续作为M8观察项（非M6闸）。 | NFR-PERF-12、FR-GRAPH-03、AC-GRAPH-04、FR-GRAPH-11、DEBT-39、DEBT-51、技术方案§7.5 |
+| D-67 | **M6 收尾裁定（2026-12-23，业主确认“按推荐建议进行”）**：NFR-PERF-12 大库 20k<2s 两次尝试均 120s 无 layoutstop；FR-GRAPH-03 layoutstop 后 renderer rAF 约165–167/s；AC-GRAPH-04 缺阈值/RSS；chunk 超200KB；DEBT-39/51 未闭合。 | **裁定**：① NFR-PERF-12 保留标准库（≤3000节点）release冷开P95<1s；大库/压力库不要求整图渲染，验 FR-GRAPH-09 默认降级（阈值默认3000，TooLarge/过滤器/局部图）；D-60大库<2s判据由本行替代。**2026-12-30 补充（D-75）**：现有 cold30 P95=935.1ms（2026-12-18，非基准机）及同批 16 份 M6 graph 证据无 exe/hash/commit/machine provenance，无法追溯至最终构建；作为历史同机测量保留、不回溯补写；正式判定需基准/同档机 release 测量构建复测并记录 provenance → **M9**；图谱后 RSS 同进程观察可 **M8** 先做。② FR-GRAPH-03 “稳定后停止迭代”以 fcose `layoutstop` 为判据；Cytoscape canvas renderer 自身常驻 rAF 不属布局迭代。③ AC-GRAPH-04收口判据：20→40轮 JS heap终值增长≤1MB、close后无 graph-canvas且 rAF=0，并补进程RSS观测。**2026-12-30 复算更正（D-75）**：JS heap 20轮终值9.249MB→40轮9.324MB = **+0.0745MB（+74,484B）≤1MB 通过**（原文“−0.07MB”符号有误）；RSS 观测另列：两次 release 独立运行内 WS +60.00/+62.01MB、Private +104.94/+103.52MB、JS heap +3.42/+3.48MB，故“WS 491.8→480.4MB（−11.45MB，不增长）/回落至接近初始”不成立（跨运行终值差由基线差 −13.46MB 主导）；同进程 debug 20→40 WS −7.03MB、Private +4.19MB、JS heap +0.063MB（非 release 判定，提示增长主要发生在前 20 轮/首开）；release 同进程逐轮增量→M8 补测，图谱后 RSS 维持 M8 观察项。④ 懒加载 chunk预算改按 gzip <200KB（vendor-graph gzip170.25KB）。⑤ DEBT-39门禁13同类盲区转入M7；DEBT-51 M6以edit5 release<500MB证据关闭，图谱后RSS继续作为M8观察项（非M6闸）。 | NFR-PERF-12、FR-GRAPH-03、AC-GRAPH-04、FR-GRAPH-11、DEBT-39、DEBT-51、技术方案§7.5 |
 | D-68 | **M7 开工前裁定（M7-Q1~Q8，2026-12-23 业主确认采用全部推荐口径）**：PRD §9.1 把 AC-SEC-05 列在 M7 DoD，但它是 M9 更新签名；FR-TRASH-02「追加写 + fsync / 逐条降级」与合法 JSON 数组及 §6.2.1 整文件原子写冲突；§5.3.8 缺 Trash 返回形状；FR-TRASH-10 大目录进度/取消无命令或事件；CSP 与 SEC-13 有差额；技术方案 §9.5 的绝对路径例外与 PRD SEC-09 冲突；FR-EDITOR-33/NFR-REL-06 与 FR-LINK-23 只是旧报告提到 M7、未正式落位；DEBT-41 待裁。 | **裁定（2026-12-23，采用 M7 计划 §4 的推荐口径）**：① AC-SEC-05 正式归 M9（与 AC-UPDATE 同验）；M7 安全 DoD 改为 AC-SEC-02~04 全通过 + AC-SEC-01 回归 + DOMPurify 启动自检。② `manifest.json` 改为每行一条 JSON 对象（JSONL，文件名不变）的追加日志：只追加 + fsync、intent→移动→commit、启动幂等恢复、坏行逐条降级并有可见告警；这是 §6.2.1 整文件原子协议的明示例外。③ §5.3.8.1 冻结 Trash 类型、分页与 `on_conflict` 三态（默认 fail；绝不 overwrite）。④ 增 `trash_delete_batch`、`trash_delete_cancel` 与 `kp://trash/progress`，批删除可取消并回滚；命令 69→71（写操作 26→27）、事件表实际 14→15（原「13 个」标题与实表不符，已校正），门禁 17 随实现同步。⑤ CSP 去掉 `connect-src` 的 gitee.com 及 img/media/font 无必要的 data:/blob:，`style-src 'unsafe-inline'` 保留为 DEBT-02；AC-SEC-03 用 release + 干净 profile + 100 篇含远程图片的 10 分钟完整操作，CDP + 进程级/代理双证据。⑥ 日志不记录 Vault 绝对路径（用 vault id/短哈希），同步删技术方案 §9.5 的一次例外并补运行时审计/更宽静态扫描。⑦ `FR-EDITOR-33`/`NFR-REL-06` → M8；`FR-LINK-23` → M7（P2）；M1 报告提到的 `vault.trust_level`/SEC-10「受限模式」无需求/命令/AC，不立项、不实现（列保留）。⑧ DEBT-41 按 Q8 最小闭合：有上限的后台等待/重试 + 经 `system_info` 的非模态可见提示 + WARN 升 ERROR 带底层细节；不做完整「重选 Vault 向导」（DEBT-20 边界保留）。 | M7-Q1~Q8、M7 计划 §4、§5.3.8、§5.4、§6.2.1、§6.3、§9.1、§9.1.1、技术方案 §9.1.2/§9.5/§13.1 |
 | D-69 | **M7 收尾剩余归属（2026-12-27）**：DEBT-33/36/39/41 已在 M7 关闭；**SEC-14** 无单独 AC，按 M7 计划 §2 的既有建议：M7 只做**构建级核验**（`vite.config.ts` sourcemap:false、`dist` 0 个 .map、release `strip=true`/`debug=false`、cargo feature 图无 devtools、`withGlobalTauri:false`），**完整生产发布包核对归 M9 §11.6**。**未闭合反证**：release exe 嵌入 Tauri 配置的字节仍含 `localhost:1420`（devUrl）；M7 不宣称「devUrl 不出现在生产包」，该完整包检查由 M9 §11.6 第14项执行。 | 技术方案 §11.6 第14项已同步补 devUrl 与 M9 去向；M7 完成报告如实登记此遗留，不伪造 P0 全绿；**DEBT-41 实现边界（2026-12-27）**：最小闭合的实际实现是 setup 线程内的同步有限重试（每次 700ms、最多 3 次、间隔 150ms；busy_timeout 与连接池等待同样有界），非后台异步、非严格墙钟上界，不做完整重选 Vault 向导；详见技术方案 DEBT-41 与 M7 清单 §20.2。 |
 | D-70 | **FR-SIG-04 去向补登记（2026-12-27 漏项复核）**：M7 完成报告曾写「已登记」但不实——全仓本无 FR-SIG-04 去向。事实：M7 只提供回收站准确计数可复用（trash_list.total），未实现「删除 .knowlpad」前的警示入口；FR-SIG-04 仍为 M3 域 P0，不属 M7 承诺、未实现。 | **登记为未排期 DEBT-52（待业主裁定归属）**：不设假里程碑，不把 FR-SIG-04 算 M7 完成；M7 完成结论不受影响。见技术方案 §13.2 DEBT-52。 | M7 计划 §2、§21；技术方案 §13.2 DEBT-52 |
+| D-71 | **M1/M2 复核整改口径（2026-12-30）**：① 启动失效 Vault 只写日志、欢迎页不自动提示（B6）；② AC-VAULT-03 `<2s` 从未实测、AC-VAULT-04 仅断言单文件存在；③ FR-VAULT-06 无设置 UI；④ `keepMine` 覆盖无备份、关窗未刷脏缓冲；⑤ D-17 把 AC-FILE-01/02 归 M2 与 M4 归属矛盾；⑥ M2 输入延迟/AC-FILE-06 真机指标无去向。 | **整改（工作树已落盘；最终门禁/CI 待跑）**：① `SystemInfo.lastVaultUnavailable`（`{ vaultId, name, absPath, reason, message } \| null`）经 `system_info` 透出，欢迎页无需点击即展示 `无法访问知识库「<名称>」，路径「<路径>」不存在或不可访问`（`open_failed` 为「存在但无法打开；请检查访问权限或重启应用后重试」）与「重新定位/从列表移除」；失败不崩溃、不建目录；② `system.rs`/`vault_restore.rs`/`vault_tests.rs` 补真实启动失效与 2×300 篇切换证据（本机 debug/Windows 实测 A→B 195ms、B→A 76ms；显式断言 <2s 且切回内容/索引/FTS 正确）；AC-VAULT-04 断言注册移除后文件数、总字节与逐文件内容快照一致且 `.knowlpad` 不删；③ 设置项 `vault.restore_last`（默认开、全局、下次启动生效、即时写偏好）；④ `note_write` 增可选 `backupExisting`（默认 false；true 时写前备份原磁盘文件到 `.knowlpad/backup/conflict-<ts>[-N]/<rel>`，失败拒绝覆盖；`keepMine` 带此标志）；关窗 `onCloseRequested`→preventDefault→`saveAll({force:true})`→待保存则保留窗口→偏好 flush→`destroy()`（需 `core:window:allow-destroy`；偏好 flush 失败不阻断关闭）；⑤ D-17 与 §9.1 M2 行改为 AC-FILE-03~05 + AC-EDITOR-01/02 自动保存部分，AC-FILE-01/02 → M4；⑥ AC-EDITOR-02 输入延迟→**M8/NFR-PERF-07**；AC-FILE-06 真机指标→**M9**。 | §9.1 M2 行、D-17、§5.3.9、`docs/history/M1-M7整改记录-2026-12-30.md`；证据：`src-tauri/src/commands/vault_restore.rs`、`vault_tests.rs`、`note.rs`/`note_tests.rs`、`src/app/closeFlush.ts`、`tests/unit/editor-close-flush.spec.ts`、`vault-list.spec.ts`/`vault-store.spec.ts` |
+| D-72 | **M4 复核整改口径（2026-12-30）**：B1–B5（文件树改名入口未接改写、缩进代码块被改、改名越界/无冲突备份、混合/子目录漏改、AC-LINK-05 缺失）+ 孤立误判 + AC-LINK-02/04 规模/逐条 + FR-FILE-27。 | **整改（工作树已落盘；最终门禁/CI 待跑）**：① `link_rewrite_preview/apply` 的 `rename` 语义冻结为 Vault 相对文件/目录路径；预览/执行经 PathGuard、受保护目录、源存在、目标不存在拒绝覆盖、目录不得移入自身；apply 传入与冻结不一致→拒绝且零改动，省略按冻结执行；失败回滚时先恢复链接再撤销改名；② 按索引 `link` 表构造 old→new `target_ref`（resolved 且 `dst_file_id` 命中受影响文件），保留锚点/别名/嵌入，不误改同名他文/别名引用，目录递归；AC-FILE-01 等价夹具覆盖 `[[A]]`/`[[A\|别名]]`/`[[folder/A#标题]]` 混合 + 围栏/缩进代码块（原文 300 篇/298 处规模待复评确认）；③ 代码块保护覆盖围栏、4 空格/Tab 缩进、行内代码、BOM frontmatter、跨行 HTML 注释；④ `OutgoingLink.anchorMissing` 查询期计算（不改 schema；仅 resolved 且有锚点；标题/^块ID 缺失为 true，链接仍 resolved）；前端 `kp-link--anchor-missing`、编辑态警示条、点击跳目标顶部；⑤ 孤立判定出链含 resolved/dangling/ambiguous 非自环，入链仍只认 resolved；⑥ AC-LINK-02 真实 10000 篇/10000 链接（增量本机约 161–355ms；审计触发器断言非全量重建、两面板同步）；AC-LINK-04 后端 10 篇不同笔记 + 前端逐条按 linkId 解决；⑦ 文件树右键/拖拽改名移动统一走 `RenameRewriteDialog`（预览→确认→apply/rollback；取消零改动；0 链接可改名；文件夹递归；附件仍直接 `file_rename`/`file_move`）；`RewriteConfirmDialog` 收敛为纯批量改写；⑧ FR-FILE-27（>100 处进度/执行中取消）未实现→**M8**（当前有预览计数/skipped、执行前取消、成功后回滚）。 | §5.3.3、§5.3.5、§4.4、§9.1 M4 行、`docs/history/M1-M7整改记录-2026-12-30.md`；证据：`link_rewrite_rename.rs`、`link_rewrite_map.rs`、`commands/link_rewrite_plan.rs`、`link_rewrite_protect*.rs`、`link_query_notes.rs`、`RenameRewriteDialog.vue`/`renameRewrite.ts`、`index_watch_tests.rs::ac_link_02_incremental_resolve_scales`、`link_rewrite_tests.rs::ac_link_04_ten_ambiguous_links_specify_one`、`crates/kp-domain/tests/link_rewrite_safety.rs` |
+| D-73 | **M6/M7 与命令面复核整改口径（2026-12-30）**：FR-SIG-04/DEBT-52 未实现；FR-ATTACH-09 标准 Markdown 引用误列；附件无大小上限；`restore_trash targetDir` 可指受保护目录；`opener:default` 等宽权限未收窄；FR-SET-05/06/08 实际未实现；FR-SET 9 项无主、FR-VAULT-06 无 UI；AC-SEC-02 白名单掩盖、AC-SEC-04 时点漂移；M7-Q9/Q10 未入真源；`keepMine`/关窗/附件/恢复四类数据风险。 | **整改（工作树已落盘；最终门禁/CI 待跑）**：① 新增 `internal_data_preview`（`InternalDataPreview`：trashItems/backupEntries/totalEntries）与 `internal_data_reset`（⚠️写，关库→删 `.knowlpad`→重建/重开→后台对账），命令 72→74（写 27→28；§5.3/§8.3 同步）；设置面板「本地数据（危险操作）」区（预览、二次确认含计数、取消不删、成功刷新与布局通知；非 catalog 分类）；FR-SIG-04/DEBT-52 关闭；② `attachment_unreferenced_list` 同时排除 link 表与标准 Markdown inline 图片/链接，边界（引用式/HTML/autolink 未识别）见 §5.3.2.1；导入/粘贴共享 20MB 上限（有界读取、超限无副作用，当前 `E_IO_FAILURE`，DEBT-54）；`restore_trash targetDir` 拒绝 `.knowlpad/.obsidian/.git`（`E_PATH_ESCAPE_DENY`）；M7 E2E 以 sound.wav 仅标准 Markdown 引用、orphan.wav 未引用→删除→恢复回归；③ capabilities 最小集=`core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`、`process:allow-restart`、`shell:allow-open`（仅 https/mailto），移除 `opener:default`/`core:default`/`core:path:default`/`core:window:default`/`core:webview:default`；caps-audit 精确白名单 + 30 项反向自检（2026-12-30 本地实测 30/30、生成产物 2 份已校验）+ CSP 逐指令 + WebView2 四 flags + 前端 `@tauri-apps` 导入白名单；④ FR-SET-05（label/id/category 大小写不敏感、空态）、FR-SET-06（单项/全部恢复默认、全部二次确认、取消零改动零落盘、未接入项无按钮）、FR-SET-08（`format=knowlpad-settings`/`version=1`/`settings`；仅 12 个可迁移全局 key、严格校验整份拒绝、部分导入保留缺省项现值；不含 Vault 级/最近打开等）已实现；`vault.restore_last` 设置项；设置统计 39 项/wired 15/9 类（§4.11.3 注）；⑤ AC-ATTACH-01 文本回写为 `![[attachments/Pasted image <ms>.png]]`（按策略可同目录/`<笔记名>.assets`）；AC-PALETTE-02 去掉“导出图谱”，改用真实图谱命令；FR-ATTACH-06 破图占位：PRD 未要求，M6 计划“破图/不存在有占位”句未兑现，如实登记、不补需求；⑥ M7-Q9 以本轮实现为准（标准 Markdown 引用计入，计划 §18.1 wiki-only 自裁定被取代）；M7-Q10 50/页窗口化回写 §6.1.3/§5.3.8.1；⑦ 数据风险：`keepMine` 备份、关窗刷盘、附件 20MB、`targetDir` 保护均已完成；`conflict-*` 备份不自动淘汰（技术方案 DEBT-53，当前计数入 `internal_data_preview`、清理由显式重置）、附件超限错误码仍 `E_IO_FAILURE`（DEBT-54）如实登记；AC-SEC-04 的 12-27 时点记录（1691 advisories）保留为历史，当前状态由 P0-08（2026-12-29，zbus 5.19.1）关闭：`cargo audit` 0 vulnerability（复核报告 §10），本报告不改写 12-27 历史数字。 | §5.3.2/§5.3.2.1、§5.3.8.1、§5.3.9、§6.1.3、§6.3、§4.8、§4.9、§4.11.3、技术方案 §9.1.1/§9.1.2/§7.3/§13.2、M6 报告/清单；证据：`commands/internal_data.rs`、`storage/attach_query.rs`、`crates/kp-domain/src/markdown_refs*.rs`、`src/features/settings/*`、`tests/security/caps-audit.mjs`、`tests/unit/settings.spec.ts` |
+| D-74 | **2026-12-30 复核整改后正式顺延/挂账清单**：本轮未完成或未证成的项需要唯一接收里程碑。 | **正式接收**：AC-EDITOR-02 输入延迟→**M8/NFR-PERF-07**（M2 保留“输入期间不写盘、停止 1s 后一致”证据）；AC-FILE-06 真机指标→**M9**；AC-SEARCH-03（每键 <50ms 端到端未测；实现语义为“丢弃过期响应”而非 abort）→**M9**；NFR-PERF-04 端到端（M5 仅后端下界；2026-12-30 已建 debug 端到端诊断脚本，按 D-49 不作判定）→**M9**；FR-FILE-27→**M8**；FR-EDITOR-20~24→**M8**（D-51）；9 项设置：files 3（newNoteLocation/linkRewriteMode/linkFormat）+ search 4（debounceMs/matchMode/sort/snippetLines）→**M8**，index 2（threads/maxFileSize）→**M9**；AC-VAULT-05 UI<50ms、NFR-13 stress 等既有挂账维持 D-51/D-52/D-45；FR-ATTACH-06 破图占位按 D-73 登记（PRD 无需求）；AC-ATTACH-01 文本、AC-PALETTE-02 口径已回写（D-73）；M7-Q10 已回写（D-73）；M7-Q9 以本轮实现为准。**2026-12-30 第二轮回写（D-75）**：AC-REL-03、AC-FILE-07、AC-GRAPH-04 已补证/复算；NFR-PERF-04 已建 debug 端到端诊断脚本、正式 release 端到端仍→M9；NFR-PERF-12 provenance 已审计、正式复测→M9（RSS 同进程观察→M8）；DEBT-14 部分偿还（矩阵+10 用例；命令包装层测试床未闭）、DEBT-21 门禁 17 已增强（其余门禁项仍开放）。**待回填**：最终 20/20 门禁、CI、真机复跑与复评签收。 | D-17、D-71~D-75、D-51/D-52、DEBT-48/53/54；整改总账 `docs/history/M1-M7整改记录-2026-12-30.md` |
+| D-75 | **P1-05 证据线与 P2-04 质量线回写（2026-12-30）**：AC-REL-03 仅比 COUNT(*)/快照缺列/回收站前提未测；AC-FILE-07 无 ≤3s 断言；NFR-PERF-04 仅后端下界；AC-GRAPH-04 RSS 表述失真；NFR-PERF-12 无构建 provenance；DEBT-14 命令矩阵缺失、DEBT-21 门禁 17 只校验命令名；DEBT-17/20 行结构、DEBT-24①、D-08、DOMPurify 版本、M2 计数/计划矛盾。 | **已回填（2026-12-30；最终门禁/CI 待跑）**：① AC-REL-03：`index_reliability_tests.rs` 5 条 `ac_rel_03_*`；100 查询比对完整 `SearchResultPage`（84/100 命中、182 条目、184 片段）；快照补 `link.ambiguous_candidates`（[1,2]）、`file_tag.source/explicit`、`file.mtime_ms`、`note_fts`、meta 确定性键；删除整个 `.knowlpad` 的回收站空/非空两前提（非空：`internal_data_preview_impl` 计数 1+1=2→0）；② AC-FILE-07：`index_watch_tests.rs` 显式 `elapsed_ms <= 3000`，Windows debug 9 轮实测删除 224–226ms、改名 225–226ms、合并 231–279ms（止点为索引/FTS/link 裁决/事件回调，不含前端 DOM）；③ NFR-PERF-04：后端下界不变（scope=backend）；新增 `scripts/perf-nfr04-search-e2e.mjs` CDP 端到端，debug 诊断 standard wide P50 58.3ms/P95 64.9ms/max 111.3ms（n=30）、narrow P50 14.8/P95 16.6ms；按 D-49 debug 不作判定，正式 release 端到端→**M9**；④ AC-GRAPH-04：D-67 主判据 JS heap 20→40 **+0.0745MB ≤1MB 通过**（原文 −0.07 更正为 +0.07）；RSS 运行内 WS +60.00/+62.01MB、Private +104.94/+103.52MB、JS heap +3.42/+3.48MB，跨运行 −11.45MB 不成立；同进程 debug WS −7.03MB/Private +4.19MB/JS heap +0.063MB（非判定）；release 同进程逐轮→M8；⑤ NFR-PERF-12：16 份历史 M6 graph 证据无 provenance，cold30 935.1ms 作为历史同机测量保留、不回溯补写；脚本已补 exe/commit/dirty/measuredAt/machine（debug 实测 `EFAE2928…`、`06d0a69`、dirty）；正式复测→**M9**（RSS 观察可 M8）；⑥ DEBT-14：74 命令矩阵 `perf/p2-04-command-matrix-2026-12-30.json`（37 covered/36 partial/1 gap `file_reveal`；197 引用校验）＋10 条真实用例 `quality_matrix_tests.rs`，**未关闭**（命令包装层测试床缺口）；DEBT-21：门禁 17 增强（参数键/返回字段递归/事件双向/FE-04 直接 invoke；`--self-test` 15/15，正常 74 命令 0 error 5 提示）；⑦ 文档：DEBT-17/20 拆独立行、DEBT-18/30 列修正、DEBT-24① 已处置、D-08 指针改 D-25/M5、DOMPurify 统一 3.5.1（安全下限仍 ≥3.4.12）、M2 报告 29✅/4⚠️ 与计划 §4 校正、M2 DoD 按 D-17/D-71 修正。 | 复核报告 §9/§12、整改总账、`perf/p1-05-evidence-summary-2026-12-30.json`、`perf/p2-04-*.json`、`perf/m6-graph-rss-audit-2026-12-30.json`、`perf/nfr-perf-12-provenance-audit-2026-12-30.json` |
 ---
 
 ## 附录 A：技术栈风险与降级预案
@@ -2600,7 +2641,7 @@ M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M8
 | Vite | `^8.3.0` | 🟡 v5 自述存在生产回归（字符串枚举别名编译错误、`writeBundle` 非确定性遗漏 chunk、DevBundle 崩溃） | **不回退**。三项回归的规避手段已升级为硬性门禁：禁用 `const enum`（ESLint 拦截）、禁用自定义 `writeBundle` 插件 + CI 连续 3 次构建比对产物清单 + chunk 完整性校验（门禁 9）、开发期崩溃用 `vite build --watch` 绕过。详见技术方案 §3.4.3 |
 | TypeScript | `~6.0.3` | 🟡 默认值变更（strict/types/module/target/rootDir）可能触发工具链不兼容 | **不升 7.x、也不回退 5.x**。上游 latest 已是 7.0.2（Go 重写版），刻意停留 6.x：`~` 范围天然阻断自动升级；M0 验证 `vue-tsc ^3.3.11` 与 `typescript-eslint ^8` 的兼容性；tsconfig 显式设置全部受影响项（技术方案 §3.3.2） |
 | markdown-it | `^15.0.3` | 🟢 安全修复版，API 稳定 | 无需处置（项目未开发，无迁移成本） |
-| DOMPurify | `^3.4.17` | 🟢 安全修复版；已跟进上游（3.4.12→3.4.17） | 安全库的 patch 常含修复，建议每次跟进；由门禁 7 `pnpm audit` 兜底 |
+| DOMPurify | `^3.5.1` | 🟢 安全修复版；已跟进上游（3.4.12→3.4.17→3.5.1；2026-12-15 `895bc11` 升级） | 安全库的 patch 常含修复，建议每次跟进；由门禁 7 `pnpm audit` 兜底 |
 | pinia | `^4.0.3` | 🟡 仅支持 ESM | 项目本身即 ESM（`"type": "module"`），无影响 |
 | vue-router | `^5.3.1` | 🟡 主版本升级；已跟进（5.2.0→5.3.1） | 官方声明无破坏性变更；若出现阻断问题，回退 4.5.x（API 差异小） |
 | md-editor-v3 | `^6.5.6` | 🟡 上游已发布 **7.0.0**（major breaking） | **刻意不升级**：该包在 M8 即被 CodeMirror 6 整体替换，为临时方案做 breaking 升级投入产出比过低。`^6.5.6` 的范围天然阻断升到 7.x |
