@@ -9,10 +9,12 @@ import {
   DEFAULT_PROVENANCE_REL,
   expectedFromProvenance,
   formatProvenanceFailure,
+  isNonRuntimeChange,
   normalizeCommit,
   normalizeSha256,
   parseProvenanceArgs,
   readExeIdentity,
+  readCommitDelta,
   readGitIdentity,
   reportProvenance,
   sha256Hex,
@@ -54,6 +56,30 @@ describe('sha256Hex / normalizeSha256 / normalizeCommit', () => {
   });
 });
 
+  it('isNonRuntimeChange allows tests/docs/evidence/scripts only', () => {
+    for (const p of ['tests/unit/a.spec.ts', 'docs/a.md', 'perf/a.json', 'scripts/lib/x.mjs', '.github/workflows/ci.yml', 'README.md', 'crates/kp-domain/src/path_guard_tests.rs', 'src-tauri/src/commands/note_tests.rs']) {
+      expect(isNonRuntimeChange(p), p).toBe(true);
+    }
+    for (const p of ['crates/kp-domain/src/path_guard.rs', 'src-tauri/src/commands/note.rs', 'src/core/ipc/commands.ts', 'Cargo.lock', 'package.json', 'src-tauri/capabilities/default.json']) {
+      expect(isNonRuntimeChange(p), p).toBe(false);
+    }
+  });
+  it('readCommitDelta: ancestor + non-runtime-only is equivalent; runtime change is not', () => {
+    const runGit = (args) => {
+      if (args[0] === 'merge-base') return '';
+      if (args[0] === 'diff') return 'tests/unit/a.spec.ts\ndocs/a.md\n';
+      throw new Error('unexpected ' + args.join(' '));
+    };
+    expect(readCommitDelta({ expectedCommit: COMMIT, headCommit: 'f'.repeat(40), runGit })).toMatchObject({ ancestor: true, runtimeChanges: [] });
+    const badGit = (args) => {
+      if (args[0] === 'merge-base') return '';
+      if (args[0] === 'diff') return 'tests/a.spec.ts\nsrc/core/ipc/commands.ts\n';
+      throw new Error('unexpected');
+    };
+    expect(readCommitDelta({ expectedCommit: COMMIT, headCommit: 'f'.repeat(40), runGit: badGit }).runtimeChanges).toEqual(['src/core/ipc/commands.ts']);
+    const notAncestor = () => { throw new Error('not ancestor'); };
+    expect(readCommitDelta({ expectedCommit: COMMIT, headCommit: 'f'.repeat(40), runGit: notAncestor })).toMatchObject({ ancestor: false });
+  });
 describe('parseProvenanceArgs', () => {
   it('enforces default provenance when no option is given; --record-only opts out', () => {
     const { options, errors } = parseProvenanceArgs(['--exe', 'target/release/knowl-pad.exe', '--json', 'out.json']);
@@ -145,6 +171,17 @@ describe('collectRunProvenance / reportProvenance / formatProvenanceFailure', ()
     expect(fields).toMatchObject({ exeSha256: SHA_A, exeBytes: 1234, codeCommit: COMMIT, sourceCommit: COMMIT, codeDirty: false, measuredAt: NOW });
     expect(fields.provenanceCheck).toMatchObject({ mode: 'record-only', enforced: false, matched: null, provenancePath: null });
     expect(formatProvenanceFailure(r)).toBeNull();
+  });
+  it('default provenance with older build commit passes only when diff is non-runtime (docs/tests)', () => {
+    const provenance = { exeSha256: SHA_A, exeBytes: 1234, codeCommit: 'abcdef1234567890abcdef1234567890abcdef12' };
+    const ok = collect([], fakeIo({ loadProvenance: () => provenance, readDelta: () => ({ ancestor: true, files: ['docs/a.md', 'tests/x.spec.ts'], runtimeChanges: [] }) }));
+    expect(ok).toMatchObject({ enforced: true, mode: 'provenance', failed: false, mismatches: [] });
+    expect(ok.warnings.join('\n')).toContain('构建等价');
+    const runtime = collect([], fakeIo({ loadProvenance: () => provenance, readDelta: () => ({ ancestor: true, files: ['src/core/a.ts'], runtimeChanges: ['src/core/a.ts'] }) }));
+    expect(runtime.failed).toBe(true);
+    expect(runtime.mismatches[0]).toContain('codeCommit');
+    const notAncestor = collect([], fakeIo({ loadProvenance: () => provenance, readDelta: () => ({ ancestor: false, files: [], runtimeChanges: [] }) }));
+    expect(notAncestor.failed).toBe(true);
   });
   it('default mode enforces the default provenance and fails on mismatch', () => {
     const bad = collect([], fakeIo({ loadProvenance: () => ({ exeSha256: SHA_B, exeBytes: 1234, codeCommit: COMMIT }) }));

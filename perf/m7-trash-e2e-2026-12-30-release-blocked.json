@@ -1,0 +1,40 @@
+{
+  "probe": "M7 trash UI E2E",
+  "date": "2026-12-30T14:23:32.801Z",
+  "passed": false,
+  "steps": [],
+  "error": "Error: timeout: workspace\n    at waitFor (file:///C:/DSHpro/Knowl_Pad/scripts/m7-trash-e2e.mjs:45:195)\n    at async file:///C:/DSHpro/Knowl_Pad/scripts/m7-trash-e2e.mjs:52:3",
+  "exeSha256": "74EB41EBEEC5D2D7898402570BF538293785FE7C929C313228421B0601751D0D",
+  "exeBytes": 14863360,
+  "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771",
+  "sourceCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771",
+  "codeDirty": false,
+  "measuredAt": "2026-12-30T14:23:01.290Z",
+  "provenanceCheck": {
+    "mode": "provenance+expect",
+    "enforced": true,
+    "matched": true,
+    "provenancePath": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\m1-m7-remediation-exe-provenance-2026-12-30.json",
+    "checks": [
+      {
+        "source": "provenance:C:\\DSHpro\\Knowl_Pad\\target\\e2e\\m1-m7-remediation-exe-provenance-2026-12-30.json",
+        "expected": {
+          "exeSha256": "74EB41EBEEC5D2D7898402570BF538293785FE7C929C313228421B0601751D0D",
+          "exeBytes": 14863360,
+          "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771"
+        },
+        "mismatches": []
+      },
+      {
+        "source": "cli",
+        "expected": {
+          "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771"
+        },
+        "mismatches": []
+      }
+    ],
+    "mismatches": [],
+    "errors": [],
+    "warnings": []
+  }
+}

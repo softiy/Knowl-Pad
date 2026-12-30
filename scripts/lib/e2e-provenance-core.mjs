@@ -3,6 +3,20 @@ export const DEFAULT_PROVENANCE_REL = 'perf/m1-m7-remediation-exe-provenance-202
 const SHA_RE = /^[0-9a-fA-F]{64}$/;
 const COMMIT_RE = /^[0-9a-fA-F]{7,40}$/;
 
+/** 不会进入 release 可执行文件的路径（测试/文档/证据/脚本/CI）；用于“构建提交 vs HEAD”等价判定。 */
+const NON_RUNTIME_PREFIXES = ['tests/', 'docs/', 'perf/', 'scripts/', '.github/'];
+
+/** 提交差异中的单个文件是否属于非运行时文件（不影响已构建 exe 的二进制内容）。 */
+export function isNonRuntimeChange(file) {
+  const p = String(file ?? '').replace(/\\/g, '/').trim();
+  if (!p) return false;
+  if (NON_RUNTIME_PREFIXES.some((prefix) => p.startsWith(prefix))) return true;
+  if (p.split('/').includes('tests')) return true;
+  if (p.endsWith('.md')) return true;
+  const base = p.split('/').pop() ?? p;
+  return base.endsWith('_tests.rs') || base === 'tests.rs' || base.endsWith('.spec.ts') || base.endsWith('.spec.mjs');
+}
+
 export function normalizeSha256(value) {
   if (typeof value !== 'string') return null;
   const clean = value.trim().replace(/^sha256:/i, '');

@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-30T14:22:34.427Z",
+  "branch": "fix/m1-m7-remediation-20261230",
+  "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771",
+  "exe": "C:\\DSHpro\\Knowl_Pad\\target\\release\\knowl-pad.exe",
+  "exeSha256": "74EB41EBEEC5D2D7898402570BF538293785FE7C929C313228421B0601751D0D",
+  "exeBytes": 14863360,
+  "note": "M1–M7 整改后 release 构建（pnpm tauri build --no-bundle），clean worktree；capabilities 为 5 项最小集（不含 opener/core:default），生成产物已由 caps-audit 校验。用于 2026-12-30 整改后 E2E；旧 12-27 provenance 保留。exe 构建于 cff26fc；其后 12e7483 仅 rustfmt 测试文件（不编译进 release exe），与本 exe/hash 无关；E2E 默认校验按 `codeCommit`（cff26fc）+ exeSha256/exeBytes，允许构建提交到 HEAD 仅含非运行时文件（tests/docs/perf/scripts 等）的“构建等价”差异（见 scripts/lib/e2e-provenance-core.mjs::isNonRuntimeChange）。"
+}

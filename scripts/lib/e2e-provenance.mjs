@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // M7 E2E 运行期 provenance（P2-02）：自算 --exe 的 sha256/字节数与当前 git HEAD/dirty，
 // 支持 --expect-exe-sha256 / --expect-exe-bytes / --expect-commit 或 provenance JSON 比对。
-// 原则：默认只记录不强制（开发 debug exe / 历史 release 不被历史 provenance 卡死）；
-// 显式传入期望参数、--provenance <path> 或 --strict-provenance 时，不匹配即 fail（非零退出）。
+// 原则：默认按最新最终 provenance 强制校验（exe sha256/bytes + commit；构建提交后若仅测试/文档/证据
+// 变化则视为构建等价）；开发 debug exe 必须显式 --record-only 才只记录。任何不匹配即 fail（非零退出）。
 // 纯逻辑在 e2e-provenance-core.mjs（同一入口 re-export，脚本只需 import 本文件）。
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -14,6 +14,7 @@ import {
   DEFAULT_PROVENANCE_REL,
   expectedFromOptions,
   expectedFromProvenance,
+  isNonRuntimeChange,
   normalizeCommit,
   normalizeSha256,
   parseProvenanceArgs,
@@ -61,6 +62,32 @@ export function readGitIdentity({ cwd = process.cwd(), runGit = defaultRunGit } 
 }
 
 /**
+ * 比较“provenance 记录的构建提交”与当前 HEAD：
+ * - 相同/前缀相同 → 等价；
+ * - 构建提交是 HEAD 的祖先，且 `expected..HEAD` 的改动全部是非运行时文件（测试/文档/证据/脚本/CI）→ 等价；
+ * - 否则不等价（任何 src/crates 运行时代码、Cargo.lock、package.json 等改动都不允许）。
+ */
+export function readCommitDelta({ expectedCommit, headCommit, cwd = process.cwd(), runGit = defaultRunGit } = {}) {
+  const expected = normalizeCommit(expectedCommit);
+  const head = normalizeCommit(headCommit);
+  if (!expected || !head) return { ancestor: null, files: [], runtimeChanges: [], error: '缺少合法 commit' };
+  if (head === expected || head.startsWith(expected)) return { ancestor: true, files: [], runtimeChanges: [] };
+  try {
+    runGit(['merge-base', '--is-ancestor', expected, head], cwd);
+  } catch (err) {
+    return { ancestor: false, files: [], runtimeChanges: [], error: '构建提交不是当前 HEAD 的祖先：' + (err instanceof Error ? err.message : String(err)) };
+  }
+  try {
+    const out = runGit(['diff', '--name-only', `${expected}..${head}`], cwd);
+    const files = String(out ?? '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const runtimeChanges = files.filter((f) => !isNonRuntimeChange(f));
+    return { ancestor: true, files, runtimeChanges };
+  } catch (err) {
+    return { ancestor: true, files: [], runtimeChanges: [], error: '无法读取提交差异：' + (err instanceof Error ? err.message : String(err)) };
+  }
+}
+
+/**
  * 运行期采集 + 校验（纯编排，IO 可注入便于单测）。
  * 默认按默认 provenance 强制校验；`--record-only` 才只记录实际 exeSha256/exeBytes/codeCommit/codeDirty。
  */
@@ -71,6 +98,7 @@ export function collectRunProvenance({
   readExe = readExeIdentity,
   readGit = readGitIdentity,
   loadProvenance = (file) => JSON.parse(readFileSync(file, 'utf8')),
+  readDelta = readCommitDelta,
   now = () => new Date().toISOString(),
 } = {}) {
   const measuredAt = now();
@@ -114,7 +142,17 @@ export function collectRunProvenance({
       const fromFile = expectedFromProvenance(json);
       if (fromFile.errors.length) errors.push(...fromFile.errors.map((e) => provenancePath + ': ' + e));
       else {
-        const got = compareExpected(actual, fromFile.expected);
+        let got = compareExpected(actual, fromFile.expected);
+        // 构建提交与 HEAD 不同：只有“非运行时差异”才放行（避免 docs/evidence 提交把最终 exe 校验卡死）。
+        if (got.length > 0 && fromFile.expected.codeCommit) {
+          const delta = readDelta({ expectedCommit: fromFile.expected.codeCommit, headCommit: codeCommit, cwd });
+          const other = got.filter((m) => !m.startsWith('codeCommit 不匹配'));
+          if (other.length === 0 && delta?.ancestor === true && !delta.error && delta.runtimeChanges.length === 0) {
+            warnings.push('codeCommit 与 HEAD 不同，但两者差异仅非运行时文件（构建等价）：' + (delta.files.join(', ') || '(无文件)'));
+            checks.push({ source: 'commit-equivalence', expected: { codeCommit: fromFile.expected.codeCommit, head: codeCommit }, mismatches: [], files: delta.files });
+            got = [];
+          }
+        }
         checks.push({ source: 'provenance:' + provenancePath, expected: fromFile.expected, mismatches: got });
         mismatches.push(...got);
       }
