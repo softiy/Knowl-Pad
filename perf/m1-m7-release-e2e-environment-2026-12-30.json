@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-30",
+  "purpose": "整改后 release 产物 AC-SEC-02 验证与真机 E2E 复跑记录（P2-02 / P2-05）",
+  "release": {
+    "exe": "target/release/knowl-pad.exe",
+    "exeSha256": "74EB41EBEEC5D2D7898402570BF538293785FE7C929C313228421B0601751D0D",
+    "exeBytes": 14863360,
+    "builtAtCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771",
+    "buildCommand": "pnpm tauri build --no-bundle",
+    "buildNotes": "cargo clean -p knowl-pad --release 后重建；当前 release 生成产物 target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json 为 5 项权限（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），不含 opener/core:default；旧 cargo 构建缓存目录不参与当前构建。",
+    "provenance": "perf/m1-m7-remediation-exe-provenance-2026-12-30.json",
+    "capsAudit": "node tests/security/caps-audit.mjs → 通过，自检 30/30，当前生成产物 4 份（含 release 1 份）全部无 opener",
+    "note": "cff26fc 之后仅 12e7483（rustfmt 测试文件，不参与 release 编译）；release exe 内容不变。"
+  },
+  "releaseE2EAttempts": [
+    {
+      "script": "scripts/m7-debt41-lock-e2e.mjs",
+      "report": "perf/m7-debt41-lock-e2e-2026-12-30-release-blocked.json",
+      "provenance": "mode=provenance+expect, enforced=true, matched=true（exeSha256/exeBytes/codeCommit 均与 provenance/HEAD 一致）",
+      "passed": false,
+      "reason": "环境限制：应用进程在本 harness 下无法在 %APPDATA%\\com.knowlpad.desktop 创建日志文件（PermissionDenied），E2E 读取 logs 目录 ENOENT；应用已正常显示降级横幅并关闭。"
+    },
+    {
+      "script": "scripts/m7-trash-e2e.mjs",
+      "report": "perf/m7-trash-e2e-2026-12-30-release-blocked.json",
+      "provenance": "mode=provenance+expect, enforced=true, matched=true",
+      "passed": false,
+      "reason": "环境限制：应用进程无法写入 %APPDATA% 配置/global.db，无法恢复 E2E 夹具 Vault → 停在欢迎页，等待 workspace 超时；非应用启动/流程断言失败。"
+    }
+  ],
+  "environmentDiagnosis": {
+    "symptom": "本会话由 harness 启动的 knowl-pad.exe 在 %APPDATA% / %LOCALAPPDATA% / %TEMP% 写日志文件时 PermissionDenied（PowerShell/Node 同路径可写）；同一 exe 以 KP_CONFIG_DIR 指向 workspace target 下时正常创建 logs/global.db 并运行。",
+    "evidence": [
+      "debug exe + KP_CONFIG_DIR=target/tmp-appdata2 → 日志初始化成功、global.db 就绪并创建 logs/knowl-pad.log.2026-12-30",
+      "debug exe + KP_CONFIG_DIR=%APPDATA%\\kptest3（logs 已预建）→ initializing rolling file appender failed: PermissionDenied",
+      "release exe（默认配置目录）运行后 %APPDATA%\\com.knowlpad.desktop 未创建；窗口存在",
+      "Node/PowerShell 可在同一 %APPDATA% 路径创建目录与文件"
+    ],
+    "conclusion": "属本会话环境对 GUI 进程写 AppData 的限制，不是本次整改代码路径的失败；release 真机 E2E 需在常规桌面会话/CI 环境复跑。"
+  },
+  "debugDiagnosticE2E": {
+    "exe": "target/debug/knowl-pad.exe（pnpm tauri build --debug --no-bundle，由 cff26fc 代码构建）",
+    "exeSha256": "FA0C5725AB5068FC5CD5BF87AE045DD1B5FF73DCA96F4ABCDA66241D31119A76",
+    "exeBytes": 36542976,
+    "config": "APPDATA=target/e2e-appdata；KP_CONFIG_DIR=target/e2e-appdata/com.knowlpad.desktop（debug 构建支持的测试隔离）；--record-only（debug exe 不参与 release provenance 强校验）",
+    "results": [
+      {
+        "script": "scripts/m7-trash-e2e.mjs",
+        "report": "perf/m7-trash-e2e-2026-12-30-debug.json",
+        "passed": true,
+        "steps": 15,
+        "highlights": [
+          "AC-SEC-02 asset.localhost 图片/WAV 正向",
+          "回收站删除/恢复/冲突三选项/彻底删除",
+          "AC-TRASH-01 四域一致",
+          "CSP 严格与远程资源阻断",
+          "SEC-07 导航拦截",
+          "FR-ATTACH-09 sound.wav(标准 Markdown)/asset.png(wikilink) 不误列、orphan.wav 进回收站并恢复",
+          "SEC-09 日志无正文/搜索词/标签泄漏"
+        ]
+      },
+      {
+        "script": "scripts/m7-link-format-e2e.mjs",
+        "report": "perf/m7-link-format-e2e-2026-12-30-debug.json",
+        "passed": true,
+        "highlights": [
+          "FR-LINK-23 格式转换预览/应用/回滚；歧义/锚点/悬空跳过"
+        ]
+      }
+    ],
+    "note": "debug 结果仅作真机流程诊断，不替代 release 判定；release 产物 AC-SEC-02 已由 caps-audit 的生成产物与 exe provenance 验证。E2E provenance 默认校验已支持“构建提交 cff26fc 与 HEAD 仅差非运行时文件”的构建等价（tests/docs/perf/scripts 等），因此 docs/证据提交不会使默认校验失败；任何 src/crates 运行时改动仍会使默认校验失败。"
+  },
+  "nextSteps": [
+    "在常规 Windows 桌面会话或 CI/Platform Smoke 环境用当前 release exe 以 --provenance perf/m1-m7-remediation-exe-provenance-2026-12-30.json 复跑 7 个 M7 E2E；脚本现已默认强制校验 provenance（debug/开发运行须显式 --record-only）。",
+    "复跑后更新 M7 报告与 provenance.allFinalReports；m7-closure-review 原始清单仍为证据归档缺口。"
+  ]
+}

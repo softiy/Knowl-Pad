@@ -1,0 +1,50 @@
+{
+  "probe": "DEBT-41 real exclusive-lock startup E2E",
+  "date": "2026-12-30T14:22:44.406Z",
+  "passed": false,
+  "steps": [
+    {
+      "name": "外部排他锁 → 有界重试耗尽 → /welcome 非模态显示降级横幅",
+      "ok": true
+    }
+  ],
+  "error": "Error: ENOENT: no such file or directory, scandir 'C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop\\logs'\n    at readdirSync (node:fs:1963:26)\n    at file:///C:/DSHpro/Knowl_Pad/scripts/m7-debt41-lock-e2e.mjs:49:19",
+  "exeSha256": "74EB41EBEEC5D2D7898402570BF538293785FE7C929C313228421B0601751D0D",
+  "exeBytes": 14863360,
+  "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771",
+  "sourceCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771",
+  "codeDirty": false,
+  "measuredAt": "2026-12-30T14:22:39.323Z",
+  "provenanceCheck": {
+    "mode": "provenance+expect",
+    "enforced": true,
+    "matched": true,
+    "provenancePath": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\m1-m7-remediation-exe-provenance-2026-12-30.json",
+    "checks": [
+      {
+        "source": "provenance:C:\\DSHpro\\Knowl_Pad\\target\\e2e\\m1-m7-remediation-exe-provenance-2026-12-30.json",
+        "expected": {
+          "exeSha256": "74EB41EBEEC5D2D7898402570BF538293785FE7C929C313228421B0601751D0D",
+          "exeBytes": 14863360,
+          "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771"
+        },
+        "mismatches": []
+      },
+      {
+        "source": "cli",
+        "expected": {
+          "codeCommit": "cff26fcbe376826e6789b0aa6cbbc4dfe9703771"
+        },
+        "mismatches": []
+      }
+    ],
+    "mismatches": [],
+    "errors": [],
+    "warnings": []
+  },
+  "lockHeld": true,
+  "elapsedMs": 3563,
+  "hash": "#/welcome",
+  "bannerText": "全局库暂时不可用，已使用默认设置启动。偏好设置与上次打开的知识库未自动恢复；请关闭占用程序后重启 Knowl Pad。 原因：初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\n\n知道了",
+  "dismissed": true
+}

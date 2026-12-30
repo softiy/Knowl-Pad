@@ -64,7 +64,7 @@
       "keyFacts": [
         "cold30 等 16 份归档 m6-graph 证据均无 exe/hash/commit/dirty/machine；cold30 date 2026-12-18T04:18:30Z 早于 M6 收尾，无法追溯至构建，不回溯补写",
         "新增 scripts/lib/measurement-provenance.mjs 并接入 perf-m6-graph.mjs / perf-d25-edit5.mjs / perf-d25-lifecycle.mjs / perf-d25.mjs；新增 --rss-series/--memory-series；修复 WEBVIEW2_USER_DATA_FOLDER 隔离",
-        "新 debug 运行已带完整 provenance（exe sha256 EFAE2928…、bytes 36,558,848、commit 06d0a69、codeDirty true、measuredAt 2026-12-30T13:35:55.906Z、Ryzen 7 8845HS/64GB）；该 debug exe 随后被门禁 9 的构建覆盖，仅作诊断不可复验，正式判定以 release provenance 为准"
+        "新 debug 运行已带完整 provenance（exe sha256 EFAE2928…、bytes 36,558,848、commit 06d0a69、codeDirty true、measuredAt 2026-12-30T13:35:55.906Z、Ryzen 7 8845HS/64GB）；该 debug exe 随后被门禁 9 的构建覆盖，仅作诊断不可复验，正式判定以 release provenance 为准",
         "NFR-12 正式复测建议：M9 发布前基准/同档机，release 测量构建，冷开 ≥30 次 P95<1000ms，记录 exe/commit/dirty/time/machine；RSS 同进程观察可 M8 先做"
       ]
     }
