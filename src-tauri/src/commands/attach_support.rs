@@ -34,7 +34,7 @@ pub(super) fn resolve_target_dir(root: &Path, raw: Option<&str>) -> Result<PathB
     let abs = if rel.is_empty() {
         guard.canonical_root().to_path_buf()
     } else {
-        guard.resolve(&rel)?
+        guard.resolve_write(&rel)?
     };
     if abs.exists() {
         if !abs.is_dir() {

@@ -57,7 +57,7 @@ fn candidate_path(
     name: &str,
 ) -> Result<(std::path::PathBuf, String), AppError> {
     let rel = join_rel(dir_rel, name);
-    let abs = guard.resolve(&rel)?;
+    let abs = guard.resolve_write(&rel)?;
     Ok((abs, rel))
 }
 

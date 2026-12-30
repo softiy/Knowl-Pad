@@ -52,7 +52,7 @@ pub fn delete_batch(
 ) -> Result<DeleteOutcome, AppError> {
     ensure_writable(rel_path)?;
     let guard = PathGuard::new(root)?;
-    let original = guard.resolve(rel_path)?;
+    let original = guard.resolve_write(rel_path)?;
     if !original.exists() {
         return Err(AppError::FileNotFound(rel_path.to_string()));
     }

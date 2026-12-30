@@ -145,4 +145,3 @@ export function runSelfTest() {
   console.log('自检：' + pass + '/' + cases.length + ' 通过（解析 + 参数/返回漂移/未知事件反例）');
   process.exit(pass === cases.length ? 0 : 1);
 }
-

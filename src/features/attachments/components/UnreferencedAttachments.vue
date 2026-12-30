@@ -46,6 +46,9 @@ async function removeSelected(): Promise<void> {
       <p v-if="loading" data-testid="unreferenced-loading">正在检查…</p>
       <p v-else-if="error" role="alert" data-testid="unreferenced-error">{{ error }}</p>
       <template v-else>
+        <p class="kp-orphan-boundary" data-testid="unreferenced-boundary">
+          仅识别 wikilink / 嵌入与标准 Markdown 行内图片、链接；引用式链接（[x][ref]）、HTML &lt;img&gt;/&lt;a&gt; 与裸 URL 自动链接暂不识别。删除前请确认（移入回收站可恢复）。
+        </p>
         <p v-if="rows.length === 0" data-testid="unreferenced-empty">没有未引用附件。</p>
         <template v-else>
           <label class="kp-orphan-all"><input type="checkbox" data-testid="unreferenced-all" :checked="selected.length === rows.length" @change="toggleAll(($event.target as HTMLInputElement).checked)">全选</label>

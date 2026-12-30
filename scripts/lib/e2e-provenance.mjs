@@ -62,7 +62,7 @@ export function readGitIdentity({ cwd = process.cwd(), runGit = defaultRunGit } 
 
 /**
  * 运行期采集 + 校验（纯编排，IO 可注入便于单测）。
- * 默认 record-only：只记录实际 exeSha256/exeBytes/codeCommit/codeDirty，不因历史 provenance 失败。
+ * 默认按默认 provenance 强制校验；`--record-only` 才只记录实际 exeSha256/exeBytes/codeCommit/codeDirty。
  */
 export function collectRunProvenance({
   exePath,
@@ -107,7 +107,7 @@ export function collectRunProvenance({
   const actual = { exeSha256, exeBytes, codeCommit, codeDirty };
   let provenancePath = null;
   if (options.provenancePath) provenancePath = path.resolve(cwd, options.provenancePath);
-  else if (options.strict) provenancePath = path.resolve(repoRoot, DEFAULT_PROVENANCE_REL);
+  else if (!options.recordOnly && (options.strict || options.defaultProvenance)) provenancePath = path.resolve(repoRoot, DEFAULT_PROVENANCE_REL);
   if (provenancePath) {
     try {
       const json = loadProvenance(provenancePath);
@@ -122,7 +122,7 @@ export function collectRunProvenance({
       errors.push('读取 provenance 失败（' + provenancePath + '）：' + (err instanceof Error ? err.message : String(err)));
     }
   }
-  const argExpected = expectedFromOptions(options);
+  const argExpected = options.recordOnly ? {} : expectedFromOptions(options);
   if (Object.keys(argExpected).length > 0) {
     const got = compareExpected(actual, argExpected);
     checks.push({ source: 'cli', expected: argExpected, mismatches: got });

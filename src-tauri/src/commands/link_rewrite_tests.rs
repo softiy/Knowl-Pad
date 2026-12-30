@@ -715,6 +715,92 @@ fn ac_file_01_folder_note_rename_rewrites_bare_alias_and_full_path_refs() {
     );
 }
 
+/// **AC-FILE-01 字面规模**：300 篇其他笔记 → 298 处非代码块引用（三种形式）+ 2 处代码块引用；
+/// 改名后 298 处全部改写、2 处保持 `A`、反链数一致且无死链（独立复评 I-2 要求的原文规模）。
+#[test]
+fn ac_file_01_literal_300_notes_298_refs_and_2_code_block_refs() {
+    let mut files: Vec<(String, String)> =
+        vec![("folder/A.md".into(), "# 甲\n\n## 标题\n".into())];
+    let forms = ["见 [[A]]\n", "见 [[A|别名]]\n", "见 [[folder/A#标题]]\n"];
+    for i in 0..298 {
+        files.push((
+            format!("refs/n{i:03}.md"),
+            format!("# 笔记 {i}\n\n{}", forms[i % 3]),
+        ));
+    }
+    for i in 0..2 {
+        files.push((
+            format!("refs/code{i}.md"),
+            format!("# 代码块 {i}\n\n```\n[[A]]\n```\n"),
+        ));
+    }
+    let refs: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    let (dir, state) = fixture(&refs);
+    let root = dir.path();
+
+    let before = link_backlinks_impl(&state, "folder/A.md", true).expect("改名前的反链");
+    assert_eq!(
+        before.iter().map(|g| g.link_count).sum::<usize>(),
+        298,
+        "300 篇中有 298 处非代码块引用"
+    );
+
+    let preview = preview_rename(&state, "folder/A.md", "folder/B.md");
+    assert_eq!(preview.file_count, 298, "只改 298 篇非代码块来源");
+    assert_eq!(preview.span_count, 298, "2 处代码块引用不得计入");
+    assert!(preview.skipped.is_empty(), "不应跳过：{:?}", preview.skipped);
+    let result = link_rewrite_apply_impl(
+        &state,
+        preview.preview_id.clone(),
+        Some(rename_spec("folder/A.md", "folder/B.md")),
+    )
+    .expect("执行应成功");
+    assert_eq!((result.file_count, result.span_count), (298, 298));
+
+    for i in 0..298 {
+        let expected = match i % 3 {
+            0 => "见 [[B]]\n",
+            1 => "见 [[B|别名]]\n",
+            _ => "见 [[folder/B#标题]]\n",
+        };
+        assert_eq!(
+            read(root, &format!("refs/n{i:03}.md")),
+            format!("# 笔记 {i}\n\n{expected}"),
+            "第 {i} 篇应更新且保留别名/锚点"
+        );
+    }
+    for i in 0..2 {
+        assert_eq!(
+            read(root, &format!("refs/code{i}.md")),
+            format!("# 代码块 {i}\n\n```\n[[A]]\n```\n"),
+            "代码块内引用必须保持 A 不变"
+        );
+    }
+
+    let pool = state.index_db().expect("索引库");
+    crate::index_engine::full_index(&pool, root, |_, _| {}).expect("重新索引");
+    assert_eq!(
+        link_dangling_list_impl(&state).expect("悬空").total,
+        0,
+        "不得留下死链"
+    );
+    let after = link_backlinks_impl(&state, "folder/B.md", true).expect("改名后的反链");
+    assert_eq!(
+        after.iter().map(|g| g.link_count).sum::<usize>(),
+        298,
+        "B.md 的反链数量与重命名前 A.md 一致"
+    );
+    assert!(
+        link_backlinks_impl(&state, "folder/A.md", true)
+            .expect("旧名反链")
+            .is_empty(),
+        "旧名不应再有反链"
+    );
+}
+
 /// **根 A.md 改名**：`[[folder/A]]`（指向 folder/A.md）与 `[[folder/A#标题]]` 不得被误改。
 #[test]
 fn root_rename_leaves_folder_same_name_links_untouched() {

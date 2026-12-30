@@ -116,7 +116,7 @@ pub(crate) fn link_rewrite_rollback_impl(
             missing.push(rel.clone());
             continue;
         };
-        let target = guard.resolve(rel).map_err(KpError)?;
+        let target = guard.resolve_write(rel).map_err(KpError)?;
         kp_domain::note_io::atomic_write(&target, &content)
             .map_err(|e| KpError(AppError::RewriteFailed(format!("回滚 {rel} 失败：{e}"))))?;
     }
@@ -130,7 +130,7 @@ pub(crate) fn link_rewrite_rollback_impl(
 
     // 链接已改回旧名 → 现在把文件/目录也改回旧名（安全改名：PathGuard + 受保护目录 + 不覆盖）。
     if let Some((from, to)) = &op.renamed {
-        let to_abs = guard.resolve(to).map_err(KpError)?;
+        let to_abs = guard.resolve_write(to).map_err(KpError)?;
         if to_abs.exists() {
             file_ops::rename_path(&op.vault_root, to, from, ConflictPolicy::Cancel).map_err(
                 |e| {

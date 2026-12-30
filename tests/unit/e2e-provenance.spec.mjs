@@ -55,12 +55,17 @@ describe('sha256Hex / normalizeSha256 / normalizeCommit', () => {
 });
 
 describe('parseProvenanceArgs', () => {
-  it('defaults to record-only (not requested)', () => {
+  it('enforces default provenance when no option is given; --record-only opts out', () => {
     const { options, errors } = parseProvenanceArgs(['--exe', 'target/release/knowl-pad.exe', '--json', 'out.json']);
     expect(errors).toEqual([]);
-    expect(options.requested).toBe(false);
+    expect(options.requested).toBe(true);
     expect(options.strict).toBe(false);
-    expect(options.provenancePath).toBeNull();
+    expect(options.defaultProvenance).toBe(true);
+    expect(options.recordOnly).toBe(false);
+    const dev = parseProvenanceArgs(['--record-only']);
+    expect(dev.errors).toEqual([]);
+    expect(dev.options).toMatchObject({ requested: false, recordOnly: true, defaultProvenance: false });
+    expect(parseProvenanceArgs(['--record-only', '--provenance', 'x.json']).errors.length).toBeGreaterThan(0);
   });
   it('parses space and = forms, normalizes values', () => {
     const { options, errors } = parseProvenanceArgs(['--expect-exe-sha256', SHA_A.toLowerCase(), '--expect-exe-bytes=1234', '--expect-commit', '1ACF7EE']);
@@ -129,8 +134,8 @@ describe('compareExpected', () => {
 });
 
 describe('collectRunProvenance / reportProvenance / formatProvenanceFailure', () => {
-  it('record-only by default: debug exe differing from historical provenance does NOT fail', () => {
-    const r = collect([], fakeIo());
+  it('record-only opt-out: debug exe differing from historical provenance does NOT fail', () => {
+    const r = collect(['--record-only'], fakeIo());
     expect(r.enforced).toBe(false);
     expect(r.mode).toBe('record-only');
     expect(r.failed).toBe(false);
@@ -140,6 +145,16 @@ describe('collectRunProvenance / reportProvenance / formatProvenanceFailure', ()
     expect(fields).toMatchObject({ exeSha256: SHA_A, exeBytes: 1234, codeCommit: COMMIT, sourceCommit: COMMIT, codeDirty: false, measuredAt: NOW });
     expect(fields.provenanceCheck).toMatchObject({ mode: 'record-only', enforced: false, matched: null, provenancePath: null });
     expect(formatProvenanceFailure(r)).toBeNull();
+  });
+  it('default mode enforces the default provenance and fails on mismatch', () => {
+    const bad = collect([], fakeIo({ loadProvenance: () => ({ exeSha256: SHA_B, exeBytes: 1234, codeCommit: COMMIT }) }));
+    expect(bad.enforced).toBe(true);
+    expect(bad.mode).toBe('provenance');
+    expect(bad.failed).toBe(true);
+    expect(bad.mismatches[0]).toContain('exeSha256');
+    expect(formatProvenanceFailure(bad)).toContain('E2E provenance 校验失败');
+    const ok = collect([], fakeIo());
+    expect(ok).toMatchObject({ enforced: true, mode: 'provenance', failed: false });
   });
   it('explicit --expect-* matching passes; mismatch fails with nonzero-worthy error', () => {
     const ok = collect(['--expect-exe-sha256', SHA_A.toLowerCase(), '--expect-exe-bytes', '1234', '--expect-commit', '1acf7ee']);
@@ -188,7 +203,7 @@ describe('collectRunProvenance / reportProvenance / formatProvenanceFailure', ()
   });
   it('git unavailable: record-only warns, --expect-commit fails, exe-hash-only still passes', () => {
     const io = fakeIo({ readGit: () => ({ codeCommit: null, codeDirty: null, repoRoot: null, warnings: ['无法读取 git HEAD：git missing'] }) });
-    const record = collect([], io);
+    const record = collect(['--record-only'], io);
     expect(record.failed).toBe(false);
     expect(record.warnings).toContain('无法读取 git HEAD：git missing');
     expect(reportProvenance(record)).toMatchObject({ codeCommit: null, sourceCommit: null, codeDirty: null });
@@ -200,7 +215,7 @@ describe('collectRunProvenance / reportProvenance / formatProvenanceFailure', ()
     expect(shaOnly.warnings).toContain('无法读取 git HEAD：git missing');
   });
   it('unreadable exe fails even in record-only mode', () => {
-    const r = collect([], fakeIo({ readExe: () => { throw new Error('EACCES'); } }));
+    const r = collect(['--record-only'], fakeIo({ readExe: () => { throw new Error('EACCES'); } }));
     expect(r.failed).toBe(true);
     expect(r.errors.join('\n')).toContain('读取 exe 失败');
     expect(formatProvenanceFailure(r)).toContain('读取 exe 失败');

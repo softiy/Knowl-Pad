@@ -1,5 +1,5 @@
 // M7 E2E provenance 的纯逻辑（无 IO；供 scripts/lib/e2e-provenance.mjs 与单测复用，P2-02）。
-export const DEFAULT_PROVENANCE_REL = 'perf/m7-final-exe-provenance-2026-12-27.json';
+export const DEFAULT_PROVENANCE_REL = 'perf/m1-m7-remediation-exe-provenance-2026-12-30.json';
 const SHA_RE = /^[0-9a-fA-F]{64}$/;
 const COMMIT_RE = /^[0-9a-fA-F]{7,40}$/;
 
@@ -24,12 +24,26 @@ function readOption(argv, name) {
   return { present: true, value: next !== undefined && !next.startsWith('--') ? next : undefined };
 }
 
-/** 解析 provenance 相关 CLI；其余参数（--exe/--json/--minutes 等）由各脚本自行处理。 */
+/**
+ * 解析 provenance 相关 CLI；其余参数（--exe/--json/--minutes 等）由各脚本自行处理。
+ *
+ * **默认强制校验**（P2-02 复评 I-6）：不传任何参数时按 `DEFAULT_PROVENANCE_REL` 校验 exe/commit，
+ * 不匹配即失败；开发调试 `debug` exe 时显式传 `--record-only` 才降级为只记录。
+ */
 export function parseProvenanceArgs(argv = []) {
   const errors = [];
-  const out = { requested: false, strict: false, provenancePath: null, expectExeSha256: null, expectExeBytes: null, expectCommit: null };
+  const out = {
+    requested: true,
+    strict: false,
+    recordOnly: false,
+    defaultProvenance: false,
+    provenancePath: null,
+    expectExeSha256: null,
+    expectExeBytes: null,
+    expectCommit: null,
+  };
+  out.recordOnly = argv.includes('--record-only');
   out.strict = argv.includes('--strict-provenance');
-  if (out.strict) out.requested = true;
   const prov = readOption(argv, '--provenance');
   if (prov.present) {
     out.requested = true;
@@ -56,6 +70,20 @@ export function parseProvenanceArgs(argv = []) {
     const norm = normalizeCommit(commit.value ?? '');
     if (!norm) errors.push('--expect-commit 需要 7–40 位十六进制 commit（可短前缀）');
     else out.expectCommit = norm;
+  }
+  const explicit = out.strict || prov.present || sha.present || bytes.present || commit.present;
+  if (out.recordOnly) {
+    if (explicit) errors.push('--record-only 不能与 --provenance/--strict-provenance/--expect-* 同用');
+    out.requested = false;
+    out.strict = false;
+    out.provenancePath = null;
+    out.expectExeSha256 = null;
+    out.expectExeBytes = null;
+    out.expectCommit = null;
+  } else {
+    // 无任何显式期望时，默认按仓库内最新最终 provenance 强校验。
+    out.requested = true;
+    out.defaultProvenance = !explicit;
   }
   return { options: out, errors };
 }

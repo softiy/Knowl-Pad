@@ -83,7 +83,7 @@ watch(
           class="kp-rename__warn"
           data-testid="rename-rewrite-skipped"
         >
-          <p>有 {{ session.preview.skipped.length }} 个文件**不会被处理**：</p>
+          <p>有 {{ session.preview.skipped.length }} 个文件<strong>不会被处理</strong>：</p>
           <ul>
             <li v-for="(skipped, i) in session.preview.skipped" :key="i">{{ skipped }}</li>
           </ul>

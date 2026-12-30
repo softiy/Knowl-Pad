@@ -12,7 +12,7 @@ import {
 import type { OutgoingLink } from '@core/ipc/linkCommands';
 
 function link(over: Partial<OutgoingLink> & { targetRef: string; status: string }): OutgoingLink {
-  return { linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, ...over };
+  return { linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, anchorMissing: false, ...over };
 }
 
 describe('链接状态索引（FR-EDITOR-27 的判据）', () => {

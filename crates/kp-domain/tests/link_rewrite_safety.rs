@@ -203,6 +203,58 @@ fn validate_rename_rejects_escape_protected_existing_and_missing_parents() {
     );
 }
 
+#[cfg(windows)]
+fn short_name(path: &Path) -> Option<String> {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    unsafe extern "system" {
+        fn GetShortPathNameW(long: *const u16, short: *mut u16, len: u32) -> u32;
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buf = vec![0u16; 1024];
+    let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) };
+    if n == 0 || n as usize >= buf.len() {
+        return None;
+    }
+    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+}
+
+/// 独立复评 B-1 回归：改名/移动预览与执行共用的 `validate_rename` 必须按规范化路径拦住
+/// Windows 8.3 短名（`.knowlpad` → `KNOWLP~1` 等）与 junction/符号链接别名。
+#[cfg(windows)]
+#[test]
+fn validate_rename_rejects_8_3_short_name_alias() {
+    let (_dir, root, _backups) = vault();
+    for long in [".knowlpad", ".obsidian", ".git"] {
+        fs::create_dir_all(root.join(long)).expect("建受保护目录");
+    }
+    let mut saw_any_alias = false;
+    for long in [".knowlpad", ".obsidian", ".git"] {
+        let Some(short) = short_name(&root.join(long)) else {
+            continue;
+        };
+        let seg = Path::new(&short)
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if seg.eq_ignore_ascii_case(long) {
+            continue;
+        }
+        saw_any_alias = true;
+        let target = format!("{seg}/evil.md");
+        assert!(
+            matches!(
+                validate_rename(&root, "A.md", &target),
+                Err(AppError::ProtectedDir(_))
+            ),
+            "短名 {seg} 指向 {long}，必须拒绝"
+        );
+        assert!(root.join("A.md").exists(), "校验失败必须磁盘零改动");
+    }
+    if !saw_any_alias {
+        eprintln!("跳过：本机/本盘未启用 8.3 短名");
+    }
+}
+
 #[test]
 fn rename_and_apply_refuses_escape_and_overwrite_with_zero_disk_change() {
     let (d, root, backups) = vault();

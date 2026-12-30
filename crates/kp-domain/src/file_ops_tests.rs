@@ -441,3 +441,71 @@ fn rename_into_protected_dir_is_rejected() {
         );
     }
 }
+
+/// P0-01 / P1-06：不仅改名，所有写入口（新建/新建目录/删除）都按规范化真实路径拒绝受保护目录。
+#[test]
+fn all_write_entry_points_reject_protected_dirs() {
+    let (_d, root) = vault();
+    fs::create_dir_all(root.join(".obsidian")).unwrap();
+    fs::create_dir_all(root.join(".git")).unwrap();
+    fs::write(root.join(".git/config"), "[core]").unwrap();
+    assert!(create_note(&root, ".obsidian/evil.md", "x", ConflictPolicy::Cancel).is_err());
+    assert!(create_note(&root, ".git/evil.md", "x", ConflictPolicy::Cancel).is_err());
+    assert!(create_folder(&root, ".obsidian/sub").is_err());
+    assert!(delete_path(&root, ".git/config", true).is_err());
+    assert!(!root.join(".obsidian/evil.md").exists());
+    assert!(!root.join(".git/evil.md").exists());
+    assert_eq!(fs::read_to_string(root.join(".git/config")).unwrap(), "[core]");
+}
+
+#[cfg(windows)]
+fn short_name(path: &std::path::Path) -> Option<String> {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    unsafe extern "system" {
+        fn GetShortPathNameW(long: *const u16, short: *mut u16, len: u32) -> u32;
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buf = vec![0u16; 1024];
+    let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) };
+    if n == 0 || n as usize >= buf.len() {
+        return None;
+    }
+    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+}
+
+/// 独立复评 B-1 回归：Windows 8.3 短名（`KNOWLP~1`/`OBSIDI~1`/`GIT~1`）不得绕过写护栏。
+#[cfg(windows)]
+#[test]
+fn protected_dir_guard_blocks_8_3_short_name_aliases() {
+    let (_d, root) = vault();
+    for long in [".knowlpad", ".obsidian", ".git"] {
+        fs::create_dir_all(root.join(long)).unwrap();
+    }
+    fs::write(root.join("a.md"), "# 甲\n").unwrap();
+    let mut saw_any_alias = false;
+    for long in [".knowlpad", ".obsidian", ".git"] {
+        let Some(short) = short_name(&root.join(long)) else {
+            continue;
+        };
+        let seg = std::path::Path::new(&short)
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if seg.eq_ignore_ascii_case(long) {
+            continue;
+        }
+        saw_any_alias = true;
+        let err = rename_path(&root, "a.md", &format!("{seg}/evil.md"), ConflictPolicy::Cancel)
+            .expect_err("短名目标必须被拒绝");
+        assert_eq!(err.code(), "E_PATH_ESCAPE_DENY", "{long} 短名 {seg}");
+        assert!(root.join("a.md").exists(), "被拒时源文件不得被移动");
+        assert!(!root.join(long).join("evil.md").exists());
+        let err = create_note(&root, &format!("{seg}/evil.md"), "x", ConflictPolicy::Cancel)
+            .expect_err("短名目录内新建必须被拒绝");
+        assert_eq!(err.code(), "E_PATH_ESCAPE_DENY");
+        assert!(!root.join(long).join("evil.md").exists());
+    }
+    if !saw_any_alias {
+        eprintln!("跳过：本机/本盘未启用 8.3 短名");
+    }
+}

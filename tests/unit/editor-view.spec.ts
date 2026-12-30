@@ -361,7 +361,7 @@ describe('EditorView：阅读态的点击路由（FR-EDITOR-25/27、FR-TAG-05）
   it('普通点击**悬空**链接 ⇒ 发出 create（带 .md 的建议名，FR-EDITOR-27）', async () => {
     const { linkOutgoing } = await import('@core/ipc/linkCommands');
     vi.mocked(linkOutgoing).mockResolvedValue([
-      { targetRef: '缺笔记', status: 'dangling', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null },
+      { targetRef: '缺笔记', status: 'dangling', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, anchorMissing: false },
     ]);
     const createNote = vi.fn();
     const { wrapper } = await mountWithContent('见 [[缺笔记]]');
@@ -375,7 +375,7 @@ describe('EditorView：阅读态的点击路由（FR-EDITOR-25/27、FR-TAG-05）
   it('悬空链接带目录时只取文件名作为建议名（`notes/缺笔记` ⇒ `缺笔记.md`）', async () => {
     const { linkOutgoing } = await import('@core/ipc/linkCommands');
     vi.mocked(linkOutgoing).mockResolvedValue([
-      { targetRef: 'notes/缺笔记', status: 'dangling', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null },
+      { targetRef: 'notes/缺笔记', status: 'dangling', linkKind: 'wikilink', line: 1, col: 1, dstRelPath: null, anchorMissing: false },
     ]);
     const createNote = vi.fn();
     const { wrapper } = await mountWithContent('见 [[notes/缺笔记]]');
@@ -483,8 +483,8 @@ describe('EditorView：锚点失效警示（AC-LINK-05 / FR-LINK-03/04）', () =
     vi.mocked(linkOutgoing).mockResolvedValue([
       { targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true, linkKind: 'wikilink', line: 2, col: 1 },
       { targetRef: 'B', anchor: '存在', status: 'resolved', dstRelPath: 'B.md', anchorMissing: false, linkKind: 'wikilink', line: 2, col: 20 },
-      { targetRef: 'B', status: 'resolved', dstRelPath: 'B.md', linkKind: 'wikilink', line: 3, col: 1 },
-      { targetRef: '缺', status: 'dangling', anchor: '标题', linkKind: 'wikilink', line: 4, col: 1 },
+      { targetRef: 'B', status: 'resolved', dstRelPath: 'B.md', linkKind: 'wikilink', line: 3, col: 1, anchorMissing: false },
+      { targetRef: '缺', status: 'dangling', anchor: '标题', linkKind: 'wikilink', line: 4, col: 1, anchorMissing: false },
     ]);
     const { wrapper } = await mountWithNote('第一行\n见 [[B#已删除]] 与 [[B#存在]]\n[[B]]\n[[缺#标题]]\n');
     expect(linkOutgoing).toHaveBeenCalledWith('a.md');
