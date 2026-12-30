@@ -48,6 +48,11 @@ export interface EditorBuffer {
   replacedAt: number;
   /** 「查看差异」的结果（仅在与外部版本比较后填充） */
   diff: DiffLine[] | null;
+  /**
+   * AC-EDITOR-03：本缓冲处于「保留我的版本并覆盖」流程；覆盖前必须由后端备份磁盘原文件。
+   * 失败后保持为 true，使后续普通保存/关窗刷盘仍带备份，绝不退化成无备份静默覆盖。
+   */
+  backupBeforeOverwrite?: boolean;
 }
 
 export { MTIME_UNKNOWN } from './editor_tabs';
@@ -66,6 +71,7 @@ function toBuffer(relPath: string, content: string, mtimeMs: number): EditorBuff
     conflict: false,
     replacedAt: 0,
     diff: null,
+    backupBeforeOverwrite: false,
   };
 }
 
@@ -167,7 +173,7 @@ const pendingReveal = ref<RevealRequest | null>(null);
    * 打开笔记后在外部删除它，再执行「保存当前笔记」，幂等短路会让 note_write 根本不被调用，
    * 于是「文件不存在」永远浮不出来、命令面板误以为成功而关闭。自动保存/普通保存仍保持幂等。
    */
-  async function save(relPath: string, options: { force?: boolean } = {}): Promise<void> {
+  async function save(relPath: string, options: { force?: boolean; backupExisting?: boolean } = {}): Promise<void> {
     const buffer = find(relPath);
     if (!buffer) return;
     cancelAutosave(relPath);
@@ -176,11 +182,16 @@ const pendingReveal = ref<RevealRequest | null>(null);
     buffer.error = null;
     try {
       const baseMtime = buffer.mtimeMs >= 0 ? buffer.mtimeMs : undefined;
-      const result = await noteWrite(relPath, buffer.content, baseMtime);
+      // AC-EDITOR-03：仅当本次覆盖需要备份时传第 4 参（旧调用保持 3 参形状，默认行为不变）。
+      const backupExisting = options.backupExisting === true || buffer.backupBeforeOverwrite === true;
+      const result = backupExisting
+        ? await noteWrite(relPath, buffer.content, baseMtime, true)
+        : await noteWrite(relPath, buffer.content, baseMtime);
       buffer.mtimeMs = result.newMtime;
       buffer.savedContent = buffer.content;
       buffer.conflict = false;
       buffer.diff = null;
+      buffer.backupBeforeOverwrite = false;
     } catch (err) {
       const kpError = asKpError(err);
       // 写冲突 = 磁盘在打开期间被外部修改（FR-EDITOR-34）：进入冲突态，交由用户选择

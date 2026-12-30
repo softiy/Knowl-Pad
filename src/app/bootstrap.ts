@@ -1,7 +1,9 @@
 import type { Pinia } from 'pinia';
 import { selfTest } from '@core/markdown/sanitize';
 import { installPreferenceFlushOnUnload } from '@core/ipc/preferences';
+import { useEditorStore } from '@features/editor';
 import { useSettingsStore } from '@features/settings';
+import { editorCloseFlushOptions, installCloseFlush } from './closeFlush';
 
 /**
  * 启动编排（`main.ts` 在 mount 之前 await 它）。
@@ -17,4 +19,8 @@ export async function bootstrap(pinia: Pinia): Promise<void> {
   selfTest();
   installPreferenceFlushOnUnload();
   await useSettingsStore(pinia).init();
+  // P1-06：关窗刷盘钩子 —— 关窗先 preventDefault → 保存全部缓冲 + 偏好 flush → destroy。
+  // 非 Tauri 环境（单测/浏览器调试）自动降级为 no-op，不阻断启动。
+  const editor = useEditorStore(pinia);
+  await installCloseFlush(editorCloseFlushOptions(editor));
 }

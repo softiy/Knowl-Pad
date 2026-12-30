@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { collectRunProvenance, formatProvenanceFailure, reportProvenance } from './lib/e2e-provenance.mjs';
 const argv = process.argv.slice(2); const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const exe = path.resolve(arg('--exe', 'target/release/knowl-pad.exe')); const jsonOut = arg('--json', '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -34,9 +35,11 @@ const startApp = async () => {
 };
 const countFiles = (dir) => { let n = 0; const stack = [dir]; while (stack.length) { const d = stack.pop(); for (const e of readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) stack.push(path.join(d, e.name)); else n += 1; } } return n; };
 const hashDir = (dir) => { const h = createHash('sha256'); const files = []; const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push(p); } }; walk(dir); files.sort(); for (const p of files) { h.update(path.relative(dir, p).split(path.sep).join('/')); h.update('\0'); h.update(readFileSync(p)); } return h.digest('hex'); };
-const report = { probe: 'FR-TRASH-02 OS kill batch recovery E2E', date: new Date().toISOString(), passed: false, steps: [], error: null };
+const runProv = collectRunProvenance({ exePath: exe, argv });
+const report = { probe: 'FR-TRASH-02 OS kill batch recovery E2E', date: new Date().toISOString(), passed: false, steps: [], error: null, ...reportProvenance(runProv) };
 const mark = (name, detail = '') => report.steps.push({ name, ok: true, detail });
 try {
+  if (runProv.failed) throw new Error(formatProvenanceFailure(runProv));
   root = mkdtempSync(path.join(os.tmpdir(), 'kp-m7-trash-kill-e2e-')); appExe = path.join(root, 'knowl-pad.exe'); copyFileSync(exe, appExe);
   const localApp = path.join(root, 'local'); realConfig = path.join(process.env.APPDATA || '', 'com.knowlpad.desktop'); vault = path.join(root, 'vault'); if (!process.env.APPDATA) throw new Error('APPDATA missing'); const bc = path.join(root, 'profile-backup'); profileBackup = path.join(bc, 'com.knowlpad.desktop');
   if (existsSync(realConfig)) { mkdirSync(bc, { recursive: true }); renameSync(realConfig, profileBackup); swapped = true; }

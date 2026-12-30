@@ -37,6 +37,22 @@ vi.mock('@core/ipc/commands', () => ({
 // 阅读态的链接状态来自 `link_outgoing`（索引裁决）：这里替身，好让"悬空/已裁决"两种情形都可控
 vi.mock('@core/ipc/linkCommands', () => ({ linkOutgoing: vi.fn(async () => []) }));
 
+/** AC-LINK-05：锚点警示条订阅索引完成 / 文件变更事件；这里捕获 handler 供用例手动触发。 */
+const eventsHoisted = vi.hoisted(() => ({
+  indexCompleted: [] as (() => void)[],
+  fsModified: [] as (() => void)[],
+}));
+vi.mock('@core/ipc/events', () => ({
+  onIndexCompleted: async (handler: () => void) => {
+    eventsHoisted.indexCompleted.push(handler);
+    return () => {};
+  },
+  onFsModified: async (handler: () => void) => {
+    eventsHoisted.fsModified.push(handler);
+    return () => {};
+  },
+}));
+
 import { noteRead, noteWrite } from '@core/ipc/commands';
 import { EditorView, MarkdownView, useEditorStore } from '@features/editor';
 
@@ -433,5 +449,135 @@ describe('EditorView：查找面板焦点的归还（10.3）与阅读态附件�
     expect(markdown.exists()).toBe(true);
     expect(markdown.props('resolveAsset')).toBe(resolveAsset);
     wrapper.unmount();
+  });
+});
+
+/**
+ * AC-LINK-05 / FR-LINK-03/04：编辑器里的**锚点失效视觉警示**与跳转。
+ * - 警示条列出当前笔记的 anchor-missing 出链（行号 / 目标 / 锚点），点击定位到来源行；
+ * - 切换笔记、保存完成、索引完成后刷新；
+ * - 阅读态点击锚点失效链接仍跳到目标笔记顶部（reveal(target, 1)），不报错。
+ */
+describe('EditorView：锚点失效警示（AC-LINK-05 / FR-LINK-03/04）', () => {
+  async function mountWithNote(content: string) {
+    const { wrapper, store } = await mountView();
+    mRead.mockResolvedValue(note('a.md', content));
+    await store.openNote('a.md');
+    await flushPromises();
+    return { wrapper, store };
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mRead.mockResolvedValue(note('a.md', '原始'));
+    mWrite.mockResolvedValue({ relPath: 'a.md', newMtime: 200 });
+    eventsHoisted.indexCompleted.length = 0;
+    eventsHoisted.fsModified.length = 0;
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    vi.mocked(linkOutgoing).mockReset().mockResolvedValue([]);
+    hoisted.adapter.revealLine.mockClear();
+  });
+
+  it('列出 anchor-missing 出链（行号/目标/锚点），点击定位到来源行；普通/悬空链接不进警示', async () => {
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    vi.mocked(linkOutgoing).mockResolvedValue([
+      { targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true, linkKind: 'wikilink', line: 2, col: 1 },
+      { targetRef: 'B', anchor: '存在', status: 'resolved', dstRelPath: 'B.md', anchorMissing: false, linkKind: 'wikilink', line: 2, col: 20 },
+      { targetRef: 'B', status: 'resolved', dstRelPath: 'B.md', linkKind: 'wikilink', line: 3, col: 1 },
+      { targetRef: '缺', status: 'dangling', anchor: '标题', linkKind: 'wikilink', line: 4, col: 1 },
+    ]);
+    const { wrapper } = await mountWithNote('第一行\n见 [[B#已删除]] 与 [[B#存在]]\n[[B]]\n[[缺#标题]]\n');
+    expect(linkOutgoing).toHaveBeenCalledWith('a.md');
+    const box = wrapper.find('[data-testid="link-warnings"]');
+    expect(box.exists()).toBe(true);
+    expect(wrapper.get('[data-testid="link-warnings-title"]').text()).toContain('锚点失效警示（1）');
+    const items = wrapper.findAll('[data-testid="link-warning-item"]');
+    expect(items).toHaveLength(1);
+    expect(items[0]?.text()).toContain('第 2 行');
+    expect(items[0]?.text()).toContain('[[B#已删除]]');
+    await items[0]!.trigger('click');
+    await flushPromises();
+    expect(hoisted.adapter.revealLine).toHaveBeenCalledWith(2, undefined);
+  });
+
+  it('没有锚点失效出链时不渲染警示条（不空壳、也不误报）', async () => {
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    vi.mocked(linkOutgoing).mockResolvedValue([
+      { targetRef: 'B', anchor: '存在', status: 'resolved', dstRelPath: 'B.md', anchorMissing: false, linkKind: 'wikilink', line: 1, col: 1 },
+    ]);
+    const { wrapper } = await mountWithNote('见 [[B#存在]]\n');
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(false);
+  });
+
+  it('切换笔记后重新查询并更新警示（旧笔记的警示消失）', async () => {
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    vi.mocked(linkOutgoing).mockImplementation(async (relPath: string) =>
+      relPath === 'a.md'
+        ? [{ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true, linkKind: 'wikilink', line: 1, col: 1 }]
+        : [],
+    );
+    const { wrapper, store } = await mountWithNote('见 [[B#已删除]]\n');
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(true);
+    mRead.mockResolvedValue(note('c.md', '没有锚点链接\n'));
+    await store.openNote('c.md');
+    await flushPromises();
+    expect(linkOutgoing).toHaveBeenCalledWith('c.md');
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(false);
+  });
+
+  it('索引完成后重新查询：标题被修复后警示自动退掉', async () => {
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    const missing = [{ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true, linkKind: 'wikilink', line: 1, col: 1 }];
+    vi.mocked(linkOutgoing).mockResolvedValueOnce(missing).mockResolvedValue([]);
+    const { wrapper } = await mountWithNote('见 [[B#已删除]]\n');
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(true);
+    expect(eventsHoisted.indexCompleted.length).toBeGreaterThan(0);
+    for (const handler of eventsHoisted.indexCompleted) handler();
+    await flushPromises();
+    expect(vi.mocked(linkOutgoing).mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(false);
+  });
+
+  it('保存完成后重新查询（mtime/保存态变化触发，不依赖索引事件）', async () => {
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    const missing = [{ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true, linkKind: 'wikilink', line: 1, col: 1 }];
+    vi.mocked(linkOutgoing).mockResolvedValueOnce(missing).mockResolvedValue([]);
+    const { wrapper, store } = await mountWithNote('见 [[B#已删除]]\n');
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(true);
+    const before = vi.mocked(linkOutgoing).mock.calls.length;
+    store.updateContent('a.md', '改过的内容 [[B#已删除]]\n');
+    await store.save('a.md');
+    await flushPromises();
+    expect(mWrite).toHaveBeenCalled();
+    expect(vi.mocked(linkOutgoing).mock.calls.length).toBeGreaterThan(before);
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(false);
+  });
+
+  it('阅读态：kp-link--anchor-missing 可见；Ctrl+点击跳到目标顶部（reveal(target,1)），不报错', async () => {
+    const { linkOutgoing } = await import('@core/ipc/linkCommands');
+    vi.mocked(linkOutgoing).mockResolvedValue([
+      { targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true, linkKind: 'wikilink', line: 1, col: 1 },
+    ]);
+    mRead.mockReset().mockImplementation(async (relPath: string) =>
+      relPath === 'B.md' ? note('B.md', '# B\n\n正文\n') : note('a.md', '见 [[B#已删除]]\n'),
+    );
+    const { wrapper, store } = await mountView();
+    await store.openNote('a.md');
+    await flushPromises();
+    await wrapper.find('[data-testid="mode-read"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="link-warnings"]').exists()).toBe(true);
+    const link = wrapper.find('[data-kp-link]');
+    expect(link.classes()).toContain('kp-link--anchor-missing');
+    expect(link.classes()).not.toContain('kp-link--dangling');
+    hoisted.adapter.revealLine.mockClear();
+    await link.trigger('click', { ctrlKey: true });
+    await flushPromises();
+    expect(mRead).toHaveBeenCalledWith('B.md');
+    expect(store.activeRelPath).toBe('B.md');
+    expect(store.openError).toBeNull();
+    expect(wrapper.find('[data-testid="open-error"]').exists()).toBe(false);
+    // 落到目标顶部第 1 行（当前 reveal(target, 1) 即顶部）
+    expect(hoisted.adapter.revealLine).toHaveBeenCalledWith(1, undefined);
   });
 });

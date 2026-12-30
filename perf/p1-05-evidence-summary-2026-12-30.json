@@ -1,0 +1,72 @@
+{
+  "id": "P1-05 证据补齐汇总（2026-12-30）",
+  "date": "2026-12-30",
+  "branch": "fix/m1-m7-remediation-20261230",
+  "head": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+  "worktreeDirty": true,
+  "note": "本汇总只记录本轮实际完成/实测/顺延建议；未改 docs/PRD/技术方案/报告，未改权限/门槛，未 commit/push。文档回写由 docs/lead 统一处理。",
+  "items": [
+    {
+      "item": "AC-REL-03",
+      "status": "已实测通过（测试已修）",
+      "evidence": [
+        "perf/ac-rel-03-evidence-2026-12-30.json"
+      ],
+      "keyFacts": [
+        "100 查询改比完整 SearchResultPage（IPC JSON 形状，含顺序/片段），实测 84/100 命中、182 条目、184 片段，重建前后全等",
+        "快照补 link.ambiguous_candidates（夹具实测 [1,2]）、file_tag.source/explicit、file.mtime_ms、note_fts；meta 确定性键单独比对",
+        "新增删除整个 .knowlpad 的回收站为空/非空两前提测试；非空前提断言 FR-SIG-04 预览计数 1 回收站 + 1 备份 = 2 → 0，未改 internal_data.rs 语义"
+      ]
+    },
+    {
+      "item": "AC-FILE-07 ≤3s",
+      "status": "已实测通过（测试已补显式断言）",
+      "evidence": [
+        "perf/ac-file-07-timing-2026-12-30.json"
+      ],
+      "keyFacts": [
+        "删除 224–226ms、改名 225–226ms、新增+修改+删除合并 231–279ms（Windows debug，7 轮）；显式 assert <=3000ms 并打印 ms",
+        "自动化止点=索引/FTS/link 裁决/事件回调；不含前端 DOM 渲染"
+      ]
+    },
+    {
+      "item": "NFR-PERF-04 端到端",
+      "status": "已补端到端测量脚本并真测 debug 诊断；release 正式判定只能顺延",
+      "evidence": [
+        "perf/nfr-perf-04-search-e2e-debug-2026-12-30.json"
+      ],
+      "keyFacts": [
+        "既有后端下界：perf_d25_tests::d25_nfr_perf_04_search（scope=backend；2026-12-16 release 同档 standard 6ms / large 62ms / stress 108ms），无既有前端/WebView 端到端测量脚本",
+        "新增 scripts/perf-nfr04-search-e2e.mjs（CDP 真机 UI，起点=防抖结束以 search-loading MutationObserver 可观测，止点=结果 DOM + 两次 rAF）；debug 诊断 standard 3000 篇 wide 查询（命中 3000，渲染 20 条）：e2e P50 58.3ms / P95 64.9ms / max 111.3ms（30 次），narrow P50 14.8ms / P95 16.6ms",
+        "debug 非 D-49 判定；正式 release 端到端判定建议顺延 M9（接收：M9 发布前基准/同档机复测；判据：standard 3000 篇 release P95<100ms、large 200ms、stress 500ms；记录 exe/commit/machine provenance）"
+      ]
+    },
+    {
+      "item": "M6 AC-GRAPH-04 RSS / JS heap",
+      "status": "已复算归档并重跑同进程 debug 诊断；修正表述",
+      "evidence": [
+        "perf/m6-graph-rss-audit-2026-12-30.json",
+        "perf/m6-graph-rss-series-debug-2026-12-30.json"
+      ],
+      "keyFacts": [
+        "D-67 主判据通过：JS heap 20 轮终值 9.249MB、40 轮终值 9.324MB，差 +0.0745MB（+74,484B）≤1MB；同进程 debug 20→40 +0.063MB 佐证",
+        "“WS 491.8→480.4（−11.45MB，不增长）”是两次独立运行终值相减，且基线本身差 13.46MB；每次运行内 WS +60.00/+62.01MB、Private +104.94/+103.52MB，JS heap 运行内 +3.42/+3.48MB；“不增长/接近初始”不成立",
+        "同进程 debug 诊断（非 release）：20→40 轮 WS −7.03MB、Private +4.19MB、JS heap +0.06MB，6 进程不变；增长主要在前 20 轮/首开；release 同进程逐轮增量未测（M8 观察/D-67⑤，用新脚本 --rss-series/--memory-series 补测）",
+        "同进程 debug 每轮带 --memory-series 会 collectGarbage，可能压低 RSS/heap 轨迹，且 debug 与 release 不可直接横比；仅证明链路并给趋势量级"
+      ]
+    },
+    {
+      "item": "NFR-PERF-12 provenance",
+      "status": "已审计并给脚本补 provenance 字段；release 冷测无法补跑，正式补测顺延",
+      "evidence": [
+        "perf/nfr-perf-12-provenance-audit-2026-12-30.json"
+      ],
+      "keyFacts": [
+        "cold30 等 16 份归档 m6-graph 证据均无 exe/hash/commit/dirty/machine；cold30 date 2026-12-18T04:18:30Z 早于 M6 收尾，无法追溯至构建，不回溯补写",
+        "新增 scripts/lib/measurement-provenance.mjs 并接入 perf-m6-graph.mjs / perf-d25-edit5.mjs / perf-d25-lifecycle.mjs / perf-d25.mjs；新增 --rss-series/--memory-series；修复 WEBVIEW2_USER_DATA_FOLDER 隔离",
+        "新 debug 运行已带完整 provenance（exe sha256 EFAE2928…、bytes 36,558,848、commit 06d0a69、codeDirty true、measuredAt 2026-12-30T13:35:55.906Z、Ryzen 7 8845HS/64GB）",
+        "NFR-12 正式复测建议：M9 发布前基准/同档机，release 测量构建，冷开 ≥30 次 P95<1000ms，记录 exe/commit/dirty/time/machine；RSS 同进程观察可 M8 先做"
+      ]
+    }
+  ]
+}

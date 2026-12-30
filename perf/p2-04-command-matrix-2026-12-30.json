@@ -1,0 +1,2292 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-30",
+  "task": "P2-04 / DEBT-14 命令“1 正 + 1 错”覆盖矩阵",
+  "branch": "fix/m1-m7-remediation-20261230",
+  "sourceOfTruth": "Rust `#[tauri::command]` 实测抽取（当前 74 个，含 internal_data_preview / internal_data_reset）+ 现有 Rust/TS 测试逐条核对；不是从计划/报告抄写。",
+  "method": [
+    "命令集与 rustSource 由 scripts/lib/ipc-contract-rust.mjs 从 `src-tauri/src` 非测试源码抽取；矩阵经测试校验与当前命令集逐条相等。",
+    "每条引用均为仓库内真实测试函数（`文件::函数名`），由 tests/unit/p2-04-command-matrix.spec.mjs 校验存在性；不把序列化/TS mock 测试冒充命令执行。",
+    "level 区分：command=直接调用 #[tauri::command] 函数；command-impl=直接调用命令体 *_impl；helper=同模块辅助函数；domain=kp-domain 域函数；storage=storage 层；contract=仅序列化/入参反序列化；engine-helper=索引引擎/收尾辅助。",
+    "status 规则：covered=正/错均由 command 或 command-impl 命中（infallible 命令正向命中命令层即可）；partial=至少一侧有真实用例但未同时达到命令层，或缺少一侧；gap=正/错均无有效用例。",
+    "未把“全量测试通过”写进矩阵：status 只表示用例证据强度；本次实跑仅新增的 quality_matrix_tests 过滤集（10 passed）与门禁 17，其余引用为既有测试（未由本代理全量重跑）。"
+  ],
+  "statusRule": {
+    "covered": "正向与错误均由 command/command-impl 级别用例覆盖；infallible 命令只需 command/command-impl 正向。",
+    "partial": "至少一侧有真实用例，但命令包装层/另一侧/错误路径仍缺（见 missing 与 gaps）。",
+    "gap": "正向与错误均无有效用例。"
+  },
+  "levelLegend": {
+    "command": "直接调用 #[tauri::command] 异步/同步函数",
+    "command-impl": "直接调用命令体 *_impl（从命令层抽出的可测函数）",
+    "helper": "同模块辅助函数（如 prepare_vault/checked_external_url/system_info_of）",
+    "domain": "kp-domain 域函数测试（未经过命令层）",
+    "storage": "src-tauri storage 层函数测试",
+    "contract": "仅结构序列化/入参反序列化测试，不证明业务正/错路径",
+    "engine-helper": "索引引擎/收尾辅助函数测试（未经过命令包装层）"
+  },
+  "scopeBoundary": [
+    "命令包装层中需要 Tauri State/AppHandle 的 30+ 命令当前没有 tauri::test 测试床（Cargo.toml 未启用 tauri test feature），这是 DEBT-14 未完全关闭的主因；partial 条目已逐条标出缺口与建议。",
+    "file_tree/file_list_dir/file_stat/note_read/文件写命令/trash_* / vault_* / 设置域的 domain/storage/contract 证据不等同于命令执行；已如实降级为 partial。",
+    "attachment_open 成功路径、file_reveal 正/错路径、open_external 成功路径涉及拉起外部程序，当前无注入替身，未伪造覆盖。"
+  ],
+  "summary": {
+    "totalCommands": 74,
+    "covered": 37,
+    "partial": 36,
+    "gap": 1,
+    "withPositive": 72,
+    "withNegative": 58,
+    "infallibleCommands": 4,
+    "commandLayerPositive": 38,
+    "commandLayerNegative": 38,
+    "byMissing": {
+      "positive": 2,
+      "positive-command-layer": 36,
+      "negative-command-layer": 32,
+      "negative": 12
+    },
+    "evidenceRefs": 197,
+    "unresolvedRefs": 0,
+    "testsAdded": 10
+  },
+  "testsAdded": [
+    "src-tauri/src/commands/quality_matrix_tests.rs::ping_command_returns_pong",
+    "src-tauri/src/commands/quality_matrix_tests.rs::file_validate_name_command_maps_valid_and_invalid_payloads",
+    "src-tauri/src/commands/quality_matrix_tests.rs::open_external_command_rejects_dangerous_url_before_opener",
+    "src-tauri/src/commands/quality_matrix_tests.rs::attachment_search_by_name_finds_attachments_and_requires_vault",
+    "src-tauri/src/commands/quality_matrix_tests.rs::trash_delete_cancel_command_is_idempotent_and_reports_active_failure",
+    "src-tauri/src/commands/quality_matrix_tests.rs::search_quick_open_and_in_file_require_open_vault",
+    "src-tauri/src/commands/quality_matrix_tests.rs::search_history_clear_requires_global_db",
+    "src-tauri/src/commands/quality_matrix_tests.rs::tag_tree_and_notes_require_open_vault",
+    "src-tauri/src/commands/quality_matrix_tests.rs::index_stats_impl_reads_open_index_and_requires_open_vault",
+    "src-tauri/src/commands/quality_matrix_tests.rs::index_status_without_open_vault_is_not_ready"
+  ],
+  "unresolvedRefs": [],
+  "commands": [
+    {
+      "command": "attachment_import",
+      "rustSource": "src-tauri/src/commands/attach.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::ac_attach_02_same_name_auto_numbers_without_overwriting_original_bytes",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::import_target_dir_is_validated_created_and_empty_means_vault_root",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::import_conflict_policy_cancel_fails_and_overwrite_is_never_accepted",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::import_rejects_oversized_source_without_writing_or_overwriting",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::attachments_commands_report_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "attachment_open",
+      "rustSource": "src-tauri/src/commands/attach.rs",
+      "type": "args-struct",
+      "positive": [],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::attachment_open_missing_or_escape_is_rejected_before_launching_any_app",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": true
+      },
+      "status": "partial",
+      "missing": [
+        "positive",
+        "positive-command-layer"
+      ],
+      "gaps": [
+        "正向：成功交给系统默认程序打开附件未自动验证（会真实拉起外部应用，且无 opener 注入点）"
+      ],
+      "suggestion": "给 attachment_open 抽 opener 注入端口（测试替身）或只做人工/E2E 冒烟并登记；保留「缺文件/越界先于 opener 拒绝」负例。"
+    },
+    {
+      "command": "attachment_paste_image",
+      "rustSource": "src-tauri/src/commands/attach.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::paste_png_writes_named_file_and_preserves_bytes",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::paste_rejects_bad_base64_bad_ext_magic_mismatch_and_unknown_format",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "attachment_search_by_name",
+      "rustSource": "src-tauri/src/commands/attach.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::attachment_search_by_name_finds_attachments_and_requires_vault",
+          "level": "command-impl",
+          "note": "调用 attachment_search_by_name_impl；按名命中 + 空查询"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::attachment_search_by_name_finds_attachments_and_requires_vault",
+          "level": "command-impl",
+          "note": "未打开 Vault → E_VAULT_NOT_OPEN"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "attachment_unreferenced_list",
+      "rustSource": "src-tauri/src/commands/attach.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::unreferenced_list_returns_only_unlinked_non_note_files",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/attach_tests.rs::attachments_commands_report_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "file_delete",
+      "rustSource": "src-tauri/src/commands/file_write.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::delete_moves_file_to_trash_and_records_manifest",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_write_tests.rs::delete_result_matches_prd_shape",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::delete_directory_requires_recursive_and_counts_entries",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::delete_missing_path_reports_not_found",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::protected_dirs_reject_writes",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体 root_of / 递归参数 / trash_index::sync_deleted（AppHandle 事件）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "file_list_dir",
+      "rustSource": "src-tauri/src/commands/file.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/index_query_tests.rs::tree_from_index_groups_directories_and_files",
+          "level": "storage"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::lists_only_one_level",
+          "level": "domain"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::rejects_path_escape_in_list_and_stat",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层与「索引优先/直读回退」分支未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "file_move",
+      "rustSource": "src-tauri/src/commands/file_write.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_moves_file_and_keeps_content",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_write_tests.rs::rename_result_matches_prd_shape",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_conflict_paths_behave_like_create",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_into_protected_dir_is_rejected",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "file_move 与 file_rename 共用 rename_impl/rename_path；无 file_move 独立命令测试"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "file_rename",
+      "rustSource": "src-tauri/src/commands/file_write.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_moves_file_and_keeps_content",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_write_tests.rs::rename_result_matches_prd_shape",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_conflict_paths_behave_like_create",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_refuses_self_subtree_and_non_empty_dir_overwrite",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::rename_into_protected_dir_is_rejected",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_write_tests.rs::on_conflict_defaults_to_cancel",
+          "level": "contract"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层 rename_impl（State/root_of/spawn_blocking）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "file_reveal",
+      "rustSource": "src-tauri/src/commands/file_write.rs",
+      "type": "args-struct",
+      "positive": [],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "gap",
+      "missing": [
+        "positive",
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "正向与错误均无自动化用例；命令直接调用 tauri_plugin_opener::reveal_item_in_dir，无注入点"
+      ],
+      "suggestion": "抽 `_impl(root, rel)` + opener 注入点：负例覆盖越界路径（PathGuard 拒绝），正例用替身断言传参；另可纳入真机 E2E。"
+    },
+    {
+      "command": "file_stat",
+      "rustSource": "src-tauri/src/commands/file.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::stat_returns_metadata_and_rejects_missing",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_tests.rs::file_stat_serializes_camel_case",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::stat_returns_metadata_and_rejects_missing",
+          "level": "domain",
+          "note": "缺失文件 → E_FILE_NOT_FOUND"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::rejects_path_escape_in_list_and_stat",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State/root_of/spawn_blocking）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "file_tree",
+      "rustSource": "src-tauri/src/commands/file.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::lists_only_one_level",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_tests.rs::file_node_serializes_camel_case_and_omits_absent_options",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_tree_tests.rs::rejects_path_escape_in_list_and_stat",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（root_of / 索引数据源分支 / spawn_blocking）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "file_validate_name",
+      "rustSource": "src-tauri/src/commands/file.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::file_validate_name_command_maps_valid_and_invalid_payloads",
+          "level": "command",
+          "note": "直接调用命令函数；ok.md → valid=true"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_tests.rs::validation_result_omits_reason_when_valid",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::file_validate_name_command_maps_valid_and_invalid_payloads",
+          "level": "command",
+          "note": "非法名 5 例 → Ok(valid=false)+reason；命令无 Err 分支"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "folder_create",
+      "rustSource": "src-tauri/src/commands/file_write.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::create_folder_is_multi_level_and_idempotent",
+          "level": "domain"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::create_folder_is_multi_level_and_idempotent",
+          "level": "domain",
+          "note": "同名文件占位 → E_FILE_EXISTS"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::protected_dirs_reject_writes",
+          "level": "domain",
+          "note": "create_folder .git/sub → E_PATH_ESCAPE_DENY"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State/root_of/spawn_blocking）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "graph_full",
+      "rustSource": "src-tauri/src/commands/graph.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::ac_graph_01_global_graph_matches_index_counts_and_degrees",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::graph_only_notes_and_resolved_note_links_with_optional_ghosts",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::graph_commands_error_when_vault_not_open",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::graph_full_degrades_too_large_before_building_arrays_and_can_be_narrowed",
+          "level": "command-impl",
+          "note": "TooLarge 降级分支（非错误）"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "graph_local",
+      "rustSource": "src-tauri/src/commands/graph.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::graph_local_n_hops_depth_clamp_filters_and_center_preserved",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::graph_local_n_hops_depth_clamp_filters_and_center_preserved",
+          "level": "command-impl",
+          "note": "中心缺失 → E_FILE_NOT_FOUND"
+        },
+        {
+          "ref": "src-tauri/src/commands/graph_tests.rs::graph_commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "index_cancel",
+      "rustSource": "src-tauri/src/commands/index.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/index_cancel_tests.rs::cancelled_rebuild_is_not_ready_and_marks_index_untrusted",
+          "level": "engine-helper",
+          "note": "取消行为（引擎层），非 index_cancel 命令"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令函数与 AppState::request_index_cancel/take_index_cancel 未被直接断言；命令无错误分支（恒 Ok(true)）"
+      ],
+      "suggestion": "为 AppState 取消标志补直测，或抽 index_cancel_impl(state) 断言幂等；命令包装层纳入 tauri::test 测试床。"
+    },
+    {
+      "command": "index_rebuild",
+      "rustSource": "src-tauri/src/commands/index.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/index_cancel_tests.rs::completed_rebuild_is_ready_and_clears_marker",
+          "level": "engine-helper",
+          "note": "full_index_cancellable + settle_rebuild，非命令调用"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/index_cancel_tests.rs::cancelled_rebuild_is_not_ready_and_marks_index_untrusted",
+          "level": "engine-helper",
+          "note": "取消语义（非错误）"
+        },
+        {
+          "ref": "src-tauri/src/index_cancel_tests.rs::cancelled_ending_emits_cancelled_event_not_completed",
+          "level": "helper"
+        },
+        {
+          "ref": "src-tauri/src/ac_rel_02_tests.rs::reconcile_failure_keeps_not_ready",
+          "level": "helper",
+          "note": "run_reconcile 失败分支"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State/AppHandle 事件 emit、监听启动、失败清警告）未直接测；失败事件路径只测了 run_reconcile"
+      ],
+      "suggestion": "抽 index_rebuild_impl(state, emitter, ...) 或 tauri::test mock_app，补完成/取消/失败三路事件与 IndexStatus.warnings 断言。"
+    },
+    {
+      "command": "index_signature_get",
+      "rustSource": "src-tauri/src/commands/index.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/index_tests.rs::signature_info_reports_matched_for_same_root",
+          "level": "helper",
+          "note": "signature_info：matched 分支"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/index_tests.rs::signature_info_reports_matched_for_same_root",
+          "level": "helper",
+          "note": "换根/无索引库 → 不可信并给 reason"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State → root_of + signature_info）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "index_stats",
+      "rustSource": "src-tauri/src/commands/index.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::index_stats_impl_reads_open_index_and_requires_open_vault",
+          "level": "command-impl",
+          "note": "index_stats_impl 打开索引 → 全 0"
+        },
+        {
+          "ref": "src-tauri/src/commands/index_tests.rs::stats_on_fresh_index_are_zero",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/index_tests.rs::stats_requires_open_vault",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::index_stats_impl_reads_open_index_and_requires_open_vault",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "index_status",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/index_tests.rs::index_status_exposes_recent_index_warnings",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::index_status_without_open_vault_is_not_ready",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": true,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "只读 meta 失败的错误分支未测（index_status_impl 可返回 Err）"
+      ],
+      "suggestion": "注入不可读/损坏索引库补错误分支；其余已由命令体直测覆盖。"
+    },
+    {
+      "command": "internal_data_preview",
+      "rustSource": "src-tauri/src/commands/internal_data.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/internal_data.rs::preview_counts_real_trash_items_and_backup_files",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/internal_data.rs::preview_counts_backup_files_and_ignores_symlinks",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/internal_data.rs::preview_requires_open_vault",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "internal_data_reset",
+      "rustSource": "src-tauri/src/commands/internal_data.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/internal_data.rs::reset_clears_internal_data_and_reopens_current_vault",
+          "level": "helper",
+          "note": "reset_current_vault：删 .knowlpad 并重开，含空回收站前提"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体 internal_data_reset_impl（AppHandle → reconcile_after_open）与未打开 Vault 负例未测"
+      ],
+      "suggestion": "将 AppHandle 从重置编排剥离（或 tauri::test mock_app）后补 no-vault 负例与 reset_impl 正例。"
+    },
+    {
+      "command": "link_ambiguous_list",
+      "rustSource": "src-tauri/src/commands/link.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::ambiguous_lists_candidates_and_link_ids",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_backlinks",
+      "rustSource": "src-tauri/src/commands/link.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::backlinks_group_by_source_and_split_embeds",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::backlinks_carry_snippet_and_line",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_dangling_list",
+      "rustSource": "src-tauri/src/commands/link_list.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::dangling_groups_count_refs_and_sources",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_format_preview",
+      "rustSource": "src-tauri/src/commands/link_format.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::link_format_shortest_preview_apply_backup_rollback_roundtrip",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::link_format_rejects_unknown_target",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_headings",
+      "rustSource": "src-tauri/src/commands/link.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::headings_expose_level_text_anchor_line",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_orphan_list",
+      "rustSource": "src-tauri/src/commands/link.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::orphans_list_notes_without_links",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_outgoing",
+      "rustSource": "src-tauri/src/commands/link.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::outgoing_lists_targets_and_status",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::outgoing_anchor_missing_tracks_heading_and_block_removal",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_tests.rs::commands_error_when_vault_not_open",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_resolve_ambiguous",
+      "rustSource": "src-tauri/src/commands/link_resolve.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::resolve_ambiguous_rewrites_only_that_occurrence",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::resolve_unknown_link_errors",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_rewrite_apply",
+      "rustSource": "src-tauri/src/commands/link_rewrite.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::preview_then_apply_rewrites_and_registers_operation",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::apply_is_one_shot",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::unknown_preview_id_is_expired",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::apply_aborts_when_a_file_changed_after_preview",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::apply_rejects_rename_tampering_and_uses_frozen_spec_when_omitted",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_rewrite_preview",
+      "rustSource": "src-tauri/src/commands/link_rewrite.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::preview_then_apply_rewrites_and_registers_operation",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::preview_without_vault_errors",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::preview_rejects_unsafe_rename_with_zero_disk_change",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_rewrite_rollback",
+      "rustSource": "src-tauri/src/commands/link_rewrite_store.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::rollback_restores_rewritten_file",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::rollback_undoes_rename_too",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_rewrite_tests.rs::rollback_reports_missing_backup",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_unlinked_convert_preview",
+      "rustSource": "src-tauri/src/commands/link_unlinked.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_unlinked_tests.rs::finds_aliases_case_insensitive_excludes_self_code_and_wikilink_and_converts_with_preview",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_unlinked_tests.rs::finds_aliases_case_insensitive_excludes_self_code_and_wikilink_and_converts_with_preview",
+          "level": "command-impl",
+          "note": "已转换后再预览 → E_REWRITE_FAILED"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "link_unlinked_mentions",
+      "rustSource": "src-tauri/src/commands/link_unlinked.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/link_unlinked_tests.rs::finds_aliases_case_insensitive_excludes_self_code_and_wikilink_and_converts_with_preview",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/link_unlinked_tests.rs::target_must_exist_and_empty_scan_for_missing_target_is_visible_error",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "note_create",
+      "rustSource": "src-tauri/src/commands/file_write.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::create_note_writes_content_and_reports_mtime",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_write_tests.rs::write_result_keeps_existing_contract",
+          "level": "contract"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::create_note_cancel_keeps_original_bytes",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::create_note_rejects_illegal_names_without_touching_disk",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/src/file_ops_tests.rs::create_note_into_missing_folder_fails",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/file_write_tests.rs::on_conflict_defaults_to_cancel",
+          "level": "contract"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State/root_of/onConflict 解析/spawn_blocking/备份日志）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "note_read",
+      "rustSource": "src-tauri/src/commands/note.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/src/note_io_tests.rs::writes_and_reads_roundtrip",
+          "level": "domain"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/src/note_io_tests.rs::read_missing_returns_file_not_found",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令层（State/root_of/ensure_writable/UTF-8 解码失败/size 读取）未直接测；NoteContent 形状仅由 TS 契约与门禁 17 覆盖"
+      ],
+      "suggestion": "抽 note_read_impl(root, args) 或 tauri::test mock_app；补非 UTF-8 与受保护目录负例。"
+    },
+    {
+      "command": "note_write",
+      "rustSource": "src-tauri/src/commands/note.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/note_tests.rs::default_behavior_is_unchanged_without_backup_existing",
+          "level": "command-impl",
+          "note": "note_write_impl 直测"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/note_tests.rs::backup_failure_refuses_overwrite_and_leaves_target_untouched",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/note_tests.rs::base_mtime_conflict_still_rejects_without_overwriting",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "open_external",
+      "rustSource": "src-tauri/src/commands/system.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/system.rs::allows_browser_schemes",
+          "level": "helper",
+          "note": "checked_external_url 白名单放行"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::open_external_command_rejects_dangerous_url_before_opener",
+          "level": "command"
+        },
+        {
+          "ref": "src-tauri/src/commands/system.rs::rejects_dangerous_or_malformed_schemes",
+          "level": "helper"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": true
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer"
+      ],
+      "gaps": [
+        "正向调用系统 opener 的副作用未测（质量用例只覆盖命令负例 + URL 白名单 helper）"
+      ],
+      "suggestion": "为 opener 注入测试替身后断言成功路径；或真机 E2E 记录。"
+    },
+    {
+      "command": "ping",
+      "rustSource": "src-tauri/src/commands/system.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::ping_command_returns_pong",
+          "level": "command"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": true,
+        "negative": false
+      },
+      "infallible": "async fn ping() -> String 返回固定 pong，无错误分支",
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "preference_get",
+      "rustSource": "src-tauri/src/commands/settings.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/global_preference_tests.rs::set_preferences_writes_the_whole_batch",
+          "level": "storage",
+          "note": "覆盖 read_preference/list_preferences"
+        },
+        {
+          "ref": "src-tauri/src/commands/settings_tests.rs::parse_value_falls_back_to_string_for_legacy_plain_text",
+          "level": "helper"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（global_db 缺失 → E_DB_ERROR、keys 过滤、values 组装）未测"
+      ],
+      "suggestion": "抽 preference_get_impl(state, args) 直测（并补无全局库负例）；或 tauri::test mock_app。"
+    },
+    {
+      "command": "preference_set",
+      "rustSource": "src-tauri/src/commands/settings.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/global_preference_tests.rs::set_preferences_writes_the_whole_batch",
+          "level": "storage"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（global_db 缺失 → E_DB_ERROR、entries → JSON 字符串转换）未测"
+      ],
+      "suggestion": "抽 preference_set_impl(state, args) 直测；补无全局库负例与批量事务断言。"
+    },
+    {
+      "command": "replace_in_file",
+      "rustSource": "src-tauri/src/commands/search.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::replace_in_file_applies_all_matches",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::replace_in_file_detects_stale_targets_and_writes_nothing",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::replace_in_file_rejects_protected_directory",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "search_fulltext",
+      "rustSource": "src-tauri/src/commands/search.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::fulltext_hits_chinese_phrase_and_highlights_it",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::fulltext_without_vault_reports_vault_not_open",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::ac_search_05_unclosed_quote_reports_syntax_error_not_empty_results",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "search_history_clear",
+      "rustSource": "src-tauri/src/commands/search.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::history_records_only_on_request_and_can_be_cleared",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::search_history_clear_requires_global_db",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "search_history_get",
+      "rustSource": "src-tauri/src/commands/search.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::history_records_only_on_request_and_can_be_cleared",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::history_without_global_db_reports_error",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "search_in_file",
+      "rustSource": "src-tauri/src/commands/search.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::in_file_search_reports_positions_and_line_text",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::in_file_search_empty_query_and_missing_file",
+          "level": "command-impl",
+          "note": "缺失文件 → E_FILE_NOT_FOUND"
+        },
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::search_quick_open_and_in_file_require_open_vault",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "search_quick_open",
+      "rustSource": "src-tauri/src/commands/search.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/search_tests.rs::quick_open_matches_path_fragments_only",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::search_quick_open_and_in_file_require_open_vault",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "system_info",
+      "rustSource": "src-tauri/src/commands/system.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/system.rs::system_info_exposes_bounded_startup_degradation",
+          "level": "helper"
+        },
+        {
+          "ref": "src-tauri/src/commands/system.rs::system_info_exposes_last_vault_unavailable_only_after_startup_failure",
+          "level": "helper"
+        },
+        {
+          "ref": "src-tauri/src/commands/system.rs::system_info_surfaces_real_restore_failure_chain",
+          "level": "helper"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "infallible": "system_info 返回 SystemInfo（非 Result），无错误分支",
+      "status": "partial",
+      "missing": [
+        "positive-command-layer"
+      ],
+      "gaps": [
+        "命令包装层需要 tauri::State，未直接调用（helper system_info_of 已覆盖成功/降级/失效信息）"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "tag_delete_apply",
+      "rustSource": "src-tauri/src/commands/tag_delete.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/tag_delete_tests.rs::preview_apply_deletes_tag_and_descendants_everywhere_backs_up_and_reindex_removes_orphan",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/tag_delete_tests.rs::rejects_missing_tag_invalid_norm_and_unknown_or_consumed_preview",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/tag_delete_tests.rs::stale_file_after_preview_aborts_before_write_and_preview_is_one_time",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "tag_delete_preview",
+      "rustSource": "src-tauri/src/commands/tag_delete.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/tag_delete_tests.rs::preview_apply_deletes_tag_and_descendants_everywhere_backs_up_and_reindex_removes_orphan",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/tag_delete_tests.rs::rejects_missing_tag_invalid_norm_and_unknown_or_consumed_preview",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "tag_notes",
+      "rustSource": "src-tauri/src/commands/tag.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/tag_tests.rs::fr_tag_10_note_list_reports_sources_per_note",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/tag_tests.rs::include_children_switch_distinguishes_explicit_from_ancestors",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::tag_tree_and_notes_require_open_vault",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "tag_rename_apply",
+      "rustSource": "src-tauri/src/commands/tag_rewrite.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/tag_rewrite_tests.rs::ac_tag_02_renames_everywhere_backs_up_and_updates_the_tree",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/tag_rewrite_tests.rs::apply_rejects_mismatched_args",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/tag_rewrite_tests.rs::apply_aborts_when_a_file_changed_after_preview",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "tag_rename_preview",
+      "rustSource": "src-tauri/src/commands/tag_rewrite.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/tag_rewrite_tests.rs::ac_tag_02_renames_everywhere_backs_up_and_updates_the_tree",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/tag_rewrite_tests.rs::fr_tag_08_cycle_is_rejected_before_any_write",
+          "level": "command-impl"
+        },
+        {
+          "ref": "src-tauri/src/commands/tag_rewrite_tests.rs::apply_rejects_mismatched_args",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "tag_tree",
+      "rustSource": "src-tauri/src/commands/tag.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/tag_tests.rs::ac_tag_01_tree_shape_counts_and_is_leaf",
+          "level": "command-impl"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::tag_tree_and_notes_require_open_vault",
+          "level": "command-impl"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "trash_cleanup_expired",
+      "rustSource": "src-tauri/src/commands/trash.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/trash_tests.rs::cleanup_on_open_uses_default_30_days_without_global_db",
+          "level": "helper"
+        },
+        {
+          "ref": "src-tauri/src/commands/trash_tests.rs::cleanup_on_open_honors_days_and_auto_expire_switch",
+          "level": "helper"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体 trash_cleanup_expired（State、auto=false 早返回、cleanup_expired 错误映射）未直接测；无错误用例"
+      ],
+      "suggestion": "抽 cleanup_expired_impl(state) 直测（无需 AppHandle），补 auto=false/无 Vault/清理失败负例。"
+    },
+    {
+      "command": "trash_delete_batch",
+      "rustSource": "src-tauri/src/commands/trash_batch.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/tests/trash_batch.rs::batch_delete_1000_files_reports_progress_and_leaves_one_trash_item",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/trash_batch.rs::operation_id_validation_is_ascii_bounded_and_unique_key_safe",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/tests/trash_batch.rs::batch_cancel_stops_at_progress_and_rolls_back_moved_files",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/tests/trash_batch.rs::startup_recovery_rolls_back_an_interrupted_batch_without_data_loss",
+          "level": "domain"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（AppHandle 进度 emit 节流、活动作业注册表去重、非法 operationId 返回、索引同步）未直接测"
+      ],
+      "suggestion": "抽 delete_batch_impl(state, app/emitter, args) 或 tauri::test mock_app；补非法/重复 operationId 的命令级负例。"
+    },
+    {
+      "command": "trash_delete_cancel",
+      "rustSource": "src-tauri/src/commands/trash_batch.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::trash_delete_cancel_command_is_idempotent_and_reports_active_failure",
+          "level": "command",
+          "note": "未知/已结束作业幂等 Ok"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/quality_matrix_tests.rs::trash_delete_cancel_command_is_idempotent_and_reports_active_failure",
+          "level": "command",
+          "note": "活动作业带 failure → E_IO_FAILURE"
+        }
+      ],
+      "commandLayer": {
+        "positive": true,
+        "negative": true
+      },
+      "status": "covered",
+      "missing": [],
+      "gaps": []
+    },
+    {
+      "command": "trash_delete_permanent",
+      "rustSource": "src-tauri/src/commands/trash.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::permanent_delete_only_removes_selected_entity_and_is_idempotent_error_afterwards",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::permanent_delete_works_for_directory_and_attachment_entities",
+          "level": "domain"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::permanent_delete_only_removes_selected_entity_and_is_idempotent_error_afterwards",
+          "level": "domain",
+          "note": "重复删除 → 错误"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（State/root_of/spawn_blocking/日志）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "trash_empty",
+      "rustSource": "src-tauri/src/commands/trash.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::empty_removes_everything_and_is_idempotent",
+          "level": "domain"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::empty_trash_removes_parseable_items_but_keeps_corrupt_manifest_evidence",
+          "level": "domain",
+          "note": "损坏清单降级边界；返回 Ok，不是错误分支"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体未直接测；缺真正的错误分支负例（如 IO 失败）"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。 另补真实错误分支（权限/IO）负例。"
+    },
+    {
+      "command": "trash_list",
+      "rustSource": "src-tauri/src/commands/trash.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/trash_tests.rs::trash_page_serializes_ipc_camel_case_fields",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/trash_tests.rs::trash_list_and_restore_survive_index_db_deletion",
+          "level": "domain"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（State/root_of/spawn_blocking、分页参数）未直接测；无负例"
+      ],
+      "suggestion": "抽 trash_list_impl(state, args)；补非法 page/清单损坏边界，或 tauri::test mock_app。"
+    },
+    {
+      "command": "trash_restore",
+      "rustSource": "src-tauri/src/commands/trash.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::default_restore_round_trips_and_removes_the_manifest_item",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/trash_tests.rs::ac_trash_01_delete_and_restore_round_trips_content_and_index_links",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::restore_never_overwrites_and_rename_new_keeps_both",
+          "level": "domain"
+        },
+        {
+          "ref": "crates/kp-domain/tests/trash_ops.rs::restore_target_dir_rejects_escape_and_missing_dir_without_moving_entity",
+          "level": "domain"
+        },
+        {
+          "ref": "src-tauri/src/commands/trash_tests.rs::restore_conflict_arg_accepts_three_shapes_and_unknown_is_error",
+          "level": "contract"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（State/AppHandle、onConflict 反序列化、索引同步、日志）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "vault_close",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::current_vault_reflects_open_and_closed",
+          "level": "helper",
+          "note": "close_current"
+        },
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::remove_from_list_keeps_files_on_disk",
+          "level": "helper"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "infallible": "vault_close 无失败分支（stop_watcher/close_current 失败仅日志；asset 收回仅 warn）",
+      "status": "partial",
+      "missing": [
+        "positive-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（stop_watcher、收回 asset 授权、清空警告，需 AppHandle）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "vault_create",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::create_initializes_knowlpad_and_index_db",
+          "level": "helper",
+          "note": "prepare_vault(true)"
+        },
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::activate_registers_in_global_and_sets_state",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::invalid_path_errors_without_creating_anything",
+          "level": "helper",
+          "note": "prepare_vault(false) 不存在路径；非 create 专用"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State/AppHandle/name 重命名/asset 授权/对账）与 create 路径失败分支（如路径是文件）未测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。 另补 create 路径非法（目标为文件/不可写）负例。"
+    },
+    {
+      "command": "vault_current",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::current_vault_reflects_open_and_closed",
+          "level": "helper",
+          "note": "current_vault：开/闭两态"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "infallible": "current_vault 无错误分支（未打开返回 None）",
+      "status": "partial",
+      "missing": [
+        "positive-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State → current_vault）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "vault_list",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "flat-params",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/global_registry_tests.rs::list_orders_pinned_first_then_recent",
+          "level": "storage"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（无全局库返回空、VaultSummary 映射）未测；无负例"
+      ],
+      "suggestion": "抽 vault_list_impl(state) 直测并补「无全局库返回空」分支；或 tauri::test mock_app。"
+    },
+    {
+      "command": "vault_open",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::restore_reopens_last_vault",
+          "level": "helper",
+          "note": "prepare_vault(false)+activate_vault"
+        },
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::activate_registers_in_global_and_sets_state",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::invalid_path_errors_without_creating_anything",
+          "level": "helper",
+          "note": "不存在路径 → E_VAULT_PATH_INVALID"
+        },
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::restore_skips_missing_path_without_creating_dirs",
+          "level": "helper"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令包装层（State/AppHandle/asset 授权/reconcile_after_open）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "vault_pin",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/global_registry_tests.rs::pin_is_toggleable_and_reorders_list",
+          "level": "storage"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/storage/global_registry_tests.rs::pin_is_toggleable_and_reorders_list",
+          "level": "storage",
+          "note": "不存在 id → false 分支（非错误）"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（无全局库 → E_DB_ERROR、State → storage）未测；缺错误用例"
+      ],
+      "suggestion": "抽 vault_pin_impl(state, args)；补无全局库负例。"
+    },
+    {
+      "command": "vault_register_remove",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::remove_from_list_keeps_files_on_disk",
+          "level": "helper",
+          "note": "remove_registered_vault"
+        },
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::startup_failure_is_cleared_when_removed_or_relocated",
+          "level": "helper"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（AppHandle 收回 asset 授权）与无全局库/不存在 id 分支未测；无负例"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。 另补不存在 id 与无全局库分支。"
+    },
+    {
+      "command": "vault_relocate",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/global_registry_tests.rs::relocate_updates_path",
+          "level": "storage"
+        },
+        {
+          "ref": "src-tauri/src/commands/vault_tests.rs::startup_failure_is_cleared_when_removed_or_relocated",
+          "level": "helper"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/storage/global_registry_tests.rs::duplicate_path_error_is_user_facing_chinese",
+          "level": "storage",
+          "note": "目标路径被占用 → 中文 E_DB_ERROR"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（State/AppHandle、prepare_vault 无效路径、无全局库分支）未直接测"
+      ],
+      "suggestion": "命令包装层依赖 Tauri State/AppHandle，当前无 tauri::test 测试床；建议启用 tauri test feature 用 mock_app 测命令函数，或把命令体（含状态读取/事件/索引同步）抽成 *_impl 直接测（DEBT-14 既有模式）。"
+    },
+    {
+      "command": "vault_rename",
+      "rustSource": "src-tauri/src/commands/vault.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/global_registry_tests.rs::upsert_is_idempotent_and_keeps_display_name",
+          "level": "storage",
+          "note": "覆盖 rename_vault"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体（无全局库 → E_DB_ERROR、displayName 边界）未测；无负例"
+      ],
+      "suggestion": "抽 vault_rename_impl(state, args)；补无全局库/空名负例。"
+    },
+    {
+      "command": "vault_state_get",
+      "rustSource": "src-tauri/src/commands/settings.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/vault_state_tests.rs::write_then_read_round_trip",
+          "level": "storage"
+        },
+        {
+          "ref": "src-tauri/src/storage/vault_state_tests.rs::read_all_is_sorted_by_key",
+          "level": "storage"
+        },
+        {
+          "ref": "src-tauri/src/storage/vault_state_tests.rs::state_is_isolated_per_vault",
+          "level": "storage"
+        }
+      ],
+      "negative": [],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "negative",
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体 open_vault 守卫（无全局库 E_DB_ERROR / 未打开 Vault E_VAULT_NOT_OPEN）未测"
+      ],
+      "suggestion": "抽 vault_state_get_impl(state, args) 或 tauri::test mock_app；补未打开 Vault/无全局库负例。"
+    },
+    {
+      "command": "vault_state_set",
+      "rustSource": "src-tauri/src/commands/settings.rs",
+      "type": "args-struct",
+      "positive": [
+        {
+          "ref": "src-tauri/src/storage/vault_state_tests.rs::write_then_read_round_trip",
+          "level": "storage"
+        },
+        {
+          "ref": "src-tauri/src/storage/vault_state_tests.rs::write_is_upsert_not_duplicate",
+          "level": "storage"
+        }
+      ],
+      "negative": [
+        {
+          "ref": "src-tauri/src/storage/vault_state_tests.rs::oversized_value_is_rejected_without_writing",
+          "level": "storage"
+        }
+      ],
+      "commandLayer": {
+        "positive": false,
+        "negative": false
+      },
+      "status": "partial",
+      "missing": [
+        "positive-command-layer",
+        "negative-command-layer"
+      ],
+      "gaps": [
+        "命令体 open_vault 守卫与 entries 逐键写循环未直接测；未打开 Vault/无全局库负例缺"
+      ],
+      "suggestion": "抽 vault_state_set_impl(state, args) 或 tauri::test mock_app；补守卫负例与批量写语义对齐。"
+    }
+  ]
+}

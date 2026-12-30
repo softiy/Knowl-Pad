@@ -1,0 +1,178 @@
+{
+  "task": "P2-04 门禁质量债（DEBT-14 / DEBT-21）",
+  "generatedAt": "2026-12-30",
+  "branch": "fix/m1-m7-remediation-20261230",
+  "baseline": "main 06d0a69 + 共享工作树未提交整改（未 commit / 未 push）",
+  "changedFiles": [
+    "scripts/verify-ipc-contract.mjs（门禁 17 主入口：命令名 + 参数/形状 + 返回字段 + 事件双向 + 自检调度）",
+    "scripts/lib/ipc-contract-rust.mjs（新增：Rust 命令签名/serde 结构体抽取）",
+    "scripts/lib/ipc-contract-ts.mjs（新增：TS call/callVoid、类型声明、事件监听、EMITTED_EVENT_NAMES 抽取）",
+    "scripts/lib/ipc-contract-shapes.mjs（新增：Rust/TS 形状归一与类型解析）",
+    "scripts/lib/ipc-contract-compare.mjs（新增：返回结构字段递归比对与 untagged 联合）",
+    "scripts/lib/ipc-contract-check.mjs（新增：参数/返回/事件规则与未 emit 白名单）",
+    "scripts/lib/ipc-contract-selftest.mjs（新增：15 项解析 + 反例自检）",
+    "src-tauri/src/commands/quality_matrix_tests.rs（新增：10 条命令/命令体真实用例）",
+    "src-tauri/src/commands/mod.rs（仅追加 #[cfg(test)] mod quality_matrix_tests; 注册测试模块）",
+    "perf/p2-04-command-matrix-2026-12-30.json（新增：74 命令覆盖矩阵）",
+    "tests/unit/p2-04-command-matrix.spec.mjs（新增：矩阵可核查性测试）",
+    "perf/p2-04-doc-gaps-2026-12-30.md（新增：交 docs 代理的“现状→建议改法”清单）",
+    "perf/p2-04-verification-2026-12-30.json（本文件）"
+  ],
+  "notModified": [
+    "docs/ 下 PRD、技术方案、AGENTS、历史文档均未改",
+    "权限/门槛/package.json/Cargo.toml 未改",
+    "未 commit/push"
+  ],
+  "verifier": {
+    "script": "scripts/verify-ipc-contract.mjs",
+    "selfTest": {
+      "passed": 15,
+      "total": 15,
+      "exit": 0,
+      "coverage": [
+        "解析：call/callVoid/单双引号/泛型/args 键",
+        "解析：Rust 扁平参数 camelCase / Args 结构体 / serde 字段名",
+        "正向零错误",
+        "反例：扁平参数名漂移",
+        "反例：Args 字段漂移",
+        "反例：扁平命令被 { args } 包装",
+        "反例：返回顶层字段漂移",
+        "反例：返回嵌套字段漂移",
+        "反例：返回标量类型漂移",
+        "反例：callVoid 丢弃返回值",
+        "反例：Rust 发出 PRD 未定义事件",
+        "反例：TS 监听拼错事件",
+        "反例：PRD 未 emit 事件无白名单说明",
+        "白名单陈旧（已 emit 仍在白名单）失败",
+        "反例：TS EMITTED_EVENT_NAMES 与 Rust 不一致"
+      ]
+    },
+    "normalRun": {
+      "exit": 0,
+      "commands": 74,
+      "tsCalls": 74,
+      "rustEvents": 10,
+      "prdEvents": 15,
+      "tsListens": 9,
+      "errors": 0,
+      "warnings": 5,
+      "whitelistNotEmitted": 5
+    },
+    "capabilities": [
+      "参数：按 Rust 命令签名区分扁平参数（snake_case→camelCase）与单 Args 结构体；校验 TS invoke 顶层键、必填/可选、参数名漂移、{ args } 包装错位、重复键、动态非字面量参数。",
+      "返回：按 TS call<T>/callVoid 类型解析接口/别名/内联对象/数组/联合/索引访问，递归比对 Rust 返回结构字段（camelCase）、嵌套字段、标量类型、untagged 联合成员；callVoid 必须对应 Rust ()。",
+      "事件：Rust 非测试源码 kp:// 字面量（含 ending_event 动态分发）⊆ PRD §5.4；未 emit 必须白名单且说明；白名单陈旧/非 PRD 失败；TS EMITTED_EVENT_NAMES 与 Rust 集合相等；TS 监听名必须在 emit ∪ PRD 内，拼错/不存在失败；TS 监听未 emit 事件给非阻断提示。",
+      "命令名/封装：TS 调用不存在的 Command 失败；Rust 已实现但 TS 未封装仅提示；src/**/*.ts 除 client.ts 外直接 invoke 视为 FE-04 违规失败。"
+    ],
+    "boundaries": [
+      "TS 实际消费字段的正确性由 gate 1 typecheck 保障；门禁 17 只比对 TS 声明的返回类型与使用中的 listen 事件名，不解析任意属性访问。",
+      "嵌套入参对象键不递归校验（TS 侧多以变量传入，如 filters/options/rename）；只校验顶层参数键与 Args 结构体字段。",
+      "动态事件名（非字符串字面量 emit / listen）无法静态抽取；当前生产代码均以字面量或 ending_event 常量出现。",
+      "TS 返回类型声明比 Rust 更宽松的 5 处（pinned?、warnings?、globalDbRebuilt?、globalDbDegraded?、anchorMissing?）只告警不阻断（无漏字段风险）；（Rust Option→TS |null 的合法写法不告警）。",
+      "未校验事件载荷字段（PRD §5.4 载荷形状）；当前只做事件名双向。"
+    ],
+    "warnings": [
+      "vault_list[].pinned：Rust 始终返回，TS 标可选",
+      "index_status.warnings：Rust 始终返回，TS 标可选",
+      "system_info.globalDbRebuilt：Rust 始终返回，TS 标可选",
+      "system_info.globalDbDegraded：Rust 始终返回，TS 标可选",
+      "link_outgoing[].anchorMissing：Rust 始终返回，TS 标可选"
+    ]
+  },
+  "matrix": {
+    "path": "perf/p2-04-command-matrix-2026-12-30.json",
+    "validator": "tests/unit/p2-04-command-matrix.spec.mjs",
+    "summary": {
+      "totalCommands": 74,
+      "covered": 37,
+      "partial": 36,
+      "gap": 1,
+      "withPositive": 72,
+      "withNegative": 58,
+      "infallibleCommands": 4,
+      "commandLayerPositive": 38,
+      "commandLayerNegative": 38,
+      "byMissing": {
+        "positive": 2,
+        "positive-command-layer": 36,
+        "negative-command-layer": 32,
+        "negative": 12
+      },
+      "evidenceRefs": 197,
+      "unresolvedRefs": 0,
+      "testsAdded": 10
+    },
+    "gapCommands": [
+      "file_reveal"
+    ],
+    "partialTopMissing": {
+      "positive": 2,
+      "positive-command-layer": 36,
+      "negative-command-layer": 32,
+      "negative": 12
+    },
+    "notes": [
+      "74 命令逐条核对；197 条测试引用均由校验器确认存在；未写“全部通过”。",
+      "covered 37：正/错均由 command 或 command-impl 用例命中。",
+      "partial 36：helper/domain/storage/contract 证据，或缺一侧；主因是 State/AppHandle 命令包装层无 tauri::test 测试床。",
+      "gap 1：file_reveal（正/错均无自动化；外部文件管理器副作用无 opener 注入点）。",
+      "attachment_open 缺正向（会真实拉起外部程序）；open_external 正向仅 helper（checked_external_url），命令负例已补。",
+      "10 条真实新增用例覆盖：ping、file_validate_name（正/错）、open_external（命令负例）、attachment_search_by_name_impl（正/错）、trash_delete_cancel（正/错）、search_quick_open/search_in_file 无 Vault 负例、search_history_clear 无全局库负例、tag_tree/tag_notes 无 Vault 负例、index_stats_impl（正/错）、index_status_impl 关闭状态分支。"
+    ]
+  },
+  "runs": {
+    "gate17SelfTest": {
+      "cmd": "node scripts/verify-ipc-contract.mjs --self-test",
+      "exit": 0,
+      "output": "自检：15/15 通过（解析 + 参数/返回漂移/未知事件反例）"
+    },
+    "gate17Normal": {
+      "cmd": "node scripts/verify-ipc-contract.mjs",
+      "exit": 0,
+      "output": "Rust 命令 74 / TS 调用 74 / Rust 事件 10 / PRD 事件 15 / TS 监听 9；0 error；5 条可选性提示；✅ IPC 契约一致"
+    },
+    "matrixSpec": {
+      "cmd": "node ./node_modules/vitest/vitest.mjs run tests/unit/p2-04-command-matrix.spec.mjs",
+      "exit": 0,
+      "output": "Test Files 1 passed (1), Tests 4 passed (4)"
+    },
+    "cargoFilter": {
+      "cmd": "cargo test -p knowl-pad --locked quality_matrix_tests（$env:TMP/$env:TEMP=target/tmp-quality）",
+      "exit": 0,
+      "output": "10 passed; 0 failed; 409 filtered out"
+    },
+    "nodeCheck": {
+      "exit": 0,
+      "files": [
+        "scripts/verify-ipc-contract.mjs",
+        "scripts/lib/ipc-contract-*.mjs",
+        "tests/unit/p2-04-command-matrix.spec.mjs"
+      ]
+    },
+    "eslintScripts": {
+      "exit": 0,
+      "files": [
+        "scripts/verify-ipc-contract.mjs",
+        "scripts/lib/ipc-contract-*.mjs"
+      ]
+    },
+    "rustfmtCheck": {
+      "exit": 0,
+      "file": "src-tauri/src/commands/quality_matrix_tests.rs"
+    },
+    "naming": {
+      "cmd": "node scripts/check-naming.mjs",
+      "exit": 0,
+      "output": "✅ 命名一致性检查通过（502 个文件）"
+    },
+    "fileLength": {
+      "note": "新脚本均 ≤189 SLOC（未新增 >200 警告；无新增超限）；新 Rust 测试文件按 _tests.rs 豁免"
+    }
+  },
+  "notRun": [
+    "未跑全量 20 项门禁（按任务约定由根代理统一跑）。",
+    "未跑全量 cargo test / vitest；只跑新增过滤集、矩阵校验器与门禁 17；矩阵引用的既有测试未由本代理重跑。",
+    "未跑真机 E2E（attachment_open/file_reveal/open_external 成功路径等依赖真实桌面环境的项）。"
+  ],
+  "docsGapsFile": "perf/p2-04-doc-gaps-2026-12-30.md"
+}

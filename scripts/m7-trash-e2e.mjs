@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { collectRunProvenance, formatProvenanceFailure, reportProvenance } from './lib/e2e-provenance.mjs';
 const argv = process.argv.slice(2); const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const exe = path.resolve(arg('--exe', 'target/release/knowl-pad.exe')); const jsonOut = arg('--json', '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,9 +16,11 @@ if (ps("@(Get-Process -Name knowl-pad -ErrorAction SilentlyContinue).Count") !==
 let root = '', child = null, ws = null; let realConfig = '', profileBackup = '', swapped = false, installed = false;
 const restoreProfile = async () => { if (!realConfig) return; if (!swapped) { if (installed) rmSync(realConfig, { recursive: true, force: true }); return; } for (let i = 0; i < 20; i += 1) { try { rmSync(realConfig, { recursive: true, force: true }); renameSync(profileBackup, realConfig); swapped = false; return; } catch { await sleep(200); } } console.error('PROFILE_RESTORE_FAILED ' + profileBackup); process.exitCode = 1; };
 const cleanup = async () => { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } };
-const report = { probe: 'M7 trash UI E2E', date: new Date().toISOString(), passed: false, steps: [], error: null };
+const runProv = collectRunProvenance({ exePath: exe, argv });
+const report = { probe: 'M7 trash UI E2E', date: new Date().toISOString(), passed: false, steps: [], error: null, ...reportProvenance(runProv) };
 const mark = (name, detail = '') => report.steps.push({ name, ok: true, detail });
 try {
+  if (runProv.failed) throw new Error(formatProvenanceFailure(runProv));
   root = mkdtempSync(path.join(os.tmpdir(), 'kp-m7-trash-e2e-')); const appExe = path.join(root, 'knowl-pad.exe'); copyFileSync(exe, appExe);
   const localApp = path.join(root, 'local'); realConfig = path.join(process.env.APPDATA || '', 'com.knowlpad.desktop'); const vault = path.join(root, 'vault'); if (!process.env.APPDATA) throw new Error('APPDATA missing'); const bc = path.join(root, 'profile-backup'); profileBackup = path.join(bc, 'com.knowlpad.desktop');
   if (existsSync(realConfig)) { mkdirSync(bc, { recursive: true }); renameSync(realConfig, profileBackup); swapped = true; }
@@ -28,7 +31,11 @@ try {
   const betaOrig = readFileSync(path.join(vault, 'beta.md'), 'utf8');
   writeFileSync(path.join(vault, 'asset.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
   const wav = Buffer.alloc(44 + 8820); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8820, 4); wav.write('WAVE', 8); wav.write('fmt ', 12); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(44100, 24); wav.writeUInt32LE(88200, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8820, 40); writeFileSync(path.join(vault, 'sound.wav'), wav);
+  // FR-ATTACH-09 回归夹具：sound.wav 只被标准 Markdown [音频](sound.wav) 引用（不写 wikilink），必须始终不进未引用列表；
+  // orphan.wav 才是未引用附件，用于后续「批量删除→回收站→恢复」回归。
+  writeFileSync(path.join(vault, 'orphan.wav'), wav);
   writeFileSync(path.join(vault, 'pic-note.md'), '# 图片正向\n\n图片正向独有\n\n![本地图](asset.png)\n\n![[asset.png]]\n');
+  writeFileSync(path.join(vault, 'audio-note.md'), '# 音频正向\n\n音频正向独有\n\n[音频](sound.wav)\n');
   writeFileSync(path.join(vault, 'archive', '.keep'), '');
   const db = new DatabaseSync(path.join(realConfig, 'global.db'));
   db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault (id INTEGER PRIMARY KEY, abs_path TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, last_opened INTEGER, pinned INTEGER NOT NULL DEFAULT 0, trust_level TEXT NOT NULL DEFAULT 'trusted'); CREATE TABLE preference (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE vault_state (vault_id INTEGER NOT NULL REFERENCES vault(id) ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (vault_id, key));");
@@ -163,17 +170,23 @@ try {
   mark('SEC-07 真机变体：javascript: 链接未执行、https anchor 点击被阻止、window.open 未打开外部窗口');
   await click('[data-testid="unreferenced-attachments"]'); await waitFor(() => exists('[data-testid="unreferenced-dialog"]'), 5000, 'unreferenced dialog');
   await waitFor(async () => !(await exists('[data-testid="unreferenced-loading"]')), 10000, 'unreferenced loaded');
-  const unrefText = await ev(`document.querySelector('[data-testid="unreferenced-dialog"]').innerText`); if (!unrefText.includes('sound.wav')) throw new Error('FR-ATTACH-09 unreferenced sound.wav missing'); if (unrefText.includes('asset.png')) throw new Error('FR-ATTACH-09 referenced asset.png was mislisted');
+  const unrefText = await ev(`document.querySelector('[data-testid="unreferenced-dialog"]').innerText`);
+  if (!unrefText.includes('orphan.wav')) throw new Error('FR-ATTACH-09 unreferenced orphan.wav missing');
+  if (unrefText.includes('asset.png')) throw new Error('FR-ATTACH-09 wikilink referenced asset.png was mislisted');
+  if (unrefText.includes('sound.wav')) throw new Error('FR-ATTACH-09 standard-Markdown-only sound.wav was mislisted as unreferenced');
+  const unrefBefore = JSON.stringify(await inv('attachment_unreferenced_list')); if (unrefBefore.includes('sound.wav') || unrefBefore.includes('asset.png')) throw new Error('FR-ATTACH-09 standard Markdown/wikilink referenced attachment mislisted: ' + unrefBefore);
   await ev(`(()=>{window.confirm=()=>true; return true;})()`); await click('[data-testid="unreferenced-delete"]');
-  await waitFor(async () => !JSON.stringify(await inv('attachment_unreferenced_list')).includes('sound.wav'), 10000, 'unreferenced deleted');
-  if (existsSync(path.join(vault, 'sound.wav'))) throw new Error('FR-ATTACH-09 sound.wav still on disk after unreferenced delete');
-  await click('[data-testid="unreferenced-close"]'); await openTrash(); ids = await trashIds(); const sndPage = await inv('trash_list', { page: 1 }); if (!sndPage.items.some((x) => x.originalRelPath === 'sound.wav' && x.sizeBytes === 8864)) throw new Error('FR-ATTACH-09 deleted attachment missing from trash: ' + JSON.stringify(sndPage));
-  if (!(await restoreBtn(sndPage.items.find((x) => x.originalRelPath === 'sound.wav').trashId))) throw new Error('FR-ATTACH-09 attachment restore button missing');
-  await waitFor(() => existsSync(path.join(vault, 'sound.wav')), 10000, 'FR-ATTACH-09 attachment restored'); await closeTrash();
-  if (readFileSync(path.join(vault, 'sound.wav')).length !== 8864) throw new Error('FR-ATTACH-09 restored attachment size wrong');
-  if (!JSON.stringify(await inv('attachment_unreferenced_list')).includes('sound.wav')) throw new Error('FR-ATTACH-09 attachment not unreferenced again after restore');
-  if (!JSON.stringify(await inv('file_tree', {})).includes('sound.wav')) throw new Error('FR-ATTACH-09 restored attachment missing from file tree');
-  mark('FR-ATTACH-09 未引用附件列表：被引用 asset.png 不误列；sound.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来');
+  await waitFor(async () => !JSON.stringify(await inv('attachment_unreferenced_list')).includes('orphan.wav'), 10000, 'unreferenced deleted');
+  if (existsSync(path.join(vault, 'orphan.wav'))) throw new Error('FR-ATTACH-09 orphan.wav still on disk after unreferenced delete');
+  if (!existsSync(path.join(vault, 'sound.wav'))) throw new Error('FR-ATTACH-09 standard-Markdown-referenced sound.wav was deleted as unreferenced');
+  await click('[data-testid="unreferenced-close"]'); await openTrash(); ids = await trashIds(); const sndPage = await inv('trash_list', { page: 1 }); if (!sndPage.items.some((x) => x.originalRelPath === 'orphan.wav' && x.sizeBytes === 8864)) throw new Error('FR-ATTACH-09 deleted attachment missing from trash: ' + JSON.stringify(sndPage));
+  if (!(await restoreBtn(sndPage.items.find((x) => x.originalRelPath === 'orphan.wav').trashId))) throw new Error('FR-ATTACH-09 attachment restore button missing');
+  await waitFor(() => existsSync(path.join(vault, 'orphan.wav')), 10000, 'FR-ATTACH-09 attachment restored'); await closeTrash();
+  if (readFileSync(path.join(vault, 'orphan.wav')).length !== 8864) throw new Error('FR-ATTACH-09 restored attachment size wrong');
+  const unrefAfter = JSON.stringify(await inv('attachment_unreferenced_list')); if (!unrefAfter.includes('orphan.wav')) throw new Error('FR-ATTACH-09 attachment not unreferenced again after restore');
+  if (unrefAfter.includes('sound.wav') || unrefAfter.includes('asset.png')) throw new Error('FR-ATTACH-09 standard Markdown/wikilink referenced attachment mislisted after restore: ' + unrefAfter);
+  const treeAfter = JSON.stringify(await inv('file_tree', {})); if (!treeAfter.includes('orphan.wav') || !treeAfter.includes('sound.wav')) throw new Error('FR-ATTACH-09 restored/referenced attachment missing from file tree');
+  mark('FR-ATTACH-09 未引用附件列表：被 wikilink 引用的 asset.png 与仅被标准 Markdown [音频](sound.wav) 引用的 sound.wav 均不误列；未引用 orphan.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来，sound.wav 全程未被动');
   await sleep(500);
   const logDir = path.join(realConfig, 'logs'); const logText = existsSync(logDir) ? readdirSync(logDir).filter((n) => n.startsWith('knowl-pad.log')).map((n) => readFileSync(path.join(logDir, n), 'utf8')).join('\n') : '';
   if (!logText.trim()) throw new Error('SEC-09 runtime log file missing/empty');

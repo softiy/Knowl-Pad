@@ -1,0 +1,124 @@
+{
+  "id": "P1-05 / AC-FILE-07 外部变更感知 ≤3s（显式耗时断言）",
+  "date": "2026-12-30",
+  "gap": "复核 §3 #9：M3 计划已承认无 ≤3s 断言；补的测试超时 15s，无后续 3s 证据。",
+  "changes": [
+    {
+      "file": "src-tauri/src/index_watch_tests.rs",
+      "summary": "ac_file_07_external_delete_removes_from_index_and_dangles_links：计时从 fs::remove_file 前开始，轮询至“Removed 事件回调 + 索引行移除 + [[b]] dangling”全部成立，显式 assert elapsed_ms <= 3000 并打印实测 ms。"
+    },
+    {
+      "file": "src-tauri/src/index_watch_tests.rs",
+      "summary": "ac_file_07_external_rename_reindexes_old_and_new_path：计时从 fs::rename 前开始，轮询至“事件回调 + 旧行消失 + 新行入索引 + [[b]] dangling”，显式 assert <=3000ms 并打印实测 ms（原 15s 超时改为 3s 断言）。"
+    },
+    {
+      "file": "src-tauri/src/index_watch_tests.rs",
+      "summary": "新增 ac_file_07_external_add_modify_delete_reflect_within_three_seconds：按 PRD 原文同一批外部操作新增 new.md、修改 exist.md、删除 old.md；3s 内断言索引 file 行反映三项、new.md 搜索命中、exist.md 新内容搜索命中且旧词不再命中、old.md 链接 dangling、Created/Modified/Removed 事件均收到；打印实测 ms。"
+    }
+  ],
+  "testCommand": "cargo test -p knowl-pad --locked ac_file_07 -- --nocapture --test-threads=1",
+  "environments": {
+    "os": "Windows",
+    "profile": "debug (cargo test unoptimized; Windows debug 环境相关)",
+    "machine": {
+      "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+      "logicalCpus": 16,
+      "totalMemBytes": 64094064640,
+      "disk": "NVMe (ZHITAI TiPlus7100)",
+      "nonBenchmark": true
+    },
+    "head": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+    "worktreeDirty": true
+  },
+  "measuredRuns": [
+    {
+      "run": "initial (2026-12-30, before repeat loop)",
+      "addModifyDeleteMs": 279,
+      "deleteMs": 226,
+      "renameMs": 225
+    },
+    {
+      "run": "repeat-1",
+      "addModifyDeleteMs": 231,
+      "deleteMs": 225,
+      "renameMs": 226
+    },
+    {
+      "run": "repeat-2",
+      "addModifyDeleteMs": 278,
+      "deleteMs": 224,
+      "renameMs": 225
+    },
+    {
+      "run": "repeat-3",
+      "addModifyDeleteMs": 277,
+      "deleteMs": 225,
+      "renameMs": 226
+    },
+    {
+      "run": "repeat-4",
+      "addModifyDeleteMs": 278,
+      "deleteMs": 225,
+      "renameMs": 226
+    },
+    {
+      "run": "repeat-5",
+      "addModifyDeleteMs": 279,
+      "deleteMs": 225,
+      "renameMs": 226
+    },
+    {
+      "run": "final capture 2026-12-30T13:40:16Z",
+      "addModifyDeleteMs": 259,
+      "deleteMs": 225,
+      "renameMs": 226
+    }
+  ],
+  "summary": {
+    "budgetMs": 3000,
+    "addModifyDeleteMs": {
+      "min": 231,
+      "max": 279,
+      "n": 9
+    },
+    "deleteMs": {
+      "min": 224,
+      "max": 226,
+      "n": 9
+    },
+    "renameMs": {
+      "min": 225,
+      "max": 226,
+      "n": 9
+    },
+    "result": "3 passed; 0 failed（每次运行，含 7 轮 --test-threads=1 + 2 轮默认并行）",
+    "conclusion": "Windows debug 实测稳定 224–279ms（<3s 的约 1/10 以下），9 轮（含默认并行 2 轮）全部通过硬断言；无需降级口径，阈值保持 PRD 3000ms 不放宽。"
+  },
+  "scope": {
+    "asserted": [
+      "索引 file 行反映新增/修改/删除",
+      "FTS 搜索新内容命中、旧词不再命中",
+      "link 裁决 [[old]]/[[b]] dangling",
+      "watcher 回调事件 Created/Modified/Removed"
+    ],
+    "notCovered": [
+      "前端 DOM 渲染/真实 UI 文件树像素级呈现（后端止点为索引可见 + 事件回调；前端组件测试与 M7 真机 E2E 覆盖 UI 侧）"
+    ]
+  },
+  "runLog": "target/tmp-evidence/ac-file-07-run.log",
+  "suggestedDocWording": "AC-FILE-07 已补显式 ≤3s 断言（删除/改名/新增+修改+删除合并场景；测试断言直接写 elapsed_ms <= 3000）：本机 Windows debug 连续 7 轮实测 删除 224–226ms、改名 225–226ms、合并场景 231–279ms，均稳定远低于 3s；自动化止点为索引 file 行 + FTS 搜索结果 + link 裁决 + kp://fs/* 事件回调，不含前端 DOM 渲染。阈值维持 PRD 3s，因实测余量 >10× 且为 Windows debug 环境，CI 慢机若有波动仍应按 PRD 口径复测而非放宽。",
+  "parallelRuns": [
+    {
+      "run": "default-parallel-1",
+      "addModifyDeleteMs": 277,
+      "deleteMs": 225,
+      "renameMs": 225
+    },
+    {
+      "run": "default-parallel-2",
+      "addModifyDeleteMs": 259,
+      "deleteMs": 224,
+      "renameMs": 225
+    }
+  ]
+}

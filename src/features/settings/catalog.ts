@@ -1,9 +1,11 @@
 /**
  * 设置项清单（**逐条抄 PRD §4.11.3**，不自行发明；FR-SET-01/02）。
  *
- * `wired` 表示本里程碑是否真的接上行为：theme / autosaveDelayMs / editorFontSize / zoomPercent / showHidden 已接入；
- * 其余只展示默认值并标注「默认值（未接入）」—— 不假装可调。
- * 分类：PRD FR-SET-01 列 8 类、§4.11.3 列 9 类（无「关于」）；实现为 10 类（含 FR-SET-01 要求的「关于」+ §4.11.3 的索引/隐私），
+ * `wired` 表示是否真的接上行为：theme / autosaveDelayMs / editorFontSize / zoomPercent / showHidden /
+ * 附件策略与目录 / 图谱 5 项 / 回收站 2 项 / FR-VAULT-06 的 restoreLast 已接入；其余只展示默认值并标注
+ * 「默认值（未接入）」—— 不假装可调。
+ * 分类：PRD FR-SET-01 列 8 类、§4.11.3 列 9 类（无「关于」）；实现为 9 类（含 FR-SET-01 要求的「关于」+ §4.11.3 的索引；
+ * M6 D-56 删除隐私设置后不再有「隐私」分类），
  * 2026-12-16 收尾补「关于」并登记于 PRD D-52（不自行发明设置项语义，只补 FR-SET-01 明列的只读信息）。
  */
 export type SettingScope = 'global' | 'vault';
@@ -18,9 +20,14 @@ export interface SettingItem {
   scope: SettingScope;
   wired?: 'theme' | 'autosaveDelayMs' | 'editorFontSize' | 'zoomPercent' | 'showHidden'
     | 'graphHops' | 'graphThreshold' | 'graphColorBy' | 'graphShowOrphans' | 'graphShowDangling'
-    | 'attachmentPolicy' | 'attachmentDir' | 'trashExpireDays' | 'trashAutoExpire';
+    | 'attachmentPolicy' | 'attachmentDir' | 'trashExpireDays' | 'trashAutoExpire' | 'restoreLast';
   info?: SettingInfo;
+  /** 生效时机提示（FR-SET-07：非即时项必须明示，如「下次启动生效」）。 */
+  hint?: string;
 }
+
+/** 已接入设置项的行为标识（恢复默认与控件分发共用）。 */
+export type WiredSettingId = NonNullable<SettingItem['wired']>;
 
 export const SETTING_CATEGORIES: readonly string[] = [
   '编辑器', '外观', '文件与链接', '搜索', '图谱', '回收站', '更新', '索引', '关于',
@@ -47,6 +54,8 @@ export const SETTING_ITEMS: readonly SettingItem[] = [
   { id: 'files.linkRewriteMode', category: '文件与链接', label: '链接改写模式（预览确认/自动）', defaultText: '预览确认', scope: 'vault' },
   { id: 'files.linkFormat', category: '文件与链接', label: '新建链接默认格式（最短路径/完整路径）', defaultText: '最短路径', scope: 'vault' },
   { id: 'files.showHidden', category: '文件与链接', label: '显示隐藏文件', defaultText: '关', scope: 'vault', wired: 'showHidden' },
+  // FR-VAULT-06：后端既有 preference 键 vault.restore_last（默认开启）；改后下次启动生效。
+  { id: 'vault.restore_last', category: '文件与链接', label: '启动时恢复上次知识库', defaultText: '开', scope: 'global', wired: 'restoreLast', hint: '下次启动生效' },
 
   { id: 'search.debounceMs', category: '搜索', label: '搜索防抖', defaultText: '200ms', scope: 'global' },
   { id: 'search.matchMode', category: '搜索', label: '默认匹配模式（AND/OR）', defaultText: 'AND', scope: 'global' },

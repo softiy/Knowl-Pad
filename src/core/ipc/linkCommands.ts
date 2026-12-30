@@ -41,6 +41,11 @@ export interface OutgoingLink {
   line: number;
   col: number;
   dstRelPath?: string | null;
+  /**
+   * FR-LINK-03/04 / AC-LINK-05：链接仍 `resolved`，但其标题 / 块 ID 锚点已不存在。
+   * 后端仅在 `status='resolved'` 且带锚点时计算；缺省按 false 处理（兼容旧夹具）。
+   */
+  anchorMissing?: boolean;
 }
 export interface HeadingItem {
   level: number;
@@ -136,7 +141,13 @@ export interface RewritePreview {
   }[];
   createdAtMs: number;
 }
-/** 第一步：**只读**预览（FR-FILE-21 ②：将修改 N 个文件中的 M 处）。 */
+/**
+ * 第一步：**只读**预览（FR-FILE-21 ②：将修改 N 个文件中的 M 处）。
+ *
+ * `rename` 用于文件树的重命名 / 移动入口：此时 `from`/`to` 为 **Vault 相对路径**，
+ * 预览与执行都支持（改名与链接改写是同一次可回滚操作，FR-FILE-22）；
+ * 0 处链接时仍可完成改名。纯批量改写（文件树以外）不传 `rename`。
+ */
 export const linkRewritePreview = (
   fromRef: string,
   toRef: string,

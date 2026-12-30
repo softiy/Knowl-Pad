@@ -147,6 +147,81 @@ fn import_target_dir_is_validated_created_and_empty_means_vault_root() {
     assert!(dir_err.0.code().starts_with("E_") && dir_err.0.code() != "E_FILE_NOT_FOUND");
 }
 
+/// P1-06：导入超过 20MB 上限的附件必须拒绝；不落盘、不创建目标目录、不覆盖同名附件。
+#[test]
+fn import_rejects_oversized_source_without_writing_or_overwriting() {
+    let (vault, state) = vault_state();
+    let attachments = vault.path().join("attachments");
+    std::fs::create_dir_all(&attachments).expect("目录");
+    std::fs::write(attachments.join("big.bin"), b"KEEP").expect("原附件");
+    let src_dir = tempfile::tempdir().expect("源目录");
+    let big = src_dir.path().join("big.bin");
+    let f = std::fs::File::create(&big).expect("建大文件");
+    f.set_len(crate::commands::attach_fs::MAX_ATTACHMENT_BYTES + 1)
+        .expect("设置文件大小");
+    drop(f);
+    let err = attachment_import_impl(
+        &state,
+        args(big.to_str().unwrap(), Some("attachments"), None),
+    )
+    .expect_err("超限必须拒绝");
+    assert_eq!(err.0.code(), "E_IO_FAILURE");
+    let msg = err.0.to_string();
+    assert!(
+        msg.contains("big.bin") && msg.contains("20MB"),
+        "错误文案需点名文件与上限：{msg}"
+    );
+    assert_eq!(
+        std::fs::read(attachments.join("big.bin")).expect("原附件"),
+        b"KEEP",
+        "同名原附件不得被覆盖"
+    );
+    assert!(
+        !attachments.join("big 1.bin").exists(),
+        "超限不得自动编号落盘"
+    );
+    assert_eq!(
+        std::fs::read_dir(&attachments).expect("列目录").count(),
+        1,
+        "attachments 目录不得多出文件"
+    );
+    let err = attachment_import_impl(&state, args(big.to_str().unwrap(), Some("newdir"), None))
+        .expect_err("超限必须拒绝");
+    assert_eq!(err.0.code(), "E_IO_FAILURE");
+    assert!(
+        !vault.path().join("newdir").exists(),
+        "拒绝时不得创建目标目录或落盘"
+    );
+    let err = attachment_import_impl(
+        &state,
+        args(big.to_str().unwrap(), Some("attachments"), Some("cancel")),
+    )
+    .expect_err("cancel 策略同样先拒绝超限");
+    assert_eq!(err.0.code(), "E_IO_FAILURE");
+}
+
+/// P1-06：有界读取最多读「上限 + 1」字节；超限返回明确错误（不把超大文件整份读入）。
+#[test]
+fn bounded_source_read_accepts_small_file_and_rejects_oversize() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let ok = dir.path().join("ok.bin");
+    std::fs::write(&ok, b"0123456789").expect("写小文件");
+    assert_eq!(
+        crate::commands::attach_fs::read_attachment_source(&ok, "ok.bin").expect("小文件可读"),
+        b"0123456789"
+    );
+    let big = dir.path().join("big.bin");
+    let f = std::fs::File::create(&big).expect("建大文件");
+    f.set_len(crate::commands::attach_fs::MAX_ATTACHMENT_BYTES + 1)
+        .expect("设置文件大小");
+    drop(f);
+    let err = crate::commands::attach_fs::read_attachment_source(&big, "big.bin")
+        .expect_err("超限必须拒绝");
+    assert_eq!(err.code(), "E_IO_FAILURE");
+    let msg = err.to_string();
+    assert!(msg.contains("big.bin") && msg.contains("20MB"), "{msg}");
+}
+
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\nM6-PASTE-TEST";
 
 fn paste(
@@ -210,8 +285,14 @@ fn unreferenced_list_returns_only_unlinked_non_note_files() {
     let dir = tempfile::tempdir().expect("临时目录");
     let root = dir.path();
     std::fs::create_dir_all(root.join("assets")).expect("目录");
-    std::fs::write(root.join("n.md"), "![[assets/used.png]]").expect("笔记");
+    std::fs::write(
+        root.join("n.md"),
+        "![[assets/used.png]]\n\n![图](assets/md-used.png \"标题\")\n\n[PDF](assets/used.pdf)\n",
+    )
+    .expect("笔记");
     std::fs::write(root.join("assets/used.png"), b"used").expect("used");
+    std::fs::write(root.join("assets/md-used.png"), b"md-used").expect("md-used");
+    std::fs::write(root.join("assets/used.pdf"), b"used.pdf").expect("used.pdf");
     std::fs::write(root.join("assets/unused.png"), b"unused").expect("unused");
     std::fs::write(root.join("misc.xyz"), b"other").expect("other");
     let pool = crate::storage::index::open(root).expect("索引库");
@@ -226,6 +307,12 @@ fn unreferenced_list_returns_only_unlinked_non_note_files() {
         .iter()
         .any(|r| r.name == "unused.png" && r.kind == "attachment"));
     assert!(rows.iter().any(|r| r.kind == "other"));
+    for used in ["assets/used.png", "assets/md-used.png", "assets/used.pdf"] {
+        assert!(
+            !paths.contains(&used),
+            "被引用（wikilink 或标准 Markdown）的 {used} 不得列为未引用"
+        );
+    }
 }
 
 #[test]

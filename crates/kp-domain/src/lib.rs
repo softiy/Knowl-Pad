@@ -16,6 +16,7 @@ pub mod link_rewrite_diff;
 pub mod link_rewrite_protect;
 pub mod link_rewrite_single;
 pub mod link_unlinked;
+pub mod markdown_refs;
 pub mod md_parse;
 pub mod note_io;
 pub mod path_guard;

@@ -1,0 +1,115 @@
+{
+  "id": "P1-05 / AC-REL-03 索引可丢弃可重建（证据补齐）",
+  "date": "2026-12-30",
+  "gap": "复核 §3 #8：100 查询只比 COUNT(*)；快照 SQL 未含 M6 新增 link.ambiguous_candidates；删除整个 .knowlpad 的“回收站非空/为空”两前提未覆盖；与 FR-SIG-04 警示计数前提连通。",
+  "changes": [
+    {
+      "file": "src-tauri/src/index_reliability_tests.rs",
+      "summary": "100 查询改为经命令入口 search_fulltext_impl 取完整 SearchResultPage（序列化为 IPC JSON 形状）逐查询全等比对：total、items（relPath/name/mtimeMs/score/hitCount/snippets 行号/文本/高亮区间/顺序）；不再只比 COUNT(*)。"
+    },
+    {
+      "file": "src-tauri/src/index_reliability_tests.rs",
+      "summary": "快照逐表审计并补齐：link.ambiguous_candidates、file_tag.source/explicit、file.mtime_ms、note_fts 关联 file.rel_path；新增 meta_snapshot 比对 schema_version/index_signature/vault_root/parser_version（排除墙钟 built_at/indexed_at 与代次 quick_open_generation）。"
+    },
+    {
+      "file": "src-tauri/src/index_reliability_tests.rs",
+      "summary": "夹具新增歧义链：[[同名]] 指向 a/同名.md 与 b/同名.md（ambiguous_candidates=[1,2]），并断言快照包含该列值。"
+    },
+    {
+      "file": "src-tauri/src/index_reliability_tests.rs",
+      "summary": "新增“删除整个 .knowlpad”回收站为空前提测试：删除前后 snapshot/meta/100 查询完整结果集逐项一致、笔记文件不变、回收站为空。"
+    },
+    {
+      "file": "src-tauri/src/index_reliability_tests.rs",
+      "summary": "新增“删除整个 .knowlpad”回收站非空前提测试：真实移入 .knowlpad/trash/2026-12/待删.md + manifest intent/commit + 覆盖前备份；删除前调用 commands::internal_data::internal_data_preview_impl 断言回收站 1 + 备份 1 = 2 项（FR-SIG-04 警示计数前提）；删除后回收站实体/manifest/备份与计数归零，活数据 snapshot/meta/100 查询逐项一致。未改 internal_data.rs 语义。"
+    }
+  ],
+  "testCommand": "cargo test -p knowl-pad --locked ac_rel_03 -- --nocapture --test-threads=1",
+  "run": {
+    "startedAtUtc": "2026-12-30T13:40:14.1557191Z",
+    "finishedAtUtc": "2026-12-30T13:40:16.2025084Z",
+    "result": "5 passed; 0 failed; 414 filtered out",
+    "profile": "debug (cargo test)",
+    "earlierFullModuleRun": "index_reliability_tests 6 passed（含 debt_04 100k 裁定 724ms）",
+    "logs": [
+      "target/tmp-evidence/ac-rel-03-run.log"
+    ]
+  },
+  "tests": [
+    "index_reliability_tests::ac_rel_03_hundred_queries_are_stable_across_rebuild",
+    "index_reliability_tests::ac_rel_03_wipe_and_rebuild_is_item_by_item_identical",
+    "index_reliability_tests::ac_rel_03_rebuild_after_deleting_index_files_is_identical",
+    "index_reliability_tests::ac_rel_03_delete_internal_dir_with_empty_trash_rebuilds_identically",
+    "index_reliability_tests::ac_rel_03_delete_internal_dir_with_non_empty_trash_loses_trash_but_rebuilds_live_data"
+  ],
+  "measured": {
+    "queries": {
+      "count": 100,
+      "hitQueries": 84,
+      "resultItems": 182,
+      "snippets": 184,
+      "comparison": "完整 SearchResultPage（serialize 成 camelCase JSON）+ 结果顺序；SearchResultItem 无文件 id（IPC 形状），实体 id 与 ambiguous_candidates 由快照覆盖",
+      "fixture": "6 篇笔记 + 3 节标题 + 1 块 ID + 8 条链接（含 ambiguous [[同名]]）+ 标签/别名/FTS"
+    },
+    "ambiguousCandidates": {
+      "targetRef": "同名",
+      "status": "ambiguous",
+      "rawValue": "[1,2]",
+      "snapshotContains": true
+    },
+    "snapshotCoverage": {
+      "tables": [
+        "file",
+        "heading",
+        "block_id",
+        "link",
+        "tag",
+        "file_tag",
+        "file_alias",
+        "note_fts"
+      ],
+      "notableAddedColumns": [
+        "link.ambiguous_candidates",
+        "file_tag.source",
+        "file_tag.explicit",
+        "file.mtime_ms"
+      ],
+      "excluded": [
+        "各表自增 id（增量删除会留 id 空洞，非语义数据）",
+        "file.indexed_at / meta.built_at / meta.quick_open_generation（墙钟/代次）"
+      ]
+    },
+    "emptyTrashPremise": {
+      "beforeTrashTotal": 0,
+      "beforePreviewTotal": 0,
+      "deleteInternalDir": "fs::remove_dir_all(.knowlpad)",
+      "afterTrashTotal": 0,
+      "snapshotIdentical": true,
+      "metaIdentical": true,
+      "hundredQueriesIdentical": true,
+      "notesUntouched": true
+    },
+    "nonEmptyTrashPremise": {
+      "trashItems": 1,
+      "backupEntries": 1,
+      "totalEntries": 2,
+      "previewSource": "commands::internal_data::internal_data_preview_impl（语义未改）",
+      "trashEntity": ".knowlpad/trash/2026-12/待删.md",
+      "manifest": ".knowlpad/trash/manifest.json（intent+commit）",
+      "backupFile": ".knowlpad/backup/conflict-1/旧笔记.md",
+      "baselineLink": "[[待删]] -> dangling",
+      "afterTrashTotal": 0,
+      "afterPreviewTotal": 0,
+      "snapshotIdentical": true,
+      "metaIdentical": true,
+      "hundredQueriesIdentical": true,
+      "note": "回收站实体/清单/备份随 .knowlpad 删除是 PRD AC-REL-03 明示预期；活数据（笔记/链接/标签/标题/FTS/歧义候选）重建前后逐项一致"
+    }
+  },
+  "limits": [
+    "测试为 debug 下临时 Vault；不代表基准机性能。",
+    "搜索结果为命令层完整结果页，不含前端渲染（前端渲染另有组件测试/端到端诊断）。",
+    "内部自增 id 不纳入快照（语义非可重建数据）；ambiguous_candidates 原样纳入，夹具候选为排序最前的 a/b 两篇，重建前后 id 与升序 rel_path 一致。"
+  ],
+  "suggestedDocWording": "AC-REL-03 已按 PRD §6.2.2 覆盖两种前提：回收站为空时删除整个 .knowlpad 后重建，逐表语义字段（含 link.ambiguous_candidates 与 file_tag.source/explicit）、meta 确定性键与 100 个查询的完整搜索结果集（含顺序与片段）逐项一致；回收站非空时，删除前 FR-SIG-04 预览计数为 回收站 1 + 备份 1 = 2 项，删除后回收站实体/清单/备份一并消失（PRD 明示预期）且计数归零，活数据重建前后仍逐项一致。测试见 src-tauri/src/index_reliability_tests.rs（ac_rel_03_* 5 条）。"
+}

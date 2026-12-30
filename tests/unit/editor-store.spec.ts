@@ -131,7 +131,8 @@ describe('useEditorStore', () => {
     store.updateContent('a.md', '我的修订');
     mRead.mockResolvedValueOnce(note('外部又改了', 400));
     await store.resolveConflict('a.md', 'keepMine');
-    expect(mWrite).toHaveBeenLastCalledWith('a.md', '我的修订', 400);
+    // AC-EDITOR-03：keepMine 覆盖前必须让后端先备份磁盘原文件（backupExisting 第 4 参）。
+    expect(mWrite).toHaveBeenLastCalledWith('a.md', '我的修订', 400, true);
 
     mRead.mockResolvedValueOnce(note('外部\n公共', 500));
     buffer.content = '我的\n公共';
@@ -253,6 +254,81 @@ describe('useEditorStore', () => {
     await store.saveAll();
     expect(mWrite).toHaveBeenCalledTimes(2);
     expect(store.hasUnsaved()).toBe(false);
+  });
+});
+
+describe('AC-EDITOR-03：keepMine 覆盖前备份（P1-06）', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+    mRead.mockResolvedValue(note('磁盘外部版本', 400));
+    mWrite.mockResolvedValue({ relPath: 'a.md', newMtime: 500 });
+  });
+
+  it('keepMine 保存时带 backupExisting=true；成功后恢复普通 3 参保存', async () => {
+    const store = useEditorStore();
+    await store.openNote('a.md');
+    store.updateContent('a.md', '我的版本');
+    await store.resolveConflict('a.md', 'keepMine');
+    expect(mWrite).toHaveBeenCalledTimes(1);
+    expect(mWrite).toHaveBeenCalledWith('a.md', '我的版本', 400, true);
+    expect(store.buffers[0].error).toBeNull();
+    expect(store.isDirty('a.md')).toBe(false);
+
+    // 覆盖成功后不再处于「待备份」流程：后续普通保存保持旧调用形状（不产生多余备份）。
+    store.updateContent('a.md', '后续编辑');
+    await store.save('a.md');
+    expect(mWrite).toHaveBeenLastCalledWith('a.md', '后续编辑', 500);
+  });
+
+  it('备份失败：拒绝覆盖的错误可见、编辑内容保留；后续普通保存仍带备份重试，不静默裸覆盖', async () => {
+    const store = useEditorStore();
+    await store.openNote('a.md');
+    store.updateContent('a.md', '我的版本');
+    mWrite.mockRejectedValueOnce({
+      code: 'E_IO_FAILURE',
+      message: '覆盖前备份原文件失败，已取消本次覆盖（你的编辑仍保留在编辑器中）',
+    });
+    await store.resolveConflict('a.md', 'keepMine');
+
+    const buffer = store.buffers[0];
+    expect(mWrite).toHaveBeenLastCalledWith('a.md', '我的版本', 400, true);
+    expect(buffer.error).toContain('覆盖前备份原文件失败');
+    expect(buffer.content).toBe('我的版本');
+    expect(buffer.savedContent).toBe('磁盘外部版本');
+    expect(store.isDirty('a.md')).toBe(true);
+    expect(store.hasUnsaved()).toBe(true);
+
+    // 关键防回退：用户随后手动保存/关窗刷盘时，必须继续带 backupExisting=true，
+    // 否则会在没有备份的情况下覆盖外部版本。
+    mWrite.mockResolvedValueOnce({ relPath: 'a.md', newMtime: 600 });
+    await store.save('a.md');
+    expect(mWrite).toHaveBeenLastCalledWith('a.md', '我的版本', 400, true);
+    expect(store.buffers[0].error).toBeNull();
+    expect(store.isDirty('a.md')).toBe(false);
+
+    // 备份成功并写盘后解除标记，恢复正常 3 参保存。
+    store.updateContent('a.md', '后续编辑');
+    await store.save('a.md');
+    expect(mWrite.mock.calls.at(-1)).toEqual(['a.md', '后续编辑', 600]);
+  });
+
+  it('loadExternal 放弃覆盖后清除待备份标记（不会污染后续普通保存）', async () => {
+    const store = useEditorStore();
+    await store.openNote('a.md');
+    store.updateContent('a.md', '我的版本');
+    mWrite.mockRejectedValueOnce({ code: 'E_IO_FAILURE', message: '覆盖前备份原文件失败' });
+    await store.resolveConflict('a.md', 'keepMine');
+    expect(store.buffers[0].backupBeforeOverwrite).toBe(true);
+
+    mRead.mockResolvedValueOnce(note('外部最终版本', 700));
+    await store.resolveConflict('a.md', 'loadExternal');
+    expect(store.buffers[0].backupBeforeOverwrite).toBe(false);
+    expect(store.buffers[0].content).toBe('外部最终版本');
+
+    store.updateContent('a.md', '重新编辑');
+    await store.save('a.md');
+    expect(mWrite).toHaveBeenLastCalledWith('a.md', '重新编辑', 700);
   });
 });
 

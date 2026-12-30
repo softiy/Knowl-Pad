@@ -1,6 +1,7 @@
 //! Vault 相关命令（薄壳，RS-01）：实现见 vault_lifecycle.rs，数据结构见 vault_types.rs。
 
 use super::vault_lifecycle::{activate_vault, close_current, current_vault, prepare_vault};
+use super::vault_restore::remove_registered_vault;
 use super::vault_types::{
     IndexStatus, VaultCreateArgs, VaultIdArgs, VaultInfo, VaultOpenArgs, VaultPinArgs,
     VaultRelocateArgs, VaultRenameArgs, VaultSummary,
@@ -278,19 +279,15 @@ pub async fn vault_register_remove(
     app: AppHandle,
     args: VaultIdArgs,
 ) -> Result<(), KpError> {
-    let Some(global) = state.global_db() else {
-        return Err(KpError(AppError::db("访问知识库注册表")));
-    };
-    crate::storage::global::remove_vault(&global, args.vault_id).map_err(KpError)?;
-    // 若移除的是当前打开的 Vault，则同时关闭（但不触碰磁盘）
-    if state.current_vault_id() == Some(args.vault_id) {
-        let previous_root = state.current_root();
-        close_current(&state);
-        // E1（task-2 跨域接线）：关闭即收回 asset 授权。
+    // 只删注册记录、绝不触碰磁盘；若移除的是当前 Vault，lifecycle 会负责关闭连接。
+    let previous_root = state.current_root();
+    let was_current = state.current_vault_id() == Some(args.vault_id);
+    remove_registered_vault(&state, args.vault_id).map_err(KpError)?;
+    // E1（task-2 跨域接线）：关闭即收回 asset 授权。
+    if was_current {
         if let Some(old_root) = previous_root {
             forbid_vault_assets(&app, &old_root);
         }
-        state.set_index_warnings(Vec::new());
     }
     Ok(())
 }

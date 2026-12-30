@@ -42,7 +42,7 @@ pub struct VaultRelocateArgs {
     pub new_abs_path: String,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultInfo {
     pub root: String,

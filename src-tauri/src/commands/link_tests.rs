@@ -79,6 +79,50 @@ fn outgoing_lists_targets_and_status() {
     assert_eq!(m.status, "dangling", "指向不存在的笔记应为 dangling");
 }
 
+/// **AC-LINK-05 / FR-LINK-03/04**：删掉目标标题后重新索引 —— 链接仍是 `resolved`，但带 `anchor_missing`；
+/// 块 ID 缺失同理；并且命令层把该字段贯通到 IPC 形状（camelCase `anchorMissing`）。
+#[test]
+fn outgoing_anchor_missing_tracks_heading_and_block_removal() {
+    let (dir, state) = fixture(&[
+        ("A.md", "见 [[B#某个标题]] 与 [[B#^bid-1]] 与 [[B]]\n"),
+        ("B.md", "# 某个标题\n\n段落 ^bid-1\n"),
+    ]);
+    let before = link_outgoing_impl(&state, "A.md").expect("出链");
+    let heading = |rows: &[crate::commands::link_view::OutgoingLink], anchor: &str| {
+        rows.iter()
+            .find(|o| o.anchor.as_deref() == Some(anchor))
+            .cloned()
+            .unwrap_or_else(|| panic!("缺少锚点 {anchor} 的出链"))
+    };
+    let h = heading(&before, "某个标题");
+    assert_eq!(h.status, "resolved");
+    assert!(!h.anchor_missing, "标题存在时锚点有效");
+    assert!(
+        !heading(&before, "^bid-1").anchor_missing,
+        "块 ID 存在时锚点有效"
+    );
+    assert!(
+        !before
+            .iter()
+            .find(|o| o.anchor.is_none())
+            .expect("无锚点出链")
+            .anchor_missing
+    );
+
+    // Given/When（AC-LINK-05）：用户修改 B.md 删除了该标题与块 ID，随后索引更新完成。
+    std::fs::write(dir.path().join("B.md"), "# 别的标题\n\n普通段落\n").expect("改 B.md");
+    let root = state.current_root().expect("Vault 根");
+    let pool = state.index_db().expect("索引库");
+    crate::index_engine::full_index(pool.as_ref(), &root, |_, _| {}).expect("重建索引");
+    let after = link_outgoing_impl(&state, "A.md").expect("出链");
+    let h2 = heading(&after, "某个标题");
+    assert_eq!(h2.status, "resolved", "标题被删后链接本身仍是 resolved");
+    assert!(h2.anchor_missing, "标题被删后必须带 anchor_missing");
+    let b2 = heading(&after, "^bid-1");
+    assert_eq!(b2.status, "resolved");
+    assert!(b2.anchor_missing, "块 ID 被删后同样 anchor_missing");
+}
+
 #[test]
 fn dangling_groups_count_refs_and_sources() {
     let (_d, state) = fixture(&[("one.md", "[[ghost]]\n"), ("two.md", "也见 [[ghost]]\n")]);
@@ -170,6 +214,32 @@ fn orphans_list_notes_without_links() {
     assert!(
         page.items.contains(&"solo.md".to_string()),
         "无入链的笔记应被列出"
+    );
+}
+
+/// **FR-LINK-21**：孤立判定要计入所有非自环出链（resolved / dangling / ambiguous）；
+/// 仅有悬空或歧义出链的笔记**不算**孤立（此前只算 resolved，会误列）。
+#[test]
+fn orphans_exclude_notes_with_only_dangling_or_ambiguous_outgoing_links() {
+    let (_d, state) = fixture(&[
+        ("f1/note.md", "# 一\n"),
+        ("f2/note.md", "# 二\n"),
+        ("dangling.md", "[[ghost]]\n"),
+        ("ambiguous.md", "[[note]]\n"),
+        ("solo.md", "没人引用我\n"),
+    ]);
+    let page = link_orphan_list_impl(&state).expect("孤立清单");
+    assert!(
+        !page.items.contains(&"dangling.md".to_string()),
+        "只有悬空出链不算孤立"
+    );
+    assert!(
+        !page.items.contains(&"ambiguous.md".to_string()),
+        "只有歧义出链不算孤立"
+    );
+    assert!(
+        page.items.contains(&"solo.md".to_string()),
+        "真正无连接的笔记仍要列出"
     );
 }
 

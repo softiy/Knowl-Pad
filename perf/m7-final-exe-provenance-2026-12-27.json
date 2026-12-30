@@ -5,8 +5,14 @@
   "exe": "C:\\DSHpro\\Knowl_Pad\\target\\release\\knowl-pad.exe",
   "exeSha256": "ACA7C24927BE506CB4FBF534F0119E818FA93FED1CF42B4C6B678941AF92613E",
   "exeBytes": 14817792,
-  "note": "Final release built with pnpm tauri build --no-bundle from code commit 1acf7ee; all six 2026-12-27 M7 E2E reports passed using this exact exe. WebView2 159 mitigation flags added after first AC-SEC-03 final-exe attempt (08D5...) saw two OS-level IPv6 TCP 443 connections at +5min; mitigation rerun is passed with zero external (CDP/proxy/TCP).",
+  "note": "Final release built with pnpm tauri build --no-bundle from code commit 1acf7ee; all seven 2026-12-27 M7 E2E reports (six main/security E2E reports + m7-debt41-lock-e2e-2026-12-27.json) passed using this exact exe. allFinalReports originally listed only m7-debt41-lock-e2e-2026-12-27.json; the other six reports were verified to carry the same exeSha256/exeBytes/sourceCommit and are backfilled here on 2026-12-30 without changing exeSha256, exeBytes or codeCommit. WebView2 159 mitigation flags were added after the first AC-SEC-03 attempt on transitional exe 08D5BB99... (built from 94f4bad; not the final exe) saw two OS-level IPv6 TCP 443 connections at +5min; the mitigation rerun on the final exe is passed with zero external (CDP/proxy/TCP).",
   "allFinalReports": [
+    "perf/m7-trash-e2e-2026-12-27.json",
+    "perf/m7-trash-expire-e2e-2026-12-27.json",
+    "perf/m7-trash-kill-e2e-2026-12-27.json",
+    "perf/m7-perf02-virtual-e2e-2026-12-27.json",
+    "perf/m7-link-format-e2e-2026-12-27.json",
+    "perf/m7-sec03-zero-network-2026-12-27.json",
     "perf/m7-debt41-lock-e2e-2026-12-27.json"
   ]
 }

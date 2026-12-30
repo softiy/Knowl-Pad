@@ -39,6 +39,14 @@ const mRelocate = vi.mocked(vaultRelocate);
 const mDialog = vi.mocked(openDialog);
 const VAULT = { root: 'C:/v1', displayName: '库一', vaultId: 1, caseInsensitiveFs: true };
 const ITEM = { id: 1, absPath: 'C:/v1', displayName: '库一', pinned: false, lastOpened: 1700000000000 };
+const GONE_ITEM = { id: 7, absPath: 'C:/gone', displayName: '已失效的库', pinned: false };
+const STARTUP_FAILURE = {
+  vaultId: 7,
+  name: '已失效的库',
+  absPath: 'C:/gone',
+  reason: 'path_unavailable' as const,
+  message: '无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问',
+};
 
 function mountList() {
   const pinia = createPinia();
@@ -126,19 +134,81 @@ describe('VaultList / 欢迎页（FR-VAULT-01/02/03/07/08、AC-VAULT-02）', () 
   it('AC-VAULT-02：路径失效 → 明确提示 + 重新定位 / 从列表移除', async () => {
     const { wrapper } = mountList();
     await flushPromises();
-    mOpen.mockRejectedValueOnce({ code: 'E_VAULT_PATH_INVALID', message: '无法访问知识库「库一」，路径 C:/v1 不存在或不可访问' });
+    // 后端真实错误载荷（Rust `AppError::VaultPathInvalid` 只带路径）；AC 原文提示由前端用真实注册名拼出。
+    mOpen.mockRejectedValueOnce({ code: 'E_VAULT_PATH_INVALID', message: '知识库路径不存在或不可访问：C:/v1' });
     mRelocate.mockResolvedValue(VAULT);
     mDialog.mockResolvedValue('C:/moved');
     await wrapper.find('[data-testid="vault-item-1"] button').trigger('click');
     await flushPromises();
     const banner = wrapper.find('[data-testid="vault-path-error"]');
     expect(banner.exists()).toBe(true);
-    expect(banner.text()).toContain('无法访问知识库');
+    expect(banner.text()).toContain('无法访问知识库「库一」，路径「C:/v1」不存在或不可访问');
 
     await wrapper.find('[data-testid="vault-relocate"]').trigger('click');
     await flushPromises();
     expect(mRelocate).toHaveBeenCalledWith(1, 'C:/moved');
     expect(wrapper.find('[data-testid="vault-path-error"]').exists()).toBe(false);
+  });
+
+  it('AC-VAULT-02：启动即失效 → 无需点击自动显示原文提示与「重新定位 / 从列表移除」', async () => {
+    mList.mockResolvedValue([GONE_ITEM]);
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0', lastVaultUnavailable: STARTUP_FAILURE,
+    });
+    const { wrapper } = mountList();
+    await flushPromises();
+    const banner = wrapper.find('[data-testid="vault-path-error"]');
+    expect(banner.exists()).toBe(true);
+    expect(banner.attributes('role')).toBe('alert');
+    expect(banner.text()).toContain('无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问');
+    expect(wrapper.find('[data-testid="vault-relocate"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="vault-remove"]').exists()).toBe(true);
+    expect(mOpen, '启动即失效不得依赖用户点击才提示').not.toHaveBeenCalled();
+  });
+
+  it('AC-VAULT-02：启动失效后「重新定位」可用并清除提示', async () => {
+    mList.mockResolvedValue([GONE_ITEM]);
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0', lastVaultUnavailable: STARTUP_FAILURE,
+    });
+    mDialog.mockResolvedValue('C:/moved');
+    mRelocate.mockResolvedValue({ root: 'C:/moved', displayName: '已失效的库', vaultId: 7, caseInsensitiveFs: true });
+    const { wrapper } = mountList();
+    await flushPromises();
+    await wrapper.find('[data-testid="vault-relocate"]').trigger('click');
+    await flushPromises();
+    expect(mDialog).toHaveBeenCalledWith(expect.objectContaining({ directory: true }));
+    expect(mRelocate).toHaveBeenCalledWith(7, 'C:/moved');
+    expect(wrapper.find('[data-testid="vault-path-error"]').exists()).toBe(false);
+  });
+
+  it('AC-VAULT-02：启动失效后「从列表移除」可用（仅删注册记录）并清除提示', async () => {
+    mList.mockResolvedValue([GONE_ITEM]);
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0', lastVaultUnavailable: STARTUP_FAILURE,
+    });
+    const { wrapper } = mountList();
+    await flushPromises();
+    await wrapper.find('[data-testid="vault-remove"]').trigger('click');
+    expect(wrapper.find('[data-testid="vault-remove-confirm"]').text()).toContain('已失效的库');
+    await wrapper.find('[data-testid="vault-remove-confirm-ok"]').trigger('click');
+    await flushPromises();
+    expect(mRemove).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="vault-path-error"]').exists()).toBe(false);
+  });
+
+  it('正常启动（system_info 无 lastVaultUnavailable）不显示失效提示', async () => {
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0', lastVaultUnavailable: null,
+    });
+    const { wrapper } = mountList();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="vault-path-error"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="vault-relocate"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="vault-remove"]').exists()).toBe(false);
   });
 
   it('空列表给出引导文案', async () => {

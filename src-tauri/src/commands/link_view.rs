@@ -51,7 +51,7 @@ pub struct BacklinkGroup {
 }
 
 /// 出链（含状态）。
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutgoingLink {
     pub target_ref: String,
@@ -62,6 +62,8 @@ pub struct OutgoingLink {
     pub line: u32,
     pub col: u32,
     pub dst_rel_path: Option<String>,
+    /// FR-LINK-03/04 / AC-LINK-05：resolved 但标题 / 块 ID 锚点已不存在。
+    pub anchor_missing: bool,
 }
 
 /// 标题（`link_headings`）。

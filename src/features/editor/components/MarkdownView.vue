@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { renderMarkdown } from '@core/markdown/renderer';
-import { applyLinkStatus, dstRelPathOf, loadLinkStatus, type LinkStatusIndex } from '@core/markdown/linkStatus';
+import { applyLinkStatus, dstRelPathOf, emptyLinkStatusIndex, loadLinkStatus, type LinkStatusIndex } from '@core/markdown/linkStatus';
+import { onFsModified, onIndexCompleted } from '@core/ipc/events';
 import { openExternal } from '@core/ipc/externalCommands';
 import { attachmentOpen } from '@core/ipc/attachCommands';
 import { resolveVaultRelativePath } from '@core/markdown/assetPath';
@@ -52,6 +53,8 @@ const html = computed(() =>
 const rootRef = ref<HTMLElement | null>(null);
 /** 组件存活标记：异步状态回来时组件可能已卸载（不设它会在卸载后操作 DOM）。 */
 let alive = true;
+/** 索引/文件事件订阅的注销函数（FR-LINK-17 的实时口径：标题被删后索引完成即可重新打标）。 */
+const unlisteners: (() => void)[] = [];
 /** "只认最后一次请求"：连切笔记时慢的旧响应不能把状态打到新笔记上（同搜索域/标签 store 的口径）。 */
 let statusSeq = 0;
 /**
@@ -60,7 +63,7 @@ let statusSeq = 0;
  * 为什么不从 DOM 上再读一遍：DOM 只带**显示口径**的 `data-kp-link`，真实路径只存在于
  * `link_outgoing` 的结果里；把整份索引记在这里，点击时按规范化目标查一次即可。
  */
-let linkIndex: LinkStatusIndex = { byTarget: new Map() };
+let linkIndex: LinkStatusIndex = emptyLinkStatusIndex();
 /** M6 FR-ATTACH-06：点击本地图片的放大预览；只预览当前渲染里已实际加载的 <img>。 */
 const previewSrc = ref<string | null>(null);
 const previewZoom = ref(1);
@@ -71,6 +74,7 @@ function zoomPreview(delta: number): void { previewZoom.value = Math.min(4, Math
 
 onBeforeUnmount(() => {
   alive = false;
+  for (const off of unlisteners.splice(0)) off();
 });
 
 /** 查该笔记的出链状态并打到 DOM 上（`nextTick` 保证 KpSafeHtml 的 v-html 已落地）。 */
@@ -87,9 +91,29 @@ async function markLinkStatus(): Promise<void> {
   applyLinkStatus(rootRef.value, index);
 }
 
+/** 订阅索引完成 / 文件变更：AC-LINK-05 的"删标题后重新索引"不必等组件重挂载即可重新打标。 */
+async function subscribeStatus(): Promise<void> {
+  try {
+    const offs = await Promise.all([
+      onIndexCompleted(() => void markLinkStatus()),
+      onFsModified(() => void markLinkStatus()),
+    ]);
+    if (!alive) {
+      for (const off of offs) off();
+      return;
+    }
+    unlisteners.push(...offs);
+  } catch (err) {
+    console.warn(`订阅链接状态刷新事件失败：${asKpError(err).message}`);
+  }
+}
+
 // **必须挂在 onMounted 里**：setup 阶段 `rootRef` 还是 null（v-html 也还没落地），
 // 那时调用会直接返回 —— 于是"悬空链接的视觉区分"静默失效（实测：4 条用例红）。
-onMounted(() => void markLinkStatus());
+onMounted(() => {
+  void markLinkStatus();
+  void subscribeStatus();
+});
 watch(() => [props.relPath, props.source], () => void markLinkStatus());
 
 /** 该元素现在是否已被判定为悬空（点击时据此决定"跳转"还是"创建"）。 */
@@ -119,11 +143,14 @@ function activateRemoteImage(src: string): void {
  * 而上层（`editor.reveal` / `openNoteInNewTab`）只认识 Vault 相对路径 —— 把 "B" 交给
  * `note_read` 会报「文件不存在」（M5 真机 D2 的根因）。显示文本不动，只换事件载荷。
  * 悬空 / 歧义 / 索引未就绪时**不猜**路径，仍发原目标（创建流程用显示名，跳过失败时由上层提示）。
+ * 锚点失效（`kp-link--anchor-missing`）仍是 resolved：这里照常返回真实 relPath，
+ * 上层 `editor.reveal(target, 1)` 落到目标笔记顶部而不是报错（AC-LINK-05）。
+ * `data-kp-anchor` 一起参与查询：同目标不同锚点的裁决可能不同，不能只按显示目标查。
  */
 function linkTargetOf(link: Element, dangling: boolean): string {
   const displayTarget = link.getAttribute('data-kp-link') ?? '';
   if (dangling) return displayTarget;
-  return dstRelPathOf(linkIndex, displayTarget) ?? displayTarget;
+  return dstRelPathOf(linkIndex, displayTarget, link.getAttribute('data-kp-anchor')) ?? displayTarget;
 }
 
 function handleActivate(event: Event): void {
@@ -215,6 +242,9 @@ function onKeydown(event: KeyboardEvent): void {
 .kp-markdown :deep(.kp-link--dangling) { color: var(--kp-muted); text-decoration-style: dashed; }
 .kp-markdown :deep(.kp-link--ambiguous) { color: var(--kp-hl-number); text-decoration-style: dotted; }
 .kp-markdown :deep(.kp-link--dangling)::after { content: ' ⚠'; font-size: 0.8em; }
+/* FR-LINK-03/04 / AC-LINK-05：锚点失效仍是可跳链接，用波浪线 + 警示底色 + 文字标记（不是悬空） */
+.kp-markdown :deep(.kp-link--anchor-missing) { color: var(--kp-hl-number); text-decoration-style: wavy; background: var(--kp-accent-weak); border-radius: 2px; }
+.kp-markdown :deep(.kp-link--anchor-missing)::after { content: ' ⚠ 锚点失效'; font-size: 0.8em; }
 .kp-markdown :deep(.kp-tag) { color: var(--kp-hl-string); background: var(--kp-accent-weak); border-radius: 3px; padding: 0 4px; cursor: pointer; }
 
 /* ── 代码块高亮（FR-EDITOR-44 / DEBT-18）：class 全部是 kp-hl-*，沿用上面的浅色主题 ── */

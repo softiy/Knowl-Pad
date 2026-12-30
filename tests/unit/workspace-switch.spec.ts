@@ -157,6 +157,8 @@ const opsMock = vi.hoisted(() => {
 vi.mock('@features/file-tree', () => ({
   FileTree: { template: '<div />' },
   FileOpsDialog: { template: '<div />' },
+  // task-7 的 WorkspaceLayout 新增挂载点（P0-04 改名/移动链接改写确认弹窗）：本 spec 不触发它，只需存在。
+  RenameRewriteDialog: { template: '<div />' },
   useFileTreeStore: () => fileTreeMock,
   useFileOpsStore: () => opsMock,
 }));
@@ -331,23 +333,49 @@ describe('工作区：切换知识库入口（FR-VAULT-04/05、AC-VAULT-03 的�
     w.unmount();
   });
 
-  it('点击切换：先刷盘再关闭，随后回到欢迎页列表', async () => {
-    const w = await mountWorkspace();
-    await w.find('[data-testid="workspace-switch-vault"]').trigger('click');
-    await flushPromises();
-    expect(editorMock.saveAll).toHaveBeenCalledTimes(1);
-    expect(w.find('[data-testid="vault-list"]').exists()).toBe(true);
-    w.unmount();
+  it('点击切换：严格先 saveAll 再 vaultClose，随后回到欢迎页列表（AC-VAULT-03 落盘顺序）', async () => {
+    // 严格顺序断言：用共享事件序列记录两次调用的真实发生顺序，
+    // 防止未来把 `vaultClose` 提前到 `saveAll` 之前（那会让未保存内容随连接关闭/切换丢失）。
+    const events: string[] = [];
+    const { useVaultStore } = await import('@features/vault');
+    const vault = useVaultStore();
+    const originalClose = vault.closeCurrent;
+    const closeMock = vi.fn(async () => {
+      events.push('vaultClose');
+      await originalClose();
+    });
+    vault.closeCurrent = closeMock;
+    editorMock.saveAll.mockImplementationOnce(async () => {
+      events.push('saveAll');
+    });
+    try {
+      const w = await mountWorkspace();
+      await w.find('[data-testid="workspace-switch-vault"]').trigger('click');
+      await flushPromises();
+      expect(editorMock.saveAll).toHaveBeenCalledTimes(1);
+      expect(events).toEqual(['saveAll', 'vaultClose']);
+      expect(editorMock.saveAll.mock.invocationCallOrder[0]!).toBeLessThan(
+        closeMock.mock.invocationCallOrder[0]!,
+      );
+      expect(w.find('[data-testid="vault-list"]').exists()).toBe(true);
+      w.unmount();
+    } finally {
+      vault.closeCurrent = originalClose;
+    }
   });
 
   it('仍有未保存内容时不切换，并给出可见提示（R-07：不静默丢内容）', async () => {
     dirtyFlag.value = true;
     editorMock.hasUnsaved.mockImplementation(() => true);
+    const { useVaultStore } = await import('@features/vault');
+    const vault = useVaultStore();
     const w = await mountWorkspace();
     await w.find('[data-testid="workspace-switch-vault"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-testid="workspace-switch-error"]').text()).toContain('已取消切换');
     expect(w.find('[data-testid="vault-list"]').exists()).toBe(false);
+    // 保存失败/仍有脏缓冲时绝不能关闭 Vault（否则未保存内容随切换丢失）。
+    expect(vault.closeCurrent).not.toHaveBeenCalled();
     w.unmount();
   });
 

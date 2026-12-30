@@ -52,7 +52,7 @@ pub struct SignatureInfo {
 }
 
 /// 各类实体计数（`index_stats`；设置页展示用，PRD §5.3.7）。
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexStats {
     pub files: i64,

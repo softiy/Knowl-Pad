@@ -37,8 +37,20 @@ export const fileStat = (relPath: string): Promise<FileStat> =>
 export const fileValidateName = (name: string): Promise<ValidationResult> =>
   call<ValidationResult>('file_validate_name', { args: { name } });
 
-export const noteWrite = (relPath: string, content: string, baseMtime?: number): Promise<WriteResult> =>
-  call<WriteResult>('note_write', { args: { relPath, content, baseMtime } });
+/**
+ * 写入笔记（原子写 + 冲突检测）。
+ *
+ * `backupExisting`（AC-EDITOR-03 / P1-06）：为 true 时后端先把**当前磁盘原文件**备份到
+ * `.knowlpad/backup/conflict-<timestamp>/` 再覆盖；备份失败则拒绝覆盖并返回错误。
+ * 缺省不传 = 旧调用行为不变（不产生备份）。只在需要时传第 4 参，避免改变既有 3 参调用形状。
+ */
+export const noteWrite = (
+  relPath: string,
+  content: string,
+  baseMtime?: number,
+  backupExisting?: boolean,
+): Promise<WriteResult> =>
+  call<WriteResult>('note_write', { args: { relPath, content, baseMtime, backupExisting } });
 
 /** 新建笔记（FR-FILE-10/13）；onConflict 缺省为 cancel（最安全，R-07 不静默覆盖） */
 export const noteCreate = (
@@ -219,6 +231,25 @@ export interface SystemInfo {
   globalDbDegraded?: boolean;
   /** 降级原因（中文可读；正常启动为 undefined）。 */
   globalDbDegradedReason?: string;
+  /**
+   * **AC-VAULT-02 / FR-VAULT-08**：本次启动恢复上次 Vault 失败（路径失效/打开失败）时的一次性信息。
+   * 正常启动为 null/undefined；欢迎页据此**无需用户点击**即显示提示与「重新定位 / 从列表移除」。
+   */
+  lastVaultUnavailable?: LastVaultUnavailable | null;
+}
+
+/** 启动失效 Vault 的契约形状（`system_info.lastVaultUnavailable`）。 */
+export interface LastVaultUnavailable {
+  /** 注册记录 id（供「重新定位 / 从列表移除」）。 */
+  vaultId: number;
+  /** 注册的显示名。 */
+  name: string;
+  /** 注册的绝对路径。 */
+  absPath: string;
+  /** `path_unavailable`（路径不存在/不可访问）或 `open_failed`（路径存在但打开失败）。 */
+  reason: 'path_unavailable' | 'open_failed';
+  /** 面向用户的完整提示（含名称与路径；AC-VAULT-02 原文口径）。 */
+  message: string;
 }
 
 export const systemInfo = (): Promise<SystemInfo> => call<SystemInfo>('system_info');

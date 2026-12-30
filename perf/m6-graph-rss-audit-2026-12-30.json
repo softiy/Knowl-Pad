@@ -1,0 +1,449 @@
+{
+  "id": "P1-05 / M6 AC-GRAPH-04 RSS 与 JS heap 复核",
+  "date": "2026-12-30",
+  "conclusion": "D-67 主判据（20→40 轮 JS heap 增长 ≤1MB + close 后无 graph-canvas/rAF=0）通过；但“WS 491.8→480.4MB（−11.45MB，不增长）/内存回落至接近初始”不成立：那是两次独立运行终值相减（且基线本身差 13.46MB）。每次运行内 WS 增长 +60.0/+62.0MB、Private +104.9/+103.5MB，JS heap 运行内 +3.42/+3.48MB。",
+  "archivedReleaseEvidence": {
+    "sources": [
+      "perf/m6-graph-lifecycle-20x1000-rss.json (2026-12-23T03:12:44Z)",
+      "perf/m6-graph-lifecycle-40x1000-rss.json (2026-12-23T03:13:44Z)",
+      "perf/m6-graph-lifecycle-20x1000.json (2026-12-18, JS heap only)",
+      "perf/m6-graph-lifecycle-40x1000.json (2026-12-18, JS heap only)"
+    ],
+    "environment": "release measurement build；非基准机；Windows；CDP 驱动；两次独立进程（rootPid 20轮=3144、40轮=404）",
+    "limitation": "归档 JSON 只有每次运行开始前/结束后的 memory 与 rss 两个快照，没有逐轮采样；因此无法从归档重算“同进程第 20 轮→第 40 轮”的 RSS/JS heap 增量。任何跨进程终值相减都不能充当同进程增长量。",
+    "run20": {
+      "iterations": 20,
+      "date": "2026-12-23T03:12:44.206Z",
+      "profile": "release measurement build",
+      "rootPid": 3144,
+      "processCount": {
+        "before": 6,
+        "after": 6
+      },
+      "workingSet": {
+        "before": {
+          "bytes": 431808512,
+          "mb": 431.81,
+          "mib": 411.8
+        },
+        "after": {
+          "bytes": 491810816,
+          "mb": 491.81,
+          "mib": 469.03
+        },
+        "withinRunDelta": {
+          "bytes": 60002304,
+          "mb": 60,
+          "mib": 57.22
+        },
+        "withinRunDeltaMiB": 57.22
+      },
+      "private": {
+        "before": {
+          "bytes": 241119232,
+          "mb": 241.12,
+          "mib": 229.95
+        },
+        "after": {
+          "bytes": 346058752,
+          "mb": 346.06,
+          "mib": 330.03
+        },
+        "withinRunDelta": {
+          "bytes": 104939520,
+          "mb": 104.94,
+          "mib": 100.08
+        }
+      },
+      "jsHeap": {
+        "before": {
+          "bytes": 5833756,
+          "mb": 5.83,
+          "mib": 5.56
+        },
+        "after": {
+          "bytes": 9249436,
+          "mb": 9.25,
+          "mib": 8.82
+        },
+        "withinRunDelta": {
+          "bytes": 3415680,
+          "mb": 3.42,
+          "mib": 3.26
+        }
+      },
+      "rawAfterMinusBefore": {
+        "rss": {
+          "workingSetBytes": 60002304,
+          "privateBytes": 104939520,
+          "processCount": 0
+        },
+        "memory": {
+          "jsHeapUsedBytes": 3415680,
+          "nodes": 5,
+          "listeners": 0,
+          "documents": 0
+        }
+      }
+    },
+    "run40": {
+      "iterations": 40,
+      "date": "2026-12-23T03:13:44.074Z",
+      "profile": "release measurement build",
+      "rootPid": 404,
+      "processCount": {
+        "before": 6,
+        "after": 6
+      },
+      "workingSet": {
+        "before": {
+          "bytes": 418353152,
+          "mb": 418.35,
+          "mib": 398.97
+        },
+        "after": {
+          "bytes": 480358400,
+          "mb": 480.36,
+          "mib": 458.11
+        },
+        "withinRunDelta": {
+          "bytes": 62005248,
+          "mb": 62.01,
+          "mib": 59.13
+        },
+        "withinRunDeltaMiB": 59.13
+      },
+      "private": {
+        "before": {
+          "bytes": 238682112,
+          "mb": 238.68,
+          "mib": 227.63
+        },
+        "after": {
+          "bytes": 342200320,
+          "mb": 342.2,
+          "mib": 326.35
+        },
+        "withinRunDelta": {
+          "bytes": 103518208,
+          "mb": 103.52,
+          "mib": 98.72
+        }
+      },
+      "jsHeap": {
+        "before": {
+          "bytes": 5840868,
+          "mb": 5.84,
+          "mib": 5.57
+        },
+        "after": {
+          "bytes": 9323920,
+          "mb": 9.32,
+          "mib": 8.89
+        },
+        "withinRunDelta": {
+          "bytes": 3483052,
+          "mb": 3.48,
+          "mib": 3.32
+        }
+      },
+      "rawAfterMinusBefore": {
+        "rss": {
+          "workingSetBytes": 62005248,
+          "privateBytes": 103518208,
+          "processCount": 0
+        },
+        "memory": {
+          "jsHeapUsedBytes": 3483052,
+          "nodes": 5,
+          "listeners": 0,
+          "documents": 0
+        }
+      }
+    },
+    "crossRunSubtraction": {
+      "workingSetFinal40Minus20": {
+        "bytes": -11452416,
+        "mb": -11.45,
+        "mib": -10.92
+      },
+      "workingSetBaseline40Minus20": {
+        "bytes": -13455360,
+        "mb": -13.46,
+        "mib": -12.83
+      },
+      "workingSetWithinRunDeltaDiff40Minus20": {
+        "bytes": 2002944,
+        "mb": 2,
+        "mib": 1.91
+      },
+      "privateFinal40Minus20": {
+        "bytes": -3858432,
+        "mb": -3.86,
+        "mib": -3.68
+      },
+      "privateBaseline40Minus20": {
+        "bytes": -2437120,
+        "mb": -2.44,
+        "mib": -2.32
+      },
+      "privateWithinRunDeltaDiff40Minus20": {
+        "bytes": -1421312,
+        "mb": -1.42,
+        "mib": -1.36
+      },
+      "jsHeapFinal40Minus20": {
+        "bytes": 74484,
+        "mb": 0.07,
+        "mib": 0.07
+      },
+      "jsHeapBaseline40Minus20": {
+        "bytes": 7112,
+        "mb": 0.01,
+        "mib": 0.01
+      },
+      "jsHeapWithinRunDeltaDiff40Minus20": {
+        "bytes": 67372,
+        "mb": 0.07,
+        "mib": 0.06
+      }
+    },
+    "crossRunDecomposition": {
+      "formula": "after40 − after20 = (before40 − before20) + (delta40 − delta20)",
+      "workingSet": "−11.45MB = 基线差（40 轮基线低 13.46MB）+ 运行内增量差（40 轮反而多 2.00MB）⇒ 终值差被基线偏移主导，不能说明 40 轮比 20 轮更省内存或“不增长”",
+      "private": "−3.86MB = 基线差（40 轮基线低 2.44MB）+ 运行内增量差（40 轮多 1.42MB）",
+      "jsHeap": "+0.07MB = 基线差 +0.007MB + 运行内增量差 +0.067MB（40 轮运行内增长略多 0.07MB）",
+      "identityCheck": {
+        "workingSetFinal40Minus20EqualsBaselinePlusDeltaDiff": true,
+        "privateFinal40Minus20EqualsBaselinePlusDeltaDiff": true,
+        "jsHeapFinal40Minus20EqualsBaselinePlusDeltaDiff": true
+      }
+    }
+  },
+  "jsHeapD67Criterion": {
+    "criterion": "D-67 ③：20→40 轮 JS heap 增长 ≤1MB（按 20 轮终值 vs 40 轮终值口径）；close 后无 graph-canvas 且 rAF=0；补进程 RSS 观测",
+    "archivedFinalValuesBytes": {
+      "run20After": 9249436,
+      "run40After": 9323920,
+      "diff40Minus20": 74484,
+      "diffMB": 0.07,
+      "diffMiB": 0.07
+    },
+    "criterionSatisfied": true,
+    "sameProcessDebugCorroboration": {
+      "diffBytes": 63132,
+      "diffMB": 0.06,
+      "note": "debug 同进程 20→40 轮 JS heap +0.06MB，趋势与 release 跨运行终值差 +0.07MB 一致；debug 仅佐证，不作 release 判定"
+    },
+    "closeCheck": "close 后无 graph-canvas 且 rAF=0 沿用 M6 原证据（本次未重测 rAF=0）",
+    "caveat": "D-67 原文把 JS heap 差写成 −0.07MB（符号与实测相反）；按 40轮终值 − 20轮终值 实测为 +0.07MB（+74,484 B）。"
+  },
+  "rssFinding": {
+    "requiredBy": "D-67 ③“并补进程 RSS 观测”；D-67 ⑤“图谱后 RSS 继续作为 M8 观察项（非 M6 闸）”",
+    "withinRunRelease": {
+      "run20": {
+        "wsDelta": {
+          "bytes": 60002304,
+          "mb": 60,
+          "mib": 57.22
+        },
+        "privateDelta": {
+          "bytes": 104939520,
+          "mb": 104.94,
+          "mib": 100.08
+        }
+      },
+      "run40": {
+        "wsDelta": {
+          "bytes": 62005248,
+          "mb": 62.01,
+          "mib": 59.13
+        },
+        "privateDelta": {
+          "bytes": 103518208,
+          "mb": 103.52,
+          "mib": 98.72
+        }
+      }
+    },
+    "falsifiedClaim": "“WS 491.8→480.4MB（−11.45MB，不增长）”与“内存回落至接近初始水平”：两次独立运行终值差 −11.45MB 不是增长量；运行内 WS 分别 +60.00MB / +62.01MB，Private 分别 +104.94MB / +103.52MB，均未回落至初始。",
+    "sameProcessDebug": {
+      "source": "perf/m6-graph-rss-series-debug-2026-12-30.json",
+      "profile": "debug diagnostic (NOT NFR-12 verdict)",
+      "purpose": "AC-GRAPH-04 same-process iterations 1..40 RSS/JS-heap series; debug diagnostic, NOT NFR-PERF-12 verdict",
+      "measuredAt": "2026-12-30T13:35:55.906Z",
+      "exePath": "C:\\DSHpro\\Knowl_Pad\\target\\debug\\knowl-pad.exe",
+      "exeSha256": "EFAE292831544B6AA53FCD4FC99075AB30594ED257F42EB5A5BD596B96ADA80E",
+      "exeBytes": 36558848,
+      "codeCommit": "06d0a69c3c0bf604a8e2f265e8028d7a53833468",
+      "codeDirty": true,
+      "machine": {
+        "platform": "win32",
+        "arch": "x64",
+        "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+        "cpuCount": 16,
+        "totalMemBytes": 64094064640,
+        "hostname": "2b12",
+        "note": "开发机/非基准机（除非报告另行声明）；数字只在本机可比"
+      },
+      "notes": 1000,
+      "iterations": 40,
+      "latencyNote": "本轮带 --memory-series（每轮 collectGarbage）与 --rss-series（每轮 PowerShell 采样），延迟样本受采样开销影响，仅作诊断，不作 NFR-PERF-12 计时结论",
+      "p95Ms": 435.7,
+      "rssBefore": {
+        "workingSet": {
+          "bytes": 434659328,
+          "mb": 434.66,
+          "mib": 414.52
+        },
+        "private": {
+          "bytes": 246239232,
+          "mb": 246.24,
+          "mib": 234.83
+        },
+        "processCount": 6
+      },
+      "rssAt1": {
+        "workingSet": {
+          "bytes": 498171904,
+          "mb": 498.17,
+          "mib": 475.09
+        },
+        "private": {
+          "bytes": 335593472,
+          "mb": 335.59,
+          "mib": 320.05
+        },
+        "processCount": 6
+      },
+      "rssAt20": {
+        "workingSet": {
+          "bytes": 520548352,
+          "mb": 520.55,
+          "mib": 496.43
+        },
+        "private": {
+          "bytes": 349253632,
+          "mb": 349.25,
+          "mib": 333.07
+        },
+        "processCount": 6
+      },
+      "rssAt40": {
+        "workingSet": {
+          "bytes": 513519616,
+          "mb": 513.52,
+          "mib": 489.73
+        },
+        "private": {
+          "bytes": 353447936,
+          "mb": 353.45,
+          "mib": 337.07
+        },
+        "processCount": 6
+      },
+      "rssAfter": {
+        "workingSet": {
+          "bytes": 474378240,
+          "mb": 474.38,
+          "mib": 452.4
+        },
+        "private": {
+          "bytes": 306704384,
+          "mb": 306.7,
+          "mib": 292.5
+        },
+        "processCount": 6
+      },
+      "rssSameProcessDelta20To40": {
+        "workingSet": {
+          "bytes": -7028736,
+          "mb": -7.03,
+          "mib": -6.7
+        },
+        "private": {
+          "bytes": 4194304,
+          "mb": 4.19,
+          "mib": 4
+        },
+        "processCount": 0
+      },
+      "rssWithinRunBeforeToAfter": {
+        "workingSet": {
+          "bytes": 39718912,
+          "mb": 39.72,
+          "mib": 37.88
+        },
+        "private": {
+          "bytes": 60465152,
+          "mb": 60.47,
+          "mib": 57.66
+        }
+      },
+      "memoryBefore": {
+        "jsHeap": {
+          "bytes": 6067020,
+          "mb": 6.07,
+          "mib": 5.79
+        },
+        "nodes": 774,
+        "listeners": 425,
+        "documents": 3
+      },
+      "memoryAt20": {
+        "jsHeap": {
+          "bytes": 9368656,
+          "mb": 9.37,
+          "mib": 8.93
+        },
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      "memoryAt40": {
+        "jsHeap": {
+          "bytes": 9431788,
+          "mb": 9.43,
+          "mib": 8.99
+        },
+        "nodes": 780,
+        "listeners": 425,
+        "documents": 3
+      },
+      "memorySameProcessDelta20To40": {
+        "jsHeap": {
+          "bytes": 63132,
+          "mb": 0.06,
+          "mib": 0.06
+        },
+        "nodes": 0,
+        "listeners": 0,
+        "documents": 0
+      },
+      "memoryWithinRunBeforeToAfter": {
+        "jsHeap": {
+          "bytes": 3364768,
+          "mb": 3.36,
+          "mib": 3.21
+        }
+      },
+      "caveat": "同进程 debug 诊断在每轮 --memory-series 时调用 HeapProfiler.collectGarbage（用于 JS heap 采样），可能压低 RSS/heap 轨迹；且为 debug 构建，与归档 release 数据不可直接横比，仅用于证明同进程逐轮采样链路可用并给出趋势量级。"
+    },
+    "releaseSameProcessStatus": "未测（无 release 逐轮原始采样；release 测量构建未重跑）→ 建议作为 M8 观察项/正式基准复测补测，用 scripts/perf-m6-graph.mjs --rss --rss-series --memory --memory-series 输出同进程 20→40 增量。"
+  },
+  "acGraph04PrdWording": {
+    "prd": "AC-GRAPH-04“内存占用回落至接近初始水平（无持续增长）”：按现有证据不成立（运行内 WS/Private/JS heap 均高于初始）；M6 系按 D-67 收口判据（20→40 JS heap ≤1MB + close/rAF + RSS 观测）判通过，但报告不得改写成“不增长/接近初始”。",
+    "suggestedPrdErrata": "如需保留 AC-GRAPH-04 与 D-67 一致，建议在 PRD 勘误注明：AC-GRAPH-04 以 D-67 ③ 为收口判据（20→40 轮 JS heap 增长≤1MB + close 后无 graph-canvas/rAF=0），进程 RSS 仅作观测（M8 观察项，非闸）；不宣称“回落至接近初始/不增长”。"
+  },
+  "suggestedReportWording": "D-67 主判据：20 轮与 40 轮两次独立运行结束并 GC 后 JS heap 9.25MB→9.32MB（+0.07MB ≤1MB；同进程 debug 诊断 20→40 轮 +0.06MB 佐证）；close 后无 graph-canvas 且 rAF=0（沿用 M6 原证据）。RSS 观测（非 M6 闸，M8 观察项）：两次独立运行进程树 WS 终值 491.8MB（20 轮）与 480.4MB（40 轮），该 −11.45MB 是运行间差异（基线本身差 13.46MB），不得用作“不增长”证据；每次运行内 WS 分别 +60.0MB（431.8→491.8）与 +62.0MB（418.4→480.4），Private 分别 +104.9MB 与 +103.5MB，6 进程不变。同进程 debug 诊断（非 release 判定）20→40 轮 WS −7.03MB、Private +4.19MB、JS heap +0.06MB，提示增长主要发生在前 20 轮/首开；release 同进程 20→40 增量待 M8 用带 provenance 的正式复测补齐。",
+  "machine": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+    "cpuCount": 16,
+    "totalMemBytes": 64094064640,
+    "hostname": "2b12",
+    "note": "开发机/非基准机（除非报告另行声明）；数字只在本机可比"
+  },
+  "provenanceNote": "归档 release JSON 均无 exe/commit provenance（见 perf/nfr-perf-12-provenance-audit-2026-12-30.json）；本审计只重算归档值，不改写原 JSON。同进程 debug 证据含完整 provenance。"
+}

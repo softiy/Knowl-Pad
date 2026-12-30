@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { collectMeasurementProvenance, formatMeasurementProvenanceFailure } from './lib/measurement-provenance.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -17,12 +18,17 @@ const iterations = Number(arg('--iterations', '30'));
 const settle = Number(arg('--settle', '15000'));
 const cold = argv.includes('--cold');
 const jsonOut = arg('--json', '');
+const purpose = arg('--purpose', '');
+const rssSeriesOn = argv.includes('--rss-series');
+const memorySeriesOn = argv.includes('--memory-series');
 if (!existsSync(exe)) { console.error('no exe: ' + exe); process.exit(2); }
 const looksDebug = /target[\\/]debug[\\/]|kp-app-debug|debug-embedded/i.test(exe);
 const allowMeasureBuild = argv.includes('--allow-measure-build');
 if (!looksDebug && !allowMeasureBuild) { console.error('only debug builds by default; release measurement build requires --allow-measure-build'); process.exit(2); }
 if (/Program Files/i.test(exe)) { console.error('refuse installed Program Files build'); process.exit(2); }
 const profile = looksDebug ? 'debug diagnostic (NOT NFR-12 verdict)' : 'release measurement build';
+const runProv = collectMeasurementProvenance({ exePath: exe, argv, label: 'NFR-PERF-12 / AC-GRAPH-04 graph sampler' });
+if (runProv.failed) { console.error(formatMeasurementProvenanceFailure(runProv)); process.exit(2); }
 const ps = (cmd) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (ps("@(Get-Process -Name knowl-pad -ErrorAction SilentlyContinue).Count") !== '0') { console.error('knowl-pad is already running'); process.exit(2); }
@@ -32,6 +38,9 @@ try {
   const appExe = path.join(root, 'kp-graph-app.exe'); copyFileSync(exe, appExe);
   const config = path.join(root, 'config'); const vault = path.join(root, 'vault');
   mkdirSync(config, { recursive: true }); mkdirSync(vault, { recursive: true });
+  // WebView2 用户数据目录也必须隔离：否则与同机其他 WebView2 进程共用默认目录会报
+  // "Failed to create webview: WindowsError(0x800700AA 请求的资源在使用中)"（2026-12-30 实测）。
+  const webviewData = path.join(root, 'webview2'); mkdirSync(webviewData, { recursive: true });
   for (let i = 0; i < notes; i += 1) {
     const name = `n-${String(i).padStart(4, '0')}.md`;
     const next = (i + 1) % notes; const next2 = (i + 2) % notes;
@@ -44,7 +53,7 @@ try {
   db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('vault.last_opened', '1');
   db.prepare('INSERT INTO preference(key,value) VALUES(?,?)').run('graph.nodeThreshold', String(notes)); db.close();
   const port = await new Promise((resolve, reject) => { const srv = createServer(); srv.once('error', reject); srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); }); });
-  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=*` }, stdio: 'ignore' });
+  child = spawn(appExe, [], { env: { ...process.env, KP_CONFIG_DIR: config, WEBVIEW2_USER_DATA_FOLDER: webviewData, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=*` }, stdio: 'ignore' });
   const waitFor = async (fn, ms, label) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch { /* keep waiting */ } await sleep(200); } throw new Error('timeout: ' + label); };
   const page = await waitFor(async () => { const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); return list.find((t) => t.type === 'page' && /tauri\.localhost/.test(t.url)) || list.find((t) => t.type === 'page'); }, 30000, 'cdp page');
   ws = new WebSocket(page.webSocketDebuggerUrl); let seq = 0; const pending = new Map();
@@ -52,8 +61,8 @@ try {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   const send = (method, params = {}) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
   await send('Runtime.enable');
-  const memory = argv.includes('--memory');
-  const rss = argv.includes('--rss');
+  const memory = argv.includes('--memory') || memorySeriesOn;
+  const rss = argv.includes('--rss') || rssSeriesOn;
   const rssNow = () => { const ps = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,WorkingSetSize,PrivatePageCount | ConvertTo-Json -Compress"; const raw = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' }).trim(); const list = JSON.parse(raw || '[]'); const all = Array.isArray(list) ? list : [list]; const ids = new Set([child.pid]); let grew = true; while (grew) { grew = false; for (const p of all) { if (!ids.has(p.ProcessId) && ids.has(p.ParentProcessId)) { ids.add(p.ProcessId); grew = true; } } } let working = 0; let priv = 0; const byName = {}; for (const p of all) { if (!ids.has(p.ProcessId)) continue; working += Number(p.WorkingSetSize || 0); priv += Number(p.PrivatePageCount || 0); const k = String(p.Name || '?'); byName[k] = (byName[k] || 0) + 1; } return { rootPid: child.pid, processCount: ids.size, byName, workingSetBytes: working, privateBytes: priv }; };
   const memNow = async () => { await send('HeapProfiler.collectGarbage'); const r = await send('Performance.getMetrics'); const m = Object.fromEntries((r.result?.metrics ?? []).map((x) => [x.name, x.value])); return { jsHeapUsedBytes: Math.round(m.JSHeapUsedSize ?? 0), nodes: m.Nodes ?? 0, listeners: m.JSEventListeners ?? 0, documents: m.Documents ?? 0 }; };
   if (memory) { await send('Performance.enable'); await send('HeapProfiler.enable'); }
@@ -73,6 +82,7 @@ try {
   let memoryBefore = null; if (memory) memoryBefore = await memNow();
   let rssBefore = null; if (rss) rssBefore = rssNow();
   const samples = []; let statsText = ''; let phases = null;
+  const rssSeries = []; const memorySeries = [];
   let marks = null;
   for (let i = 0; i < iterations; i += 1) {
     if (i === 0) { await send('Profiler.enable'); await send('Profiler.start'); }
@@ -83,6 +93,8 @@ try {
     if (i === 0) { statsText = out.stats; phases = { statsAtMs: out.statsAt, canvasAtMs: out.canvasAt }; }
     samples.push(out.ms);
     await ev(`(async()=>{ document.querySelector('[data-testid="ribbon-graph"]')?.click(); const end=performance.now()+10000; while(performance.now()<end && document.querySelector('[data-testid="graph-canvas"]')) await new Promise(r=>setTimeout(r,50)); await new Promise(r=>setTimeout(r,300)); return true; })()`);
+    if (rssSeriesOn) { const now = rssNow(); rssSeries.push({ iteration: i + 1, workingSetBytes: now.workingSetBytes, privateBytes: now.privateBytes, processCount: now.processCount, byName: now.byName }); }
+    if (memorySeriesOn) { const m = await memNow(); memorySeries.push({ iteration: i + 1, jsHeapUsedBytes: m.jsHeapUsedBytes, nodes: m.nodes, listeners: m.listeners, documents: m.documents }); }
     if (cold && i < iterations - 1) {
       await send('Page.reload', { ignoreCache: true });
       await waitFor(async () => await ev(`!!document.querySelector('[data-testid="workspace-vault-name"]')`), 30000, 'reload workspace');
@@ -95,11 +107,15 @@ try {
   console.error('page warnings: ' + await ev(`JSON.stringify({n:window.__warns.length, sample:window.__warns.slice(0,8)})`));
   if (!statsText.includes('节点 ' + notes)) throw new Error('unexpected graph stats: ' + statsText);
   const sorted = [...samples].sort((a,b)=>a-b); const p95 = sorted[Math.ceil(sorted.length*0.95)-1]; const median = sorted[Math.floor(sorted.length/2)];
-  const report = { date: new Date().toISOString(), profile, mode: cold ? 'cold reload each iteration' : 'hot same page', notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
+  const report = { date: new Date().toISOString(), profile, mode: cold ? 'cold reload each iteration' : 'hot same page', purpose: purpose || null, notes, iterations, stats: statsText.trim(), p95Ms: Number(p95.toFixed(1)), medianMs: Number(median.toFixed(1)), minMs: Number(sorted[0].toFixed(1)), maxMs: Number(sorted.at(-1).toFixed(1)), phasesMs: phases, samplesMs: samples.map((x)=>Number(x.toFixed(1))), budgetMs: 1000, note: 'non-benchmark dev machine; CDP driver; read profile and caveat in docs before treating as verdict' };
+  report.exePath = runProv.exePath; report.exeSha256 = runProv.exeSha256; report.exeBytes = runProv.exeBytes; report.codeCommit = runProv.codeCommit; report.sourceCommit = runProv.sourceCommit; report.codeDirty = runProv.codeDirty; report.measuredAt = runProv.measuredAt; report.machine = runProv.machine; report.provenance = runProv;
   if (marks) report.marks = JSON.parse(marks);
   if (graphFullIpc) report.graphFullIpc = graphFullIpc;
   if (memory) report.memory = { before: memoryBefore, after: memoryAfter, afterMinusBefore: Object.fromEntries(Object.keys(memoryAfter).map((k) => [k, memoryAfter[k] - memoryBefore[k]])) };
   if (rss) report.rss = { before: rssBefore, after: rssAfter, afterMinusBefore: { workingSetBytes: rssAfter.workingSetBytes - rssBefore.workingSetBytes, privateBytes: rssAfter.privateBytes - rssBefore.privateBytes, processCount: rssAfter.processCount - rssBefore.processCount } };
+  const deltaAt = (series, n = 20, m = 40, keys = ['workingSetBytes', 'privateBytes']) => { const a = series.find((s) => s.iteration === n) ?? null; const b = series.find((s) => s.iteration === m) ?? null; if (!a || !b) return { at20: a, at40: b, delta20To40: null }; const d = {}; for (const k of keys) d[k] = b[k] - a[k]; return { at20: a, at40: b, delta20To40: d }; };
+  if (rssSeriesOn) report.rssSeries = { note: '同进程内每轮关闭图谱后的进程树 RSS（Get-CimInstance）；at20/at40 为第 20/40 轮的值，delta20To40 为同进程增量；不得与两次独立运行终值相减混用', sampleEveryIteration: true, series: rssSeries, ...deltaAt(rssSeries, 20, 40, ['workingSetBytes', 'privateBytes', 'processCount']) };
+  if (memorySeriesOn) report.memorySeries = { note: '同进程内每轮关闭图谱并 collectGarbage 后的 JS heap；at20/at40 为第 20/40 轮的值，delta20To40 为同进程增量', sampleEveryIteration: true, series: memorySeries, ...deltaAt(memorySeries, 20, 40, ['jsHeapUsedBytes', 'nodes', 'listeners', 'documents']) };
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
 } catch (err) { console.error('SAMPLER_FAILED: ' + (err instanceof Error ? err.message : String(err))); process.exitCode = 1; }
 finally { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } if (root) console.error('isolated root: ' + root); }

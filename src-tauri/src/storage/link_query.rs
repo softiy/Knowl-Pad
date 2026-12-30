@@ -117,13 +117,17 @@ pub fn ambiguous_rows(pool: &DbPool) -> Result<Vec<AmbiguousRow>, AppError> {
 }
 
 /// 孤立笔记：**没有任何出链且没有任何入链**（FR-LINK-21）；自链接两侧都不计（FR-LINK-07）。
+///
+/// 出链口径：`resolved` / `dangling` / `ambiguous` 都算"有出链"（FR-LINK-21 的"没有任何出链"）；
+/// 只有悬空或歧义出链的笔记不是孤立笔记。入链仍只认 `resolved`（悬空/歧义没有确定目标）。
 pub fn orphan_notes(pool: &DbPool) -> Result<Vec<String>, AppError> {
     pool.with_reader(|conn| {
         let mut stmt = conn
             .prepare(
                 "SELECT f.rel_path FROM file f WHERE f.kind = 'note' \
                  AND NOT EXISTS (SELECT 1 FROM link l WHERE l.src_file_id = f.id \
-                                 AND l.status = 'resolved' AND (l.dst_file_id IS NULL OR l.dst_file_id <> f.id)) \
+                                 AND l.status IN ('resolved', 'dangling', 'ambiguous') \
+                                 AND (l.dst_file_id IS NULL OR l.dst_file_id <> f.id)) \
                  AND NOT EXISTS (SELECT 1 FROM link l WHERE l.dst_file_id = f.id \
                                  AND l.status = 'resolved' AND l.src_file_id <> f.id) \
                  ORDER BY f.rel_path",

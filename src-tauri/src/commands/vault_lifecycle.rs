@@ -124,6 +124,8 @@ pub(crate) fn activate_vault(
     state.set_current_vault_id(vault_id);
     // D-68/Q6：日志不再记录 Vault 绝对路径，只用数据库 id 做诊断关联。
     tracing::info!(vault_id = ?vault_id, "打开 Vault");
+    // AC-VAULT-02：成功打开任意 Vault ⇒ 之前启动失效的 Vault 提示不再适用。
+    state.clear_startup_vault_failure();
 
     // FR-TRASH-07：打开（含恢复）Vault 后跑一次过期清理；失败不阻断打开。
     crate::commands::trash::cleanup_on_open(state);
@@ -174,45 +176,4 @@ pub(crate) fn current_vault(state: &AppState) -> Option<VaultInfo> {
         vault_id: state.current_vault_id(),
         case_insensitive_fs: crate::platform::case_insensitive_fs(),
     })
-}
-
-/// 启动恢复（FR-VAULT-06）：尝试重新打开上次的 Vault。
-/// 语义（AC-VAULT-02 前提）：
-pub(crate) fn restore_last_vault(state: &AppState) -> Option<VaultInfo> {
-    let global = state.global_db()?;
-    match crate::storage::global::restore_last_enabled(&global) {
-        Ok(true) => {}
-        Ok(false) => {
-            tracing::info!("已关闭「启动恢复上次 Vault」，跳过");
-            return None;
-        }
-        Err(err) => {
-            tracing::warn!(error = %err, "读取恢复开关失败，按默认（恢复）处理");
-        }
-    }
-    let row = match crate::storage::global::last_vault(&global) {
-        Ok(Some(row)) => row,
-        Ok(None) => return None,
-        Err(err) => {
-            tracing::warn!(error = %err, "读取上次 Vault 失败");
-            return None;
-        }
-    };
-
-    let path = PathBuf::from(&row.abs_path);
-    if !path.is_dir() {
-        // 不创建目录、不修改注册表——是否「重新定位/移除」由用户决定
-        tracing::warn!(vault_id = row.id, "上次 Vault 路径已失效，跳过自动恢复");
-        return None;
-    }
-    match prepare_vault(&path, false).and_then(|prepared| activate_vault(state, prepared)) {
-        Ok(info) => {
-            tracing::info!(vault_id = row.id, "已恢复上次打开的 Vault");
-            Some(info)
-        }
-        Err(err) => {
-            tracing::warn!(error = %err, vault_id = row.id, "恢复上次 Vault 失败");
-            None
-        }
-    }
 }

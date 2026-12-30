@@ -32,6 +32,9 @@ pub struct OutgoingRow {
     pub line: u32,
     pub col: u32,
     pub dst_rel_path: Option<String>,
+    /// FR-LINK-03/04 / AC-LINK-05：仅 `status='resolved'` 且带锚点时校验目标笔记的标题 / 块 ID；
+    /// 锚点已不存在时为 true（链接本身仍是 `resolved`，可跳到目标顶部）。
+    pub anchor_missing: bool,
 }
 
 /// 悬空链接按目标名分组（FR-LINK-20）。

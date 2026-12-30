@@ -1,5 +1,5 @@
 use crate::error_wrapper::KpError;
-use crate::state::AppState;
+use crate::state::{AppState, StartupVaultFailure};
 use kp_domain::error::AppError;
 use serde::Serialize;
 
@@ -25,6 +25,35 @@ pub struct SystemInfo {
     pub global_db_degraded: bool,
     /// 降级原因（中文可读，不含底层细节）；正常启动为 None。
     pub global_db_degraded_reason: Option<String>,
+    /// **AC-VAULT-02 / FR-VAULT-08**：本次启动恢复上次 Vault 失败（缺路径/打开失败）时的一次性信息。
+    /// 正常启动、未开启恢复或无记录时为 None；欢迎页据此**无需用户点击**即显示提示与两个操作。
+    pub last_vault_unavailable: Option<UnavailableVaultInfo>,
+}
+
+/// 启动失效 Vault 的契约形状（`system_info.lastVaultUnavailable`）。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnavailableVaultInfo {
+    /// 注册记录 id（供「重新定位 / 从列表移除」）。
+    pub vault_id: i64,
+    /// 注册的显示名。
+    pub name: String,
+    /// 注册的绝对路径。
+    pub abs_path: String,
+    /// `path_unavailable`（路径不存在/不可访问）或 `open_failed`（路径存在但打开失败）。
+    pub reason: String,
+    /// 面向用户的完整提示（含名称与路径；AC-VAULT-02 原文口径）。
+    pub message: String,
+}
+
+fn unavailable_info(failure: StartupVaultFailure) -> UnavailableVaultInfo {
+    UnavailableVaultInfo {
+        vault_id: failure.vault_id,
+        name: failure.name,
+        abs_path: failure.abs_path,
+        reason: failure.reason.to_string(),
+        message: failure.message,
+    }
 }
 
 /// 平台/版本信息（PRD §5.3.9）。
@@ -36,6 +65,7 @@ pub struct SystemInfo {
 fn system_info_of(state: &AppState) -> SystemInfo {
     let recovery = state.global_recovery();
     let degraded = state.global_startup_degraded();
+    let last_vault_unavailable = state.startup_vault_failure().map(unavailable_info);
     SystemInfo {
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
@@ -45,6 +75,7 @@ fn system_info_of(state: &AppState) -> SystemInfo {
         global_db_reason: recovery.map(|r| r.reason),
         global_db_degraded: degraded.is_some(),
         global_db_degraded_reason: degraded.map(|d| d.reason),
+        last_vault_unavailable,
     }
 }
 
@@ -194,5 +225,110 @@ rm -rf /",
             degraded.global_db_degraded_reason.as_deref(),
             Some("数据库暂时不可用")
         );
+    }
+
+    #[test]
+    fn system_info_exposes_last_vault_unavailable_only_after_startup_failure() {
+        use crate::commands::vault_restore::{
+            vault_path_unavailable_message, REASON_PATH_UNAVAILABLE,
+        };
+        let state = AppState::new();
+        let normal = system_info_of(&state);
+        assert!(
+            normal.last_vault_unavailable.is_none(),
+            "正常启动不得出现启动失效提示"
+        );
+        let normal_json = serde_json::to_value(&normal).expect("应可序列化");
+        assert!(
+            normal_json.get("lastVaultUnavailable").is_some(),
+            "契约字段应始终存在（无失败时为 null），避免前端靠 undefined 猜"
+        );
+        assert!(normal_json["lastVaultUnavailable"].is_null());
+
+        let message = vault_path_unavailable_message("已失效的库", "C:/gone");
+        state.set_startup_vault_failure(StartupVaultFailure {
+            vault_id: 7,
+            name: "已失效的库".into(),
+            abs_path: "C:/gone".into(),
+            reason: REASON_PATH_UNAVAILABLE,
+            message: message.clone(),
+        });
+        let info = system_info_of(&state);
+        let failure = info
+            .last_vault_unavailable
+            .as_ref()
+            .expect("启动恢复失败后应透出失效 Vault 信息");
+        assert_eq!(failure.vault_id, 7);
+        assert_eq!(failure.name, "已失效的库");
+        assert_eq!(failure.abs_path, "C:/gone");
+        assert_eq!(failure.reason, "path_unavailable");
+        assert_eq!(
+            failure.message,
+            "无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问"
+        );
+        let json = serde_json::to_value(&info).expect("应可序列化");
+        assert_eq!(json["lastVaultUnavailable"]["vaultId"], 7);
+        assert_eq!(json["lastVaultUnavailable"]["name"], "已失效的库");
+        assert_eq!(json["lastVaultUnavailable"]["absPath"], "C:/gone");
+        assert_eq!(json["lastVaultUnavailable"]["reason"], "path_unavailable");
+        assert_eq!(json["lastVaultUnavailable"]["message"], message.as_str());
+
+        // 用户处理掉（重新定位/移除/打开成功）后必须清掉，避免旧提示残留。
+        state.clear_startup_vault_failure();
+        assert!(system_info_of(&state).last_vault_unavailable.is_none());
+    }
+}
+
+#[cfg(test)]
+mod startup_vault_info_tests {
+    use super::*;
+    use crate::commands::vault_restore::{restore_last_vault, RestoreOutcome};
+    use std::sync::Arc;
+
+    /// 真实链路：全局库注册失效路径 → restore_last_vault 失败 → AppState → system_info（供欢迎页自动提示）。
+    #[test]
+    fn system_info_surfaces_real_restore_failure_chain() {
+        let cfg = tempfile::tempdir().expect("配置目录应可创建");
+        let global = crate::storage::global::open(cfg.path()).expect("全局库应可打开");
+        let state = AppState::new();
+        state.set_global_db(Arc::new(global));
+        let base = tempfile::tempdir().expect("临时目录应可创建");
+        let missing = base.path().join("vault-unplugged");
+        let global = state.global_db().expect("全局库应可用");
+        let id = crate::storage::global::upsert_vault(
+            &global,
+            &missing.to_string_lossy(),
+            "移动硬盘上的库",
+        )
+        .expect("注册应成功");
+        crate::storage::global::set_last_vault(&global, id).expect("记录应成功");
+
+        let outcome = restore_last_vault(&state);
+        assert!(
+            matches!(outcome, RestoreOutcome::PathUnavailable),
+            "应识别为路径失效：{outcome:?}"
+        );
+        assert!(!missing.exists(), "真实恢复链路不得创建目录");
+        assert!(state.current_root().is_none(), "失效时不得进入打开状态");
+
+        let info = system_info_of(&state);
+        let failure = info
+            .last_vault_unavailable
+            .as_ref()
+            .expect("system_info 必须透出启动失效 Vault");
+        assert_eq!(failure.vault_id, id);
+        assert_eq!(failure.name, "移动硬盘上的库");
+        assert_eq!(failure.abs_path, missing.to_string_lossy());
+        assert_eq!(failure.reason, "path_unavailable");
+        assert_eq!(
+            failure.message,
+            format!(
+                "无法访问知识库「移动硬盘上的库」，路径「{}」不存在或不可访问",
+                missing.to_string_lossy()
+            )
+        );
+        let json = serde_json::to_value(&info).expect("应可序列化");
+        assert_eq!(json["lastVaultUnavailable"]["vaultId"], id);
+        assert_eq!(json["lastVaultUnavailable"]["name"], "移动硬盘上的库");
     }
 }

@@ -1,21 +1,23 @@
 //! 附件落盘的纯文件逻辑（M6 批次 4）：target_dir 校验 / 同名自动编号 / 原子写 / 魔数。
 //!
-//! `attachment_import` 的 source 是用户授权的外部路径（SEC-02 明示例外）；写入始终只落在
+//! attachment_import 的 source 是用户授权的外部路径（SEC-02 明示例外）；写入始终只落在
 //! Vault 内经 PathGuard 校验的 target_dir 下。
+//! P1-06：导入与粘贴共用 20MB 单文件上限（见 attach_support），超限在读取/落盘前拒绝且不改动磁盘。
 
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::commands::attach_view::ImportResult;
 use kp_domain::error::AppError;
-use kp_domain::file_ops::ensure_writable;
 use kp_domain::note_io;
 use kp_domain::path_guard::{validate_segment, PathGuard};
 
-pub(crate) const DEFAULT_ATTACHMENT_DIR: &str = "attachments";
-pub(crate) const MAX_PASTE_BYTES: usize = 20 * 1024 * 1024;
+#[path = "attach_support.rs"]
+mod attach_support;
+use attach_support::{normalize_target_dir, resolve_target_dir, too_large};
+pub(crate) use attach_support::{read_attachment_source, MAX_ATTACHMENT_BYTES, MAX_PASTE_BYTES};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ConflictOn {
@@ -32,38 +34,6 @@ pub(crate) fn parse_on_conflict(raw: Option<&str>) -> Result<ConflictOn, AppErro
         )),
         other => Err(AppError::IoFailure(format!("未知的冲突处理方式：{other}"))),
     }
-}
-
-fn normalize_target_dir(raw: Option<&str>) -> Result<String, AppError> {
-    let input = raw
-        .unwrap_or(DEFAULT_ATTACHMENT_DIR)
-        .trim()
-        .replace('\\', "/");
-    if input.starts_with('/') || input.contains(':') {
-        return Err(AppError::PathAbsolute);
-    }
-    let rel = input.trim_matches('/').to_string();
-    ensure_writable(&rel)?;
-    Ok(rel)
-}
-
-/// 解析目标目录（相对 Vault 根）；不存在则创建。空串=根。
-pub(crate) fn resolve_target_dir(root: &Path, raw: Option<&str>) -> Result<PathBuf, AppError> {
-    let rel = normalize_target_dir(raw)?;
-    let guard = PathGuard::new(root)?;
-    let abs = if rel.is_empty() {
-        guard.canonical_root().to_path_buf()
-    } else {
-        guard.resolve(&rel)?
-    };
-    if abs.exists() {
-        if !abs.is_dir() {
-            return Err(AppError::FileExists(format!("目标目录不是文件夹：{rel}")));
-        }
-    } else {
-        std::fs::create_dir_all(&abs).map_err(|e| AppError::io_at(&rel, &e))?;
-    }
-    Ok(abs)
 }
 
 fn join_rel(dir: &str, name: &str) -> String {
@@ -85,13 +55,13 @@ fn candidate_path(
     guard: &PathGuard,
     dir_rel: &str,
     name: &str,
-) -> Result<(PathBuf, String), AppError> {
+) -> Result<(std::path::PathBuf, String), AppError> {
     let rel = join_rel(dir_rel, name);
     let abs = guard.resolve(&rel)?;
     Ok((abs, rel))
 }
 
-/// 以 `create_new` 占位写入：同名并发时只有一个线程能成功，另一个必须继续找编号（FR-ATTACH-05）。
+/// 以 create_new 占位写入：同名并发时只有一个线程能成功，另一个必须继续找编号（FR-ATTACH-05）。
 fn create_new_file(abs: &Path, rel: &str, bytes: &[u8]) -> Result<bool, AppError> {
     let mut file = match OpenOptions::new().write(true).create_new(true).open(abs) {
         Ok(file) => file,
@@ -107,7 +77,7 @@ fn create_new_file(abs: &Path, rel: &str, bytes: &[u8]) -> Result<bool, AppError
     Ok(true)
 }
 
-/// 选一个**不存在**的目标并原子占位写入；已有同名时按 FR-ATTACH-05 追加 ` 1`、` 2`…，绝不覆盖。
+/// 选一个**不存在**的目标并原子占位写入；已有同名时按 FR-ATTACH-05 追加 1、2…，绝不覆盖。
 pub(crate) fn write_new_attachment(
     root: &Path,
     raw_dir: Option<&str>,
@@ -116,6 +86,9 @@ pub(crate) fn write_new_attachment(
     on_conflict: ConflictOn,
 ) -> Result<ImportResult, AppError> {
     validate_segment(name)?;
+    if bytes.len() as u64 > MAX_ATTACHMENT_BYTES {
+        return Err(too_large(name));
+    }
     let dir_rel = normalize_target_dir(raw_dir)?;
     let _ = resolve_target_dir(root, raw_dir)?; // 确保目录存在并校验
     let guard = PathGuard::new(root)?;
@@ -166,7 +139,11 @@ pub(crate) fn import_source(
     if name.is_empty() {
         return Err(AppError::InvalidFilename("源文件没有文件名".into()));
     }
-    let bytes = std::fs::read(src).map_err(|e| AppError::io_at(source, &e))?;
+    // 先看元数据避免读大文件；读取仍用 take(上限+1) 防 TOCTOU 膨胀（P1-06）。
+    if meta.len() > MAX_ATTACHMENT_BYTES {
+        return Err(too_large(&name));
+    }
+    let bytes = read_attachment_source(src, &name)?;
     write_new_attachment(root, target_dir, &name, &bytes, policy)
 }
 

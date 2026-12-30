@@ -10,6 +10,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({ outgoing: vi.fn() }));
 vi.mock('@core/ipc/linkCommands', () => ({ linkOutgoing: hoisted.outgoing }));
 
+/** AC-LINK-05：索引完成后阅读态要重新打标；这里捕获事件 handler 供用例手动触发。 */
+const eventsHoisted = vi.hoisted(() => ({
+  indexCompleted: [] as (() => void)[],
+  fsModified: [] as (() => void)[],
+}));
+vi.mock('@core/ipc/events', () => ({
+  onIndexCompleted: async (handler: () => void) => {
+    eventsHoisted.indexCompleted.push(handler);
+    return () => {};
+  },
+  onFsModified: async (handler: () => void) => {
+    eventsHoisted.fsModified.push(handler);
+    return () => {};
+  },
+}));
+
 /** 远程图片占位符的"打开"必须走系统浏览器（E2 / SEC-08）：替身掉 IPC 封装，断言调用。 */
 const external = vi.hoisted(() => ({ openExternal: vi.fn() }));
 vi.mock('@core/ipc/externalCommands', () => ({ openExternal: external.openExternal }));
@@ -281,5 +297,69 @@ describe('MarkdownView：链接状态与点击语义（FR-EDITOR-25 / FR-EDITOR-
     const wrapper = await mountWith('![[../assets/manual.pdf]]', 'notes/sub/a.md');
     await wrapper.find('[data-kp-embed-pdf]').trigger('click');
     expect(attachments.open).toHaveBeenCalledWith('notes/assets/manual.pdf');
+  });
+});
+
+/**
+ * AC-LINK-05 / FR-LINK-03/04：锚点失效的阅读态表现。
+ * 链接仍是 resolved（不标悬空、不触发创建），只多 kp-link--anchor-missing 视觉警示；
+ * 点击照常跳到目标真实 relPath（上层用 editor.reveal(target, 1) 落顶部，不报错）。
+ */
+describe('MarkdownView：锚点失效警示（AC-LINK-05 / FR-LINK-03/04）', () => {
+  beforeEach(() => hoisted.outgoing.mockReset().mockResolvedValue([]));
+
+  it('同目标不同锚点分别判定：缺失的标 kp-link--anchor-missing，存在的保持正常', async () => {
+    hoisted.outgoing.mockResolvedValue([
+      link({ targetRef: 'B', anchor: '存在', status: 'resolved', dstRelPath: 'notes/B.md' }),
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'notes/B.md', anchorMissing: true }),
+    ]);
+    const wrapper = await mountWith('见 [[B#存在]] 与 [[B#已删除]]');
+    expect(hoisted.outgoing).toHaveBeenCalledWith('a.md');
+    const els = wrapper.findAll('[data-kp-link]');
+    expect(els).toHaveLength(2);
+    expect(els[0]?.classes()).not.toContain('kp-link--anchor-missing');
+    expect(els[0]?.classes()).not.toContain('kp-link--dangling');
+    expect(els[1]?.classes()).toContain('kp-link--anchor-missing');
+    // 仍是可跳的 resolved，不是悬空
+    expect(els[1]?.classes()).not.toContain('kp-link--dangling');
+  });
+
+  it('Ctrl+点击锚点失效链接仍发真实 relPath（dangling=false），上层 reveal(target, 1) 落目标顶部', async () => {
+    hoisted.outgoing.mockResolvedValue([
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'notes/B.md', anchorMissing: true }),
+    ]);
+    const wrapper = await mountWith('见 [[B#已删除]]');
+    const el = wrapper.find('[data-kp-link]');
+    expect(el.attributes('data-kp-anchor')).toBe('已删除');
+    await el.trigger('click', { ctrlKey: true });
+    expect(wrapper.emitted('link')?.[0]?.[0]).toEqual({ target: 'notes/B.md', kind: 'link', dangling: false });
+  });
+
+  it('普通点击锚点失效链接不会被当成悬空而触发创建', async () => {
+    hoisted.outgoing.mockResolvedValue([
+      link({ targetRef: 'B', anchor: '已删除', status: 'resolved', dstRelPath: 'notes/B.md', anchorMissing: true }),
+    ]);
+    const wrapper = await mountWith('见 [[B#已删除]]');
+    await wrapper.find('[data-kp-link]').trigger('click');
+    expect(wrapper.emitted('link')).toBeUndefined();
+  });
+
+  it('索引完成后重新查询出链：标题被删后阅读态链接自动获得 kp-link--anchor-missing（AC-LINK-05）', async () => {
+    hoisted.outgoing
+      .mockResolvedValueOnce([link({ targetRef: 'B', anchor: '标题', status: 'resolved', dstRelPath: 'B.md' })])
+      .mockResolvedValue([
+        link({ targetRef: 'B', anchor: '标题', status: 'resolved', dstRelPath: 'B.md', anchorMissing: true }),
+      ]);
+    eventsHoisted.indexCompleted.length = 0;
+    eventsHoisted.fsModified.length = 0;
+    const wrapper = await mountWith('见 [[B#标题]]');
+    const el = () => wrapper.find('[data-kp-link]');
+    expect(el().classes()).not.toContain('kp-link--anchor-missing');
+    expect(eventsHoisted.indexCompleted.length).toBeGreaterThan(0);
+    for (const handler of eventsHoisted.indexCompleted) handler();
+    await flushPromises();
+    expect(hoisted.outgoing.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(el().classes()).toContain('kp-link--anchor-missing');
+    expect(el().classes()).not.toContain('kp-link--dangling');
   });
 });

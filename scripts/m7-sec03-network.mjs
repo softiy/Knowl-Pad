@@ -9,6 +9,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 const execFileP = promisify(execFile);
+import { collectRunProvenance, formatProvenanceFailure, reportProvenance } from './lib/e2e-provenance.mjs';
 const argv = process.argv.slice(2); const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const exe = path.resolve(arg('--exe', 'target/release/knowl-pad.exe'));
 const minutes = Number(arg('--minutes', '10')); const jsonOut = arg('--json', '');
@@ -16,6 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ps = (c) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', c], { encoding: 'utf8' }).trim();
 if (!existsSync(exe)) { console.error('release exe not found: ' + exe); process.exit(2); }
 if (ps("@(Get-Process -Name knowl-pad -ErrorAction SilentlyContinue).Count") !== '0') { console.error('knowl-pad already running'); process.exit(2); }
+const runProv = collectRunProvenance({ exePath: exe, argv });
 const localUrl = (u) => { try { const h = new URL(u).hostname; return h === 'tauri.localhost' || h === 'ipc.localhost' || h === 'localhost' || h === '127.0.0.1' || h.endsWith('.localhost'); } catch { return true; } };
 const isLocalAddr = (remote) => { const s = String(remote ?? ''); const i = s.lastIndexOf(':'); const a = (i >= 0 ? s.slice(0, i) : s).replace(/^\[|\]$/g, ''); return a === '::1' || a === '::' || a === '0.0.0.0' || a.startsWith('127.') || a.startsWith('fe80:') || a.startsWith('169.254.'); };
 let root = '', child = null, ws = null, proxy = null;
@@ -23,6 +25,7 @@ let realConfig = '', profileBackup = '', profileSwapped = false, profileInstalle
 const restoreProfile = async () => { if (!realConfig) return; if (!profileSwapped) { if (profileInstalled) rmSync(realConfig, { recursive: true, force: true }); return; } for (let i = 0; i < 20; i += 1) { try { rmSync(realConfig, { recursive: true, force: true }); renameSync(profileBackup, realConfig); profileSwapped = false; return; } catch { await sleep(200); } } console.error('PROFILE_RESTORE_FAILED backup=' + profileBackup); process.exitCode = 1; };
 const cleanup = async () => { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } try { await proxy?.close(); } catch { /* closed */ } };
 try {
+  if (runProv.failed) throw new Error(formatProvenanceFailure(runProv));
   root = mkdtempSync(path.join(os.tmpdir(), 'kp-m7-sec03-'));
   const appExe = path.join(root, 'knowl-pad.exe'); copyFileSync(exe, appExe);
   const localApp = path.join(root, 'local'); realConfig = path.join(process.env.APPDATA || '', 'com.knowlpad.desktop'); if (!process.env.APPDATA) throw new Error('APPDATA missing'); const backupContainer = path.join(root, 'profile-backup'); profileBackup = path.join(backupContainer, 'com.knowlpad.desktop');
@@ -114,8 +117,8 @@ try {
   const elapsed = Math.round((Date.now() - monitorStart) / 1000);
   const cdpExternal = external; const proxyHits = proxy.requests; const netPass = cdpExternal.length === 0 && wsUrls.length === 0 && proxyHits.length === 0 && tcpStats.external.length === 0;
   const passed = netPass && failures.length === 0 && elapsed >= Math.floor(minutes * 60) && tcpStats.samples > 0;
-  const report = { date: new Date().toISOString(), probe: 'AC-SEC-03', profile: 'release exe; clean seeded profile (temporary swap of APPDATA config, restored by finally); 100 notes; proxy-forced WebView2; CDP Network + proxy capture + process TCP sampling (state 2 Listen and 100 Bound excluded)', exe, exeBytes: existsSync(exe) ? undefined : 0, noteCount, remoteImageCount: remoteUrls.length, monitorStartedAt: new Date(monitorStart).toISOString(), monitorEndedAt: new Date().toISOString(), elapsedSeconds: elapsed, passed, failures, opCounts, metrics, cdp: { externalRequests: cdpExternal, webSocketUrls: wsUrls, internalHttpRequestCount: internal.length }, proxyRequests: proxyHits, tcp: { samples: tcpStats.samples, errors: tcpStats.errors, candidateAppSamples: tcpStats.candidateAppSamples, candidateWebSamples: tcpStats.candidateWebSamples, external: tcpStats.external }, cycles };
+  const report = { date: new Date().toISOString(), probe: 'AC-SEC-03', profile: 'release exe; clean seeded profile (temporary swap of APPDATA config, restored by finally); 100 notes; proxy-forced WebView2; CDP Network + proxy capture + process TCP sampling (state 2 Listen and 100 Bound excluded)', exe, ...reportProvenance(runProv), noteCount, remoteImageCount: remoteUrls.length, monitorStartedAt: new Date(monitorStart).toISOString(), monitorEndedAt: new Date().toISOString(), elapsedSeconds: elapsed, passed, failures, opCounts, metrics, cdp: { externalRequests: cdpExternal, webSocketUrls: wsUrls, internalHttpRequestCount: internal.length }, proxyRequests: proxyHits, tcp: { samples: tcpStats.samples, errors: tcpStats.errors, candidateAppSamples: tcpStats.candidateAppSamples, candidateWebSamples: tcpStats.candidateWebSamples, external: tcpStats.external }, cycles };
   console.log(JSON.stringify(report, null, 2)); if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 2) + '\n');
   if (!passed) process.exitCode = 1;
-} catch (err) { console.error('PROBE_FAILED: ' + (err instanceof Error ? err.stack : String(err))); process.exitCode = 1; }
+} catch (err) { const message = err instanceof Error ? err.stack : String(err); console.error('PROBE_FAILED: ' + message); const failedReport = { date: new Date().toISOString(), probe: 'AC-SEC-03', passed: false, error: message, ...reportProvenance(runProv) }; if (jsonOut) writeFileSync(path.resolve(jsonOut), JSON.stringify(failedReport, null, 2) + '\n'); console.log(JSON.stringify(failedReport, null, 2)); process.exitCode = 1; }
 finally { await cleanup(); await sleep(600); await restoreProfile(); if (root) console.error('isolated root: ' + root); }
