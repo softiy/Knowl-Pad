@@ -455,7 +455,10 @@ fn all_write_entry_points_reject_protected_dirs() {
     assert!(delete_path(&root, ".git/config", true).is_err());
     assert!(!root.join(".obsidian/evil.md").exists());
     assert!(!root.join(".git/evil.md").exists());
-    assert_eq!(fs::read_to_string(root.join(".git/config")).unwrap(), "[core]");
+    assert_eq!(
+        fs::read_to_string(root.join(".git/config")).unwrap(),
+        "[core]"
+    );
 }
 
 #[cfg(windows)]
@@ -470,7 +473,11 @@ fn short_name(path: &std::path::Path) -> Option<String> {
     if n == 0 || n as usize >= buf.len() {
         return None;
     }
-    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+    Some(
+        std::ffi::OsString::from_wide(&buf[..n as usize])
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// 独立复评 B-1 回归：Windows 8.3 短名（`KNOWLP~1`/`OBSIDI~1`/`GIT~1`）不得绕过写护栏。
@@ -495,13 +502,23 @@ fn protected_dir_guard_blocks_8_3_short_name_aliases() {
             continue;
         }
         saw_any_alias = true;
-        let err = rename_path(&root, "a.md", &format!("{seg}/evil.md"), ConflictPolicy::Cancel)
-            .expect_err("短名目标必须被拒绝");
+        let err = rename_path(
+            &root,
+            "a.md",
+            &format!("{seg}/evil.md"),
+            ConflictPolicy::Cancel,
+        )
+        .expect_err("短名目标必须被拒绝");
         assert_eq!(err.code(), "E_PATH_ESCAPE_DENY", "{long} 短名 {seg}");
         assert!(root.join("a.md").exists(), "被拒时源文件不得被移动");
         assert!(!root.join(long).join("evil.md").exists());
-        let err = create_note(&root, &format!("{seg}/evil.md"), "x", ConflictPolicy::Cancel)
-            .expect_err("短名目录内新建必须被拒绝");
+        let err = create_note(
+            &root,
+            &format!("{seg}/evil.md"),
+            "x",
+            ConflictPolicy::Cancel,
+        )
+        .expect_err("短名目录内新建必须被拒绝");
         assert_eq!(err.code(), "E_PATH_ESCAPE_DENY");
         assert!(!root.join(long).join("evil.md").exists());
     }

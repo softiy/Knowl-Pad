@@ -66,8 +66,15 @@ fn note_write_rejects_protected_dirs_and_never_touches_existing_files() {
         let err = note_write_impl(root, write_args(rel, "EVIL", None, false))
             .expect_err("受保护目录不得被 note_write 写入");
         assert_eq!(err.0.code(), "E_PATH_ESCAPE_DENY", "{rel}");
-        let disk = if rel.starts_with(".KNOWLPAD") { ".knowlpad/index.db" } else { rel };
-        assert_eq!(fs::read_to_string(root.join(disk)).expect("原文件应可读"), expected);
+        let disk = if rel.starts_with(".KNOWLPAD") {
+            ".knowlpad/index.db"
+        } else {
+            rel
+        };
+        assert_eq!(
+            fs::read_to_string(root.join(disk)).expect("原文件应可读"),
+            expected
+        );
     }
     // 普通笔记仍可写入
     note_write_impl(root, write_args("normal.md", "ok", None, false)).expect("普通写入应成功");
@@ -85,7 +92,11 @@ fn short_name(path: &Path) -> Option<String> {
     if n == 0 || n as usize >= buf.len() {
         return None;
     }
-    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+    Some(
+        std::ffi::OsString::from_wide(&buf[..n as usize])
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// 独立复评 B-1 回归：`note_write` 经 8.3 短名也不能写入 `.knowlpad`/`.obsidian`/`.git`。
@@ -97,7 +108,10 @@ fn note_write_rejects_8_3_short_name_aliases() {
     write_file(root, ".knowlpad/index.db", "索引");
     write_file(root, ".obsidian/app.json", "{}");
     let mut saw_any_alias = false;
-    for (long, rel) in [(".knowlpad", ".knowlpad/index.db"), (".obsidian", ".obsidian/app.json")] {
+    for (long, rel) in [
+        (".knowlpad", ".knowlpad/index.db"),
+        (".obsidian", ".obsidian/app.json"),
+    ] {
         let Some(short) = short_name(&root.join(long)) else {
             continue;
         };

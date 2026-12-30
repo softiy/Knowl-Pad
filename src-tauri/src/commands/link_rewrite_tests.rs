@@ -719,8 +719,7 @@ fn ac_file_01_folder_note_rename_rewrites_bare_alias_and_full_path_refs() {
 /// 改名后 298 处全部改写、2 处保持 `A`、反链数一致且无死链（独立复评 I-2 要求的原文规模）。
 #[test]
 fn ac_file_01_literal_300_notes_298_refs_and_2_code_block_refs() {
-    let mut files: Vec<(String, String)> =
-        vec![("folder/A.md".into(), "# 甲\n\n## 标题\n".into())];
+    let mut files: Vec<(String, String)> = vec![("folder/A.md".into(), "# 甲\n\n## 标题\n".into())];
     let forms = ["见 [[A]]\n", "见 [[A|别名]]\n", "见 [[folder/A#标题]]\n"];
     for i in 0..298 {
         files.push((
@@ -751,7 +750,11 @@ fn ac_file_01_literal_300_notes_298_refs_and_2_code_block_refs() {
     let preview = preview_rename(&state, "folder/A.md", "folder/B.md");
     assert_eq!(preview.file_count, 298, "只改 298 篇非代码块来源");
     assert_eq!(preview.span_count, 298, "2 处代码块引用不得计入");
-    assert!(preview.skipped.is_empty(), "不应跳过：{:?}", preview.skipped);
+    assert!(
+        preview.skipped.is_empty(),
+        "不应跳过：{:?}",
+        preview.skipped
+    );
     let result = link_rewrite_apply_impl(
         &state,
         preview.preview_id.clone(),
