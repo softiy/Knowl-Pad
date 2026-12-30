@@ -215,7 +215,11 @@ fn short_name(path: &Path) -> Option<String> {
     if n == 0 || n as usize >= buf.len() {
         return None;
     }
-    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+    Some(
+        std::ffi::OsString::from_wide(&buf[..n as usize])
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// 独立复评 B-1 回归：改名/移动预览与执行共用的 `validate_rename` 必须按规范化路径拦住

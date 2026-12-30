@@ -277,7 +277,11 @@ fn short_name(path: &std::path::Path) -> Option<String> {
     if n == 0 || n as usize >= buf.len() {
         return None;
     }
-    Some(std::ffi::OsString::from_wide(&buf[..n as usize]).to_string_lossy().into_owned())
+    Some(
+        std::ffi::OsString::from_wide(&buf[..n as usize])
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Windows 8.3 短名（`KNOWLP~1` 等）会在 canonicalize 前伪装成普通目录；写护栏必须拦住。
