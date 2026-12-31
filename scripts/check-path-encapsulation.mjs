@@ -7,18 +7,22 @@
 // 旧 shell 脚本中的 ripgrep 粗筛会把 JSDoc 中的 `../logic/x` 判违规，或在删掉说明后放过
 // 真正的运行时拼接——这里按代码语义做，不再靠白名单/排除注释来降级。
 import { readdirSync, readFileSync } from 'node:fs';
-import { extname, join, relative, sep } from 'node:path';
+import { extname, join, relative } from 'node:path';
 import process from 'node:process';
 import ts from 'typescript';
 
 const SCAN_ROOT = 'src';
 const EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.vue']);
+// DEBT-21：此前整目录排除 src/core/ipc/**，其中的运行时路径拼接/绝对路径/plugin-fs 一并失明。
+// 现在 IPC 目录也纳入 AST 扫描；只有 FE-04 指定的唯一 invoke 出口 client.ts 放行 invoke。
+const INVOKE_ALLOWLIST = new Set(['src/core/ipc/client.ts']);
+const ensureSlash = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
+const isInvokeAllowed = (filename) => INVOKE_ALLOWLIST.has(ensureSlash(filename));
 
-/** 先像旧门禁一样排除类型声明与 IPC 唯一封装层；对 .vue 只分析 script 块。 */
+/** 排除类型声明；IPC 封装目录同样扫描（invoke 仅在 client.ts 放行）；对 .vue 只分析 script 块。 */
 function shouldScan(rel) {
-  const p = rel.split(sep).join('/');
+  const p = ensureSlash(rel);
   if (p.endsWith('.d.ts')) return false;
-  if (p.startsWith('src/core/ipc/')) return false;
   return EXTS.has(extname(p));
 }
 
@@ -91,8 +95,8 @@ function scanSource(source, filename, vue = false) {
         push(node, 'traversal', '前端出现运行时路径回溯（路径穿越风险，SEC-02）');
       }
     }
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'invoke') {
-      push(node, 'invoke', '禁止在 src/core/ipc/ 之外直接调用 invoke()');
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'invoke' && !isInvokeAllowed(filename)) {
+      push(node, 'invoke', '禁止在 src/core/ipc/client.ts 之外直接调用 invoke()（FE-04 唯一出口）');
     }
     ts.forEachChild(node, visit);
   };
@@ -102,26 +106,41 @@ function scanSource(source, filename, vue = false) {
 
 function selfTest() {
   const cases = [
-    ['注释里的相对路径不报', "// 判定在 '../logic/linkRouting.ts' 的纯函数里\nconst ok = 1;", false],
-    ['带 ../ 的模块 import 不报', "import { x } from '../lib/x';\nexport { x } from '../lib/y';", false],
-    ['真实相对路径拼接必须报', "const p = base + '../x';\n", true],
-    ['模板中的相对路径必须报', "const p = `${base}../x`;\n", true],
-    ['Windows 绝对路径必须报', "const p = 'C:/Windows/x.md';\n", true],
-    ['Unix 绝对路径必须报', "const p = '/Users/a/docs/x.md';\n", true],
-    ['plugin-fs 导入必须报', "import fs from '@tauri-apps/plugin-fs';\n", true],
-    ['注释中的 invoke 不报', "// invoke('nope')\nconst ok = 1;\n", false],
-    ['真实 invoke 必须报', "invoke<Result>('x');\n", true],
-    ['普通 URL 字符串不报', "const u = 'https://example.com/a';\n", false],
-    ['Vue script 的注释不报', "<template><div /></template>\n<script setup lang=\"ts\">\n// '../../x'\nconst ok = 1;\n</script>\n", false],
+    // [名称, 源文件路径, 源码, 是否必须报]
+    ['注释里的相对路径不报', 'src/features/x.ts', "// 判定在 '../logic/linkRouting.ts' 的纯函数里\nconst ok = 1;", false],
+    ['带 ../ 的模块 import 不报', 'src/features/x.ts', "import { x } from '../lib/x';\nexport { x } from '../lib/y';", false],
+    ['真实相对路径拼接必须报', 'src/features/x.ts', "const p = base + '../x';\n", true],
+    ['模板中的相对路径必须报', 'src/features/x.ts', "const p = `${base}../x`;\n", true],
+    ['Windows 绝对路径必须报', 'src/features/x.ts', "const p = 'C:/Windows/x.md';\n", true],
+    ['Unix 绝对路径必须报', 'src/features/x.ts', "const p = '/Users/a/docs/x.md';\n", true],
+    ['plugin-fs 导入必须报', 'src/features/x.ts', "import fs from '@tauri-apps/plugin-fs';\n", true],
+    ['注释中的 invoke 不报', 'src/features/x.ts', "// invoke('nope')\nconst ok = 1;\n", false],
+    ['真实 invoke 必须报', 'src/features/x.ts', "invoke<Result>('x');\n", true],
+    ['唯一出口 client.ts 的 invoke 不报', 'src/core/ipc/client.ts', "import { invoke } from '@tauri-apps/api/core';\ninvoke('x');\n", false],
+    ['IPC 其他封装文件里的 invoke 必须报', 'src/core/ipc/commands.ts', "invoke('x');\n", true],
+    ['client.ts 的运行时路径拼接仍必须报', 'src/core/ipc/client.ts', "const p = base + '../x';\n", true],
+    ['普通 URL 字符串不报', 'src/features/x.ts', "const u = 'https://example.com/a';\n", false],
+    ['Vue script 的注释不报', 'src/features/X.vue', "<template><div /></template>\n<script setup lang=\"ts\">\n// '../../x'\nconst ok = 1;\n</script>\n", false],
+  ];
+  const scopeCases = [
+    ['src/core/ipc/commands.ts 必须纳入扫描', 'src/core/ipc/commands.ts', true],
+    ['src/core/ipc/client.ts 必须纳入扫描', 'src/core/ipc/client.ts', true],
+    ['类型声明仍不扫描', 'src/env.d.ts', false],
   ];
   let pass = 0;
-  for (const [name, source, want] of cases) {
-    const got = scanSource(source, name + '.ts', name.startsWith('Vue')).length > 0;
+  for (const [name, file, source, want] of cases) {
+    const got = scanSource(source, file, file.endsWith('.vue')).length > 0;
     if (got === want) pass += 1;
     else console.error('❌ 自检失败：' + name + '，期望 ' + want + '，实得 ' + got);
   }
-  console.log('self-test ' + pass + '/' + cases.length + ' 通过');
-  return pass === cases.length;
+  for (const [name, file, want] of scopeCases) {
+    const got = shouldScan(file);
+    if (got === want) pass += 1;
+    else console.error('❌ 自检失败：' + name + '，期望 ' + want + '，实得 ' + got);
+  }
+  const total = cases.length + scopeCases.length;
+  console.log('self-test ' + pass + '/' + total + ' 通过');
+  return pass === total;
 }
 
 if (process.argv.includes('--self-test')) process.exit(selfTest() ? 0 : 1);
@@ -146,4 +165,4 @@ if (violations > 0) {
   console.error('路径封装检查失败，共 ' + violations + ' 处。详见技术方案 §6.2 与 §7.3。');
   process.exit(1);
 }
-console.log('✅ 路径封装检查通过（AST 扫描 ' + files.length + ' 个前端源码文件；注释与模块导入不参与违规判定）');
+console.log('✅ 路径封装检查通过（AST 扫描 ' + files.length + ' 个前端源码文件，含 src/core/ipc；invoke 仅放行 client.ts）');

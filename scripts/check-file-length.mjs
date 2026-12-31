@@ -119,6 +119,17 @@ function walk(dir, out = []) {
   return out;
 }
 
+// DEBT-21：文件数下限与“只忽略缺文件”的 helper（由 --self-test 覆盖）。
+// 下限防“扫描目录异常 → 空扫描 → 门禁照样通过”；catch 只允许可选根配置文件 ENOENT，
+// 权限等其他错误必须抛出，不能在 catch 里静默吞掉。
+export const MIN_SCAN_FILES = 50;
+export function scanFloorError(count, min = MIN_SCAN_FILES) {
+  return count < min ? "CODE-11 扫描到的文件过少（" + count + " < " + min + "）：扫描目录是否被改动或不可读？" : null;
+}
+export function isMissingPathError(err) {
+  return !!err && err.code === "ENOENT";
+}
+
 if (process.argv.includes("--self-test")) {
   const levelCases = [
     ["src-tauri/src/a.rs", "x\n".repeat(351), "error"],
@@ -164,6 +175,11 @@ if (process.argv.includes("--self-test")) {
     ["行内豁免生效（超硬上限仍判 ok）", measure("src/a.ts", okInline + "x\n".repeat(400)).level === "ok"],
     ["行内豁免只认前 5 行", parseInlineAllow(lateInline) === null],
     ["SLOC 口径：行尾注释按代码计", countSloc("let a = 1; // 说明\n") === 1],
+    ["文件数下限：空扫描必须拒绝", scanFloorError(0) !== null],
+    ["文件数下限：49 个必须拒绝", scanFloorError(49) !== null],
+    ["文件数下限：50 个通过", scanFloorError(50) === null],
+    ["根配置文件缺失（ENOENT）允许跳过", isMissingPathError({ code: "ENOENT" }) === true],
+    ["根配置文件不可读（EACCES）不得静默跳过", isMissingPathError({ code: "EACCES" }) === false],
   ];
   const reportCases = (() => {
     const mk = (levels) => levels.map((level, i) => ({ rel: "src/f" + i + ".ts", sloc: level === "error" ? 360 : 210, physical: 380, exempt: false, exemptKind: null, level, inlineAllow: null }));
@@ -228,16 +244,13 @@ export function renderReport(results, opts = {}) {
 }
 
 if (RUN_AS_SCRIPT) {
-  const MIN_FILES = 50;
   const files = SCAN_DIRS.flatMap((dir) => walk(dir));
   for (const name of SCAN_ROOT_FILES) {
     const full = join(ROOT, name);
-    try { if (statSync(full).isFile()) files.push(full); } catch { /* 不存在则跳过 */ }
+    try { if (statSync(full).isFile()) files.push(full); } catch (err) { if (!isMissingPathError(err)) throw err; }
   }
-  if (files.length < MIN_FILES) {
-    console.error("❌ CODE-11 扫描到的文件过少（" + files.length + " < " + MIN_FILES + "）：扫描目录是否被改动或不可读？");
-    process.exit(1);
-  }
+  const floorError = scanFloorError(files.length);
+  if (floorError) { console.error("❌ " + floorError); process.exit(1); }
   const results = files.map((f) => { const rel = relative(ROOT, f); return { rel, ...measure(rel, readFileSync(f, "utf8")) }; });
   const report = renderReport(results, { verbose: process.argv.includes("--verbose") });
   for (const line of report.lines) {
