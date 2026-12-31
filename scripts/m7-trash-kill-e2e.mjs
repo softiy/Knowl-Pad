@@ -20,7 +20,7 @@ const restoreProfile = async () => { if (!realConfig) return; if (!swapped) { if
 const cleanup = async () => { try { ws?.close(); } catch { /* closed */ } if (child?.pid) { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* exited */ } } };
 const freePort = () => new Promise((resolve, reject) => { const s = createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 const startApp = async () => {
-  const port = await freePort(); const localApp = path.join(root, 'local');
+  const fixedPort = Number(arg('--cdp-port', '0')); const port = Number.isInteger(fixedPort) && fixedPort > 0 ? fixedPort : await freePort(); const localApp = path.join(root, 'local');
   child = spawn(appExe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=*`, WEBVIEW2_USER_DATA_FOLDER: path.join(localApp, 'webview2') }, stdio: 'ignore' });
   const page = await waitFor(async () => { const ls = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); return ls.find((t) => t.type === 'page' && /tauri\.localhost/.test(t.url)) || ls.find((t) => t.type === 'page'); }, 30000, 'cdp page');
   ws = new WebSocket(page.webSocketDebuggerUrl); let seq = 0; const pending = new Map();
