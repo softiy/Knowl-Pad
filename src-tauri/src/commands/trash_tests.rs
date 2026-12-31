@@ -67,6 +67,50 @@ fn cleanup_on_open_honors_days_and_auto_expire_switch() {
     assert_eq!(page.items[0].trash_id, "new7");
 }
 
+/// `cleanup_settings` 的默认/非法值回退：非法 bool 回落开启；天数越界（0、>3650）或非数字回落 30。
+#[test]
+fn cleanup_settings_rejects_out_of_range_and_non_numeric_preferences() {
+    use crate::storage::global;
+    use std::sync::Arc;
+    let state = AppState::new();
+    assert_eq!(
+        cleanup_settings(&state),
+        (true, 30),
+        "无全局库必须走默认（开启、30 天）"
+    );
+    let config = tempfile::tempdir().unwrap();
+    let gpool = Arc::new(global::open(config.path()).expect("建全局库"));
+    state.set_global_db(gpool.clone());
+    assert_eq!(cleanup_settings(&state), (true, 30), "无偏好走默认");
+    for (raw, expected_days) in [
+        ("0", 30u32),
+        ("3651", 30),
+        ("abc", 30),
+        ("", 30),
+        ("1", 1),
+        ("3650", 3650),
+    ] {
+        global::set_preference(&gpool, "trash.expireDays", raw).unwrap();
+        assert_eq!(
+            cleanup_settings(&state).1,
+            expected_days,
+            "expireDays={raw:?} 应回退/生效为 {expected_days}"
+        );
+    }
+    global::set_preference(&gpool, "trash.autoExpire", "maybe").unwrap();
+    assert_eq!(
+        cleanup_settings(&state),
+        (true, 3650),
+        "非法 autoExpire 应回落开启"
+    );
+    global::set_preference(&gpool, "trash.autoExpire", "false").unwrap();
+    assert_eq!(
+        cleanup_settings(&state),
+        (false, 3650),
+        "显式关闭优先于天数设置"
+    );
+}
+
 #[test]
 fn restore_conflict_arg_accepts_three_shapes_and_unknown_is_error() {
     let fail: crate::commands::trash_view::RestoreConflictArg =

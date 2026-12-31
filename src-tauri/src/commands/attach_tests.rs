@@ -330,6 +330,18 @@ fn attachment_open_missing_or_escape_is_rejected_before_launching_any_app() {
     );
 }
 
+/// 未打开 Vault 与“路径存在但不是文件”同样必须在调用系统 opener 之前拒绝。
+#[test]
+fn attachment_open_rejects_unopened_vault_and_directory_before_opener() {
+    let no_vault =
+        attachment_open_impl(&AppState::new(), "docs/a.pdf").expect_err("未打开 Vault 必须先拒绝");
+    assert_eq!(no_vault.0.code(), "E_VAULT_NOT_OPEN");
+    let (vault, state) = vault_state();
+    std::fs::create_dir_all(vault.path().join("docs")).expect("建目录");
+    let dir = attachment_open_impl(&state, "docs").expect_err("目录不是文件，必须先拒绝");
+    assert_eq!(dir.0.code(), "E_FILE_NOT_FOUND");
+}
+
 #[test]
 fn attachments_commands_report_vault_not_open() {
     let state = AppState::new();

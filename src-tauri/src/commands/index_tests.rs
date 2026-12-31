@@ -169,3 +169,25 @@ fn expected_signature_depends_on_vault_root() {
     let b = crate::storage::index::IndexSignature::current(std::path::Path::new("C:/vault-b"));
     assert_ne!(a.digest, b.digest);
 }
+
+/// 错误面：索引库元数据表结构损坏（例如迁移中断/被外部改坏）时，`index_status` 必须显式报错，
+/// 不能把不可读的索引伪装成可读状态。此前只测了“缺表/未打开”等正常分支，错误分支是空的。
+#[test]
+fn index_status_reports_db_error_when_meta_schema_is_damaged() {
+    let (_d, root) = temp_vault();
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    // 保留 meta 表名但去掉 value 列：read_meta 的查询会真实失败（与“缺表返回 None”不同）。
+    pool.with_writer(|conn| {
+        conn.execute_batch("DROP TABLE meta; CREATE TABLE meta (key TEXT PRIMARY KEY);")
+            .map_err(|err| kp_domain::error::AppError::db_with("破坏索引 meta 结构", &err))
+    })
+    .expect("破坏 meta 结构");
+    let state = AppState::new();
+    state.set_root(Some(root.clone()));
+    state.set_index_db(Some(std::sync::Arc::new(pool)));
+    let err = match index_status_impl(&state) {
+        Ok(status) => panic!("索引元数据不可读时必须报错，却返回 ready={}", status.ready),
+        Err(err) => err,
+    };
+    assert_eq!(err.0.code(), "E_DB_ERROR");
+}

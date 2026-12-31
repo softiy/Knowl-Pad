@@ -2,6 +2,7 @@
 
 use super::*;
 use kp_domain::file_tree::{FileEntry, FileKind};
+use tauri::async_runtime::block_on;
 
 fn to_json<T: Serialize>(value: &T) -> serde_json::Value {
     serde_json::to_value(value).expect("序列化应成功")
@@ -85,4 +86,79 @@ fn file_validate_name_maps_domain_result() {
         assert!(r.reason.is_some());
     }
     assert!(kp_domain::file_tree::validate_name("ok.md").valid);
+}
+
+/// `file_tree` / `file_list_dir` 默认视图的索引优先分支（`list_children_via_index`）：
+/// 索引已收录的文件/目录必须返回，且**空目录**（索引表达不了）要由补扫并入。
+#[test]
+fn list_children_via_index_merges_indexed_children_and_empty_directories() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("notes")).expect("建子目录");
+    std::fs::write(root.join("notes/a.md"), "# A").expect("写笔记");
+    std::fs::write(root.join("root.md"), "# root").expect("写根笔记");
+    let pool = crate::storage::index::open(root).expect("建索引库");
+    crate::index_engine::full_index(&pool, root, |_, _| {}).expect("全量索引");
+    // 空目录不会进入索引，只能靠单层补扫并入（M2 blocker 的回归点）。
+    std::fs::create_dir_all(root.join("empty-dir")).expect("建空目录");
+
+    let entries = block_on(crate::commands::file_index_view::list_children_via_index(
+        &pool, root, "",
+    ))
+    .expect("索引路径列根目录");
+    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    assert!(names.contains(&"notes"), "目录应出现：{names:?}");
+    assert!(names.contains(&"root.md"), "文件应出现：{names:?}");
+    assert!(
+        names.contains(&"empty-dir"),
+        "空目录必须补扫并入：{names:?}"
+    );
+    assert!(
+        entries.iter().any(|e| e.name == "empty-dir" && e.is_dir),
+        "empty-dir 必须是目录节点"
+    );
+
+    let sub = block_on(crate::commands::file_index_view::list_children_via_index(
+        &pool, root, "notes",
+    ))
+    .expect("索引路径列子目录");
+    assert_eq!(
+        sub.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        vec!["a.md"],
+        "子目录只返回自己的直接子项"
+    );
+}
+
+/// 负向：索引查询本身失败（如索引表损坏）必须把错误回传，不能降级成 `Ok(空数组)` 掩盖。
+#[test]
+fn list_children_via_index_propagates_index_query_failure() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path();
+    let pool = crate::storage::index::open(root).expect("建索引库");
+    pool.with_writer(|conn| {
+        // 不能只 DROP：新建读连接时的 bootstrap 会用 CREATE TABLE IF NOT EXISTS 把表补回来。
+        // 改成同名残缺表（缺 rel_path/kind/... 列），让索引查询真实失败且无法被幂等建表修复。
+        conn.execute_batch(
+            "ALTER TABLE file RENAME TO file_archive; CREATE TABLE file (id INTEGER PRIMARY KEY);",
+        )
+        .map_err(|err| kp_domain::error::AppError::db_with("破坏 file 表", &err))
+    })
+    .expect("破坏 file 表");
+    let schema = pool
+        .with_reader(|conn| {
+            conn.query_row("SELECT sql FROM sqlite_master WHERE name='file'", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .map_err(|e| kp_domain::error::AppError::db_with("查 schema", &e))
+        })
+        .expect("查 schema");
+    assert!(
+        schema.contains("CREATE TABLE file (id INTEGER PRIMARY KEY)"),
+        "前置条件：file 表必须处于残缺状态，实得 {schema}"
+    );
+    let err = block_on(crate::commands::file_index_view::list_children_via_index(
+        &pool, root, "",
+    ))
+    .expect_err("索引查询失败必须报错");
+    assert_eq!(err.0.code(), "E_DB_ERROR");
 }
