@@ -41,3 +41,9 @@ overrides:
 #    **移除条件**：md-editor-v3 升级到依赖 markdown-it >=14.3.3（或 15.x）后删掉这两条。
   'md-editor-v3>markdown-it': ^14.3.3
   'markdown-it-image-figures>markdown-it': ^14.3.3
+# ── 安全覆盖（2026-12-31，修门禁 7：`pnpm audit --audit-level=high` 新披露的 js-yaml high）──────
+# js-yaml GHSA-2xrw-5p2q-h55j（「不可控资源消耗」，受影响 >=4.0.0 <4.3.3，修版 >=4.3.3）——
+# 来自 eslint 的传递依赖（vue-eslint-parser / typescript-eslint → eslint → @eslint/eslintrc → js-yaml），
+# 仅开发/测试期依赖，不进产物。全部使用点都在 4.3.2（lockfile 仅一条 js-yaml@4.3.2），补丁级提升到 ^4.3.3。
+# **移除条件**：eslint 依赖链自带 js-yaml >=4.3.3 后删掉本条并跑一次 `pnpm install`。
+  js-yaml: ^4.3.3
