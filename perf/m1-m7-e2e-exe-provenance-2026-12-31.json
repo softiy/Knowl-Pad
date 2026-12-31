@@ -1,13 +1,23 @@
 {
-  "date": "2026-12-31T14:48:00.000Z",
+  "date": "2026-12-31T15:27:00.000Z",
   "branch": "fix/m7-closure-e2e-debt-20261231",
-  "codeCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
-  "buildCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
+  "buildCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
   "exe": "target/e2e/knowl-pad-e2e.exe",
-  "exeSha256": "A7ADEBA6EC680DE0796DFE066D7E6AF355073E0F7AC0E31B1876D49DA7C824A2",
+  "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
   "exeBytes": 14863360,
   "kind": "release-e2e-measurement",
   "productProvenance": "perf/m1-m7-product-exe-provenance-2026-12-31.json",
-  "productExeSha256": "BAA41ED4DAA157BB43A604DF4135FBB556EBE9F77459C12833D975DF89250B2D",
-  "note": "M7 E2E release 测量构建：与产品 exe 同代码提交（ebf73c3），仅 tauri.conf.json 的 additionalBrowserArgs 追加 `--remote-debugging-port=9222 --remote-allow-origins=*` 供 CDP 驱动；其余构建输入/依赖/frontend 相同。原因：当前 wry 0.57.2 在配置了 additionalBrowserArgs 时通过 CoreWebView2EnvironmentOptions 显式传入参数，WebView2 忽略 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 环境变量（2026-12-31 实测浏览器命令行无调试端口）；因此 E2E 无法用产品 exe 开启 CDP，改用 release 测量构建 + 脚本 `--cdp-port 9222`（同提交的 scripts 改动 1f54c51，非运行时文件，构建等价允许）。所有 7 份 2026-12-31 E2E 报告均运行于本 exe；产品 exe 的 AC-SEC-02 由 caps-audit 单独验证。"
+  "productExeSha256": "506B9BD54342A81F3882A8C8A4CA2366DAFCDDAB10169391A65461C60908F12F",
+  "allFinalReports": [
+    "perf/m7-debt41-lock-e2e-2026-12-31.json",
+    "perf/m7-trash-e2e-2026-12-31.json",
+    "perf/m7-trash-expire-e2e-2026-12-31.json",
+    "perf/m7-trash-kill-e2e-2026-12-31.json",
+    "perf/m7-perf02-virtual-e2e-2026-12-31.json",
+    "perf/m7-link-format-e2e-2026-12-31.json"
+  ],
+  "sec03Provenance": "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json",
+  "sec03ExeSha256": "22B4899D63E392F0FDD2F01B182BBACAF1644A212BD7002C34CBAD77A0991E6C",
+  "note": "M7 E2E release 测量构建（第 2 版，含 WebView2 背景网络修复）：与同期产品 exe 同代码提交（dfb04dd），仅 tauri.conf.json 的 additionalBrowserArgs 追加 `--remote-debugging-port=9222 --remote-allow-origins=*` 供 CDP 驱动；其余构建输入/依赖/frontend 相同。原因：当前 wry 0.57.2 在配置了 additionalBrowserArgs 时通过 CoreWebView2EnvironmentOptions 显式传入参数，WebView2 忽略 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 环境变量（2026-12-31 实测浏览器命令行无调试端口）；因此 E2E 无法用产品 exe 开启 CDP，改用 release 测量构建 + 脚本 `--cdp-port 9222`（同提交的 scripts 改动，非运行时文件，构建等价允许）。本 exe 用于 6 份 2026-12-31 E2E 报告（见 allFinalReports）；AC-SEC-03 使用 sec03 专用测量构建（追加 proxy 参数，见 sec03Provenance；报告 perf/m7-sec03-zero-network-2026-12-31.json 不计入本 allFinalReports 以避免 exe hash 混淆，但在 M7 报告 §9.2 合并列示为第 7 份）。产品 exe 的 AC-SEC-02 由 caps-audit 单独验证。"
 }

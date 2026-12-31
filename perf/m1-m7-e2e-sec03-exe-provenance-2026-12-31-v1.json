@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-31T15:05:00.000Z",
+  "branch": "fix/m7-closure-e2e-debt-20261231",
+  "codeCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "buildCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "exe": "target/e2e/knowl-pad-e2e-sec03.exe",
+  "exeSha256": "120898682E5AFEF5F8B3FC47163054712D61174889E6AE47FE04FD903C623CC3",
+  "exeBytes": 14863360,
+  "kind": "release-e2e-measurement-sec03-v1-superseded",
+  "note": "AC-SEC-03 第 1 版测量构建（ebf73c3，未含 WebView2 背景网络修复）：600s 探针 proxy 捕获 3 条 WebView2 后台 CONNECT（config.edge.skype.com ×2、edge.microsoft.com ×1），passed:false，报告见 perf/m7-sec03-zero-network-2026-12-31-attempt1-proxy-background.json；该 exe 已被第 2 版（22B489…，dfb04dd）替换。"
+}
