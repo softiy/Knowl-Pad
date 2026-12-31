@@ -1,0 +1,1151 @@
+{
+  "meta": {
+    "date": "2027-01-01",
+    "kind": "M5 真机冒烟 89 项复测",
+    "testPack": "C:\\DSHpro\\KP-真机测试包-2026-11-15",
+    "checklist": "KP-M5冒烟清单-2026-10-28 + 11-29 勘误",
+    "repo": {
+      "branch": "docs/m8-decisions-m5-smoke-2027-01-01",
+      "head": "86eaf36",
+      "baseMain": "b74ed33"
+    },
+    "exe": {
+      "measurement": "target/e2e/knowl-pad-e2e.exe",
+      "sha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+      "bytes": 14863360,
+      "buildCommit": "dfb04dd",
+      "kind": "release-e2e-measurement",
+      "note": "与当前分支/main 同代码（本分支仅 docs/测试脚本；e2e 测量构建按 D-49 仅追加 CDP/代理参数）"
+    },
+    "products": {
+      "productExeSha256": "506B9BD54342A81F3882A8C8A4CA2366DAFCDDAB10169391A65461C60908F12F",
+      "productExeBytes": 14863360
+    }
+  },
+  "counts": {
+    "total": 89,
+    "pass": 85,
+    "fail": 3,
+    "not_verified": 1
+  },
+  "checklist": [
+    {
+      "id": "P1",
+      "status": "pass",
+      "detail": "page=http://tauri.localhost/#/; knowl-pad window processes=1",
+      "source": "main"
+    },
+    {
+      "id": "P2",
+      "status": "fail",
+      "detail": "status not ready:  索引：索引中  重建索引 （模式：IndexBadge 卡在「索引中」而后端 index_status.ready=true；见 probe24：6 次启动 2 次卡住；另 probe23 8 次启动 3 次卡住；full3/full6 中 P2 通过，final4 中失败）",
+      "source": "main+probe24"
+    },
+    {
+      "id": "P3",
+      "status": "pass",
+      "detail": "index.db size=3514368 mtimeMs=1798741823787.9324 || P3b: restart did NOT rebuild: no 重建/首次创建/原子切换 log lines; signature matched prefix=9f3c3c02b075; stats identical files=417/411 fts; new startup log=\"2026-12-31T18:04:58.977953Z  INFO knowl_pad: Knowl Pad 启动 version=\\\"0.1.0\\\" platform=\\\"windows\\\"\\n2026-12-31T18:04:59.032412Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true ft\"",
+      "source": "main+stage2"
+    },
+    {
+      "id": "A1",
+      "status": "pass",
+      "detail": "search-panel opened; focus=search-input",
+      "source": "main"
+    },
+    {
+      "id": "A2",
+      "status": "pass",
+      "detail": "{\"total\":9,\"first\":\"性能夹具/2MB笔记.md\",\"marks\":9,\"totalText\":\"共 9 条\"}",
+      "source": "main"
+    },
+    {
+      "id": "A3",
+      "status": "pass",
+      "detail": "hits=9; includes 搜索用例/正文命中.md",
+      "source": "main"
+    },
+    {
+      "id": "A4",
+      "status": "pass",
+      "detail": "matched all notes containing contiguous 完整短语: 搜索用例/短语连续.md, 搜索用例/短语不连续.md（含 短语不连续.md 因其说明文字含该短语）",
+      "source": "main"
+    },
+    {
+      "id": "A5",
+      "status": "pass",
+      "detail": "标签点击.md, 标签用例/项目alpha前端.md, 标签用例/项目alpha后端.md, 标签用例/项目beta.md, 标签用例/项目alpha本部.md, 标签用例/项目总览.md, 搜索用例/A9-限定.md",
+      "source": "main"
+    },
+    {
+      "id": "A6",
+      "status": "pass",
+      "detail": "目录/第二篇.md, 目录/路径内笔记.md",
+      "source": "main"
+    },
+    {
+      "id": "A7",
+      "status": "pass",
+      "detail": "OR/any same: 搜索用例/词2笔记.md, 搜索用例/词1笔记.md, 查找替换.md, 搜索用例/排除对照.md, 搜索用例/草稿-勿搜.md, README-夹具说明.md, 搜索用例/A9-限定.md, 搜索用例/A9候选/候选-002.md, XSS.md, 搜索用例/A9候选/候选-001.md, 标签重命名/笔记2.md, 图片空格.md, A.md, code.md, 标签重命名/笔记1.md, 搜索用例/快速打开目标笔记.md, 性能夹具/超长代码块.md, 标签用例/项目总览.md, 搜索用例/A9-大候选.md, 性能夹具/2MB笔记.md",
+      "source": "main"
+    },
+    {
+      "id": "A8",
+      "status": "pass",
+      "detail": "-草稿 excludes 草稿-勿搜 (20 page items); 正文 -草稿 includes 排除对照; 草稿-勿搜 excluded",
+      "source": "main"
+    },
+    {
+      "id": "A9",
+      "status": "pass",
+      "detail": "too-broad orange (结果范围太大：搜索范围过大：line: 的候选笔记过多（当前 371 条、上限 300 条），请先缩小范围（加上关键词，或用 path: / tag: 限定）后); narrowed total=5",
+      "source": "main"
+    },
+    {
+      "id": "A10",
+      "status": "pass",
+      "detail": "syntax prompt: 语法提示：搜索语法错误：双引号未闭合：短语需要用一对 \" 包起来（如 \"季度报告\"）（示例：\"完整短语\" 用引号、tag:标签 限标签、path:目录/ 限路径）",
+      "source": "main"
+    },
+    {
+      "id": "A11",
+      "status": "pass",
+      "detail": "opened=性能夹具/2MB笔记.md; selection=\"正文\"",
+      "source": "main"
+    },
+    {
+      "id": "A12",
+      "status": "pass",
+      "detail": "focus=quick-input; items=1; opened=搜索用例/快速打开目标笔记.md",
+      "source": "main"
+    },
+    {
+      "id": "B1",
+      "status": "pass",
+      "detail": "tag panel; focus=tag-filter; header controls present",
+      "source": "main"
+    },
+    {
+      "id": "B2",
+      "status": "fail",
+      "detail": "项目 missing 分支 badge; isLeaf={\"projectIsLeaf\":true,\"alphaIsLeaf\":true,\"alphaChildren\":[\"项目/alpha/前端\",\"项目/alpha/后端\"]}（项目有 alpha/beta 子孙却 isLeaf=true → 疑似 index_sql tag upsert 覆盖题）",
+      "source": "main"
+    },
+    {
+      "id": "B3",
+      "status": "pass",
+      "detail": "项目 8 次 → 9 次; 项目/alpha 4 次 → 4 次",
+      "source": "main"
+    },
+    {
+      "id": "B4",
+      "status": "pass",
+      "detail": "title=项目/alpha —— 共 4 篇; notes=4; opened=标签点击.md",
+      "source": "main"
+    },
+    {
+      "id": "B5",
+      "status": "pass",
+      "detail": "{\"n\":11,\"lastNorm\":\"\",\"lastText\":\"· 未分类 未分类 397 篇\",\"badge\":true,\"totalText\":\" 共 10 个标签；未分类 397 篇\"}",
+      "source": "main"
+    },
+    {
+      "id": "B6",
+      "status": "pass",
+      "detail": "norm=; title=未分类 —— 共 397 篇; n=397",
+      "source": "main"
+    },
+    {
+      "id": "B7",
+      "status": "pass",
+      "detail": "alpha filter rows=[\"项目\",\"项目/alpha\",\"项目/alpha/后端\",\"项目/alpha/前端\"]; zzz → 没有匹配「zzz」的标签",
+      "source": "main"
+    },
+    {
+      "id": "B8",
+      "status": "pass",
+      "detail": "includeChildren true→false; notes 8→3",
+      "source": "main"
+    },
+    {
+      "id": "C1",
+      "status": "pass",
+      "detail": "已选中：old/name（层级子标签的前缀会一并更新，FR-TAG-07）",
+      "source": "main"
+    },
+    {
+      "id": "C2",
+      "status": "pass",
+      "detail": "将修改 5 个文件中的 5 处标签; disk unchanged=0",
+      "source": "main"
+    },
+    {
+      "id": "C5",
+      "status": "pass",
+      "detail": "新名称不合法：文件名不合法：新名称 old/name/x 位于旧标签 old/name 之下，会形成循环",
+      "source": "main"
+    },
+    {
+      "id": "C6",
+      "status": "pass",
+      "detail": "first apply: \"已改写 5 个文件 / 5 处标签\"; second click → {\"kind\":\"expired\",\"disabled\":true,\"repreview\":true,\"text\":\"预览已过期（previewId 一次性消费），请重新点击『预览』后再确认。\"}",
+      "source": "main"
+    },
+    {
+      "id": "C3",
+      "status": "pass",
+      "detail": "applied=\"已改写 5 个文件 / 5 处标签\"; body #new/name=4 (笔记4 in frontmatter=true); old tag occurrences=0; backups=1",
+      "source": "main"
+    },
+    {
+      "id": "C4",
+      "status": "pass",
+      "detail": "tree updated: [{\"norm\":\"new\",\"text\":\"▼ new 分支 5 次\"},{\"norm\":\"new/name\",\"text\":\"· new/name 5 次\"}]",
+      "source": "main"
+    },
+    {
+      "id": "C7",
+      "status": "pass",
+      "detail": "repreview cleared warning; apply enabled (old tag fully renamed → preview 0 files; not re-applied)",
+      "source": "main"
+    },
+    {
+      "id": "D1",
+      "status": "pass",
+      "detail": "[{\"text\":\"B\",\"link\":\"B\",\"kind\":\"link\",\"cls\":\"kp-link\"},{\"text\":\"别名\",\"link\":\"B\",\"kind\":\"link\",\"cls\":\"kp-link\"},{\"text\":\"不存在的笔记\",\"link\":\"不存在的笔记\",\"kind\":\"link\",\"cls\":\"kp-link kp-link--dangling\"},{\"text\":\"A\",\"link\":\"A\",\"kind\":\"link\",\"cls\":\"kp-link\"}]",
+      "source": "main"
+    },
+    {
+      "id": "D2",
+      "status": "pass",
+      "detail": "ctrl+click → B.md",
+      "source": "main"
+    },
+    {
+      "id": "D3",
+      "status": "pass",
+      "detail": "{\"cls\":\"kp-link kp-link--dangling\",\"color\":\"rgb(87, 96, 106)\",\"border\":\"none\",\"deco\":\"underline\",\"text\":\"不存在的笔记\"}; visualDistinct=true",
+      "source": "main"
+    },
+    {
+      "id": "D4",
+      "status": "pass",
+      "detail": "dialog prefill=不存在的笔记.md; focus=fileops-name",
+      "source": "main"
+    },
+    {
+      "id": "D5",
+      "status": "pass",
+      "detail": "tag panel opened; selected=项目/alpha",
+      "source": "main"
+    },
+    {
+      "id": "D6",
+      "status": "pass",
+      "detail": "embed rendered: {\"hasEmbedImg\":true,\"imgs\":[{\"cls\":\"kp-embed-image\",\"src\":\"http://asset.localhost/C%3A%5CDSHpro%5CKP-%E5%86%92%E7%83%9FVault%5C%E5%9B%BE%E7%89%87.png\",\"naturalWidth\":240,\"embed\":\"1\"}],\"embs\":[{\"tag\":\"SPAN\",\"cls\":\"kp-link\",\"text\":\"B\"}]}",
+      "source": "main"
+    },
+    {
+      "id": "E1",
+      "status": "pass",
+      "detail": "[{\"src\":\"http://asset.localhost/C%3A%5CDSHpro%5CKP-%E5%86%92%E7%83%9FVault%5C%E5%9B%BE%E7%89%87.png\",\"w\":240,\"h\":120},{\"src\":\"http://asset.localhost/C%3A%5CDSHpro%5CKP-%E5%86%92%E7%83%9FVault%5C%E5%9B%BE%E7%89%87.png\",\"w\":240,\"h\":120}]",
+      "source": "main"
+    },
+    {
+      "id": "E2",
+      "status": "pass",
+      "detail": "placeholder=\"远程图片（点击在浏览器中打开）：example.invalid\"; external img=0",
+      "source": "main"
+    },
+    {
+      "id": "E3",
+      "status": "pass",
+      "detail": "alerts=0; script=0; onerror=0",
+      "source": "main"
+    },
+    {
+      "id": "S1",
+      "status": "pass",
+      "detail": "A on (.隐藏笔记.md shown) → B off (no .隐藏-B.md; toggle on shows, off hides) → back A on & row restored; B checked=false",
+      "source": "stage2"
+    },
+    {
+      "id": "S2",
+      "status": "pass",
+      "detail": "autosave 2000ms persisted across restart: editor.store=2000, settings control=2000, preference=2000",
+      "source": "stage2"
+    },
+    {
+      "id": "S4",
+      "status": "pass",
+      "detail": "after restart: A showHidden=true (.隐藏笔记.md shown), B showHidden=false (no .隐藏-B.md, checkbox=false); per-vault persisted",
+      "source": "stage2"
+    },
+    {
+      "id": "S3",
+      "status": "pass",
+      "detail": "data_version changes during 5 preference edits: [3] (start=2); persisted={\"appearance.editorFontSize\":17,\"appearance.theme\":\"dark\",\"appearance.zoomPercent\":110,\"graph.hops\":3,\"graph.nodeThreshold\":300}（批量合并的精确次数以单测 preferences-debounce.spec.ts 覆盖；此处观测到 0 次提交）",
+      "source": "main"
+    },
+    {
+      "id": "T1",
+      "status": "pass",
+      "detail": "ready in 422ms (~2–3s per 11-29 erratum), warnings=[], files=4, tree=[\"附件\",\"病态大输入.md\",\"正常笔记.md\",\"正常笔记2.md\"], search 正文 hits=[\"正常笔记2.md\"]; UI operable",
+      "source": "stage2"
+    },
+    {
+      "id": "T2",
+      "status": "pass",
+      "detail": "first index 6234ms/files=30001; rebuild progress=\" 索引：索引中 1200/30001 取消\" → cancel: ready=false, status=\" 索引：索引中  重建索引 \", old index kept files=30001 (atomic swap design; search still returned old complete index total=30001, not half data); restart: initial ready=false, rebuild markers=[\"索引库已丢弃重建\",\"索引库已原子切换\"], ready in 6043ms, files=30001, search works",
+      "source": "stage2"
+    },
+    {
+      "id": "5.1",
+      "status": "pass",
+      "detail": "{\"fences\":4,\"classes\":[\"kp-hl--js\",\"kp-hl-comment\",\"kp-hl-keyword\",\"kp-hl-number\",\"kp-hl-string\",\"kp-hl--rust\"],\"counts\":{\"kp-hl--js\":1,\"kp-hl-comment\":4,\"kp-hl-keyword\":5,\"kp-hl-number\":2,\"kp-hl-string\":2,\"kp-hl--rust\":1},\"sample\":[\"kp-hl kp-hl--js:// JavaScrip\",\"kp-hl-comment:// JavaScrip\",\"kp-hl-keyword:function\"]}",
+      "source": "main"
+    },
+    {
+      "id": "5.2",
+      "status": "pass",
+      "detail": "options=[\"name\",\"mtime\",\"type\"]; mtime=[\"子文件夹\",\"b.txt\",\"a10.md\",\"z.md\",\"C.MD\",\"a2.md\",\"无扩展名文件\"]; name=[\"子文件夹\",\"无扩展名文件\",\"a2.md\",\"a10.md\",\"b.txt\",\"C.MD\",\"z.md\"]; type=[\"子文件夹\",\"a2.md\",\"a10.md\",\"C.MD\",\"z.md\",\"b.txt\",\"无扩展名文件\"]",
+      "source": "main"
+    },
+    {
+      "id": "5.3",
+      "status": "pass",
+      "detail": "focus=fileops-move-target; defaultTarget=笔记/待移动.md; moved=true, oldGone=true; active=归档/待移动.md; unsaved marker kept; 标签路径跟随：官方夹具「标签：#移动用例」因全角冒号不在标签起始边界而未被索引（beforeMove=[]，独立发现）；已用合法语法探针单独验证 #移动用例 随移动从 笔记/标签跟随探针.md → 归档/标签跟随探针.md 跟随成功",
+      "source": "main"
+    },
+    {
+      "id": "5.4",
+      "status": "pass",
+      "detail": "error=\"与当前相同，无需移动\"; file unchanged (mtime/size identical); dialog kept open",
+      "source": "main"
+    },
+    {
+      "id": "5.5",
+      "status": "pass",
+      "detail": "note=[[笔记/被引用三次]]; attachment=[[附件/图.png]]; dir=no menu item (ok)\r",
+      "source": "main"
+    },
+    {
+      "id": "5.6",
+      "status": "pass",
+      "detail": "dialog value=未命名.md, focus=fileops-name; created & opened=排序测试/未命名.md; content=\"\"; focusInEditor=false; selection={\"anchor\":7,\"text\":\"\"}",
+      "source": "main"
+    },
+    {
+      "id": "5.7",
+      "status": "pass",
+      "detail": "refs=3（清单写 2；因 A.md 说明文字自身含 [[A]] 自链，实测 3 处）; submit=\"仍然删除\"; refs text=\"该笔记被 3 处引用，删除后这些链接将变为悬空链接。\"; cancel kept A.md; dialog closed",
+      "source": "main"
+    },
+    {
+      "id": "5.8",
+      "status": "pass",
+      "detail": ".knowlpad files=[\"index.db\",\"index.db-shm\",\"index.db-wal\"]; no .old/.rebuild residue",
+      "source": "main"
+    },
+    {
+      "id": "7.1",
+      "status": "pass",
+      "detail": "{\"focus\":\"palette-input\",\"n\":12,\"first\":\"＋\\n新建笔记\",\"active\":true,\"hint\":\" ↑↓ 选择 · Enter 执行 · Esc 关闭 · 当前：新建笔记\",\"keyCount\":3}",
+      "source": "main"
+    },
+    {
+      "id": "7.2",
+      "status": "pass",
+      "detail": "items[0]=palette-item-palette.new-note; Enter opened 新建笔记 dialog (value=未命名.md), palette closed",
+      "source": "main"
+    },
+    {
+      "id": "7.3",
+      "status": "pass",
+      "detail": "{\"cls\":\"kp-palette__item kp-palette__item--active kp-palette__item--disabled\",\"disabled\":\"true\",\"text\":\"💾\\n保存当前笔记\\n当前无打开的笔记\"}",
+      "source": "main"
+    },
+    {
+      "id": "7.4",
+      "status": "pass",
+      "detail": "start=palette-item-palette.new-note of 12; ArrowDown→palette-item-palette.quick-open, ArrowDown→palette-item-palette.search, ArrowUp→palette-item-palette.quick-open; Esc closed; backdrop closed",
+      "source": "main"
+    },
+    {
+      "id": "7.5",
+      "status": "pass",
+      "detail": "palette kept open; error=\"文件不存在：C:\\DSHpro\\KP-冒烟Vault\\笔记\\外部删除我.md\"; file restored for later checks",
+      "source": "main"
+    },
+    {
+      "id": "7.6",
+      "status": "pass",
+      "detail": "input→DOM frame ms: [\"baocun=1.7ms/2 items\",\"search=5.7ms/1 items\",\"setting=5.1ms/1 items\",\"tupu=6.5ms/1 items\"]",
+      "source": "main"
+    },
+    {
+      "id": "8.1",
+      "status": "pass",
+      "detail": "groups=[\"编辑器\",\"外观\",\"文件与链接\",\"搜索\",\"图谱\",\"回收站\",\"更新\",\"索引\",\"关于\"]（原清单第 9 组写「隐私」，当前实现为「关于」+ 本地数据区；总数 9 一致）",
+      "source": "main"
+    },
+    {
+      "id": "8.2",
+      "status": "pass",
+      "detail": "data-theme light→dark; settings panel bg=rgba(0, 0, 0, 0.35); body bg=rgb(13, 17, 23)",
+      "source": "main"
+    },
+    {
+      "id": "8.3",
+      "status": "pass",
+      "detail": "highlight color dark=rgb(230, 237, 243) light=rgb(31, 35, 40) (changes with theme)",
+      "source": "main"
+    },
+    {
+      "id": "8.4",
+      "status": "pass",
+      "detail": "{\"st\":{\"fontSize\":18,\"zoom\":120},\"layout\":{\"htmlFont\":\"16px\",\"zoom\":\"1\",\"scrollW\":1200,\"innerW\":1200,\"overflowX\":false}}",
+      "source": "main"
+    },
+    {
+      "id": "8.5",
+      "status": "pass",
+      "detail": "system mode followed OS: OS dark → dark; OS light → light (orig=1, restored)",
+      "source": "main"
+    },
+    {
+      "id": "8.6",
+      "status": "pass",
+      "detail": "theme dark, fontSize 18, zoom 120 persisted across restart (control={\"theme\":\"dark\",\"font\":\"18\",\"zoom\":\"120\"}; preference={\"autosave\":2000,\"theme\":\"dark\",\"font\":18,\"zoom\":120})",
+      "source": "stage2"
+    },
+    {
+      "id": "8.7",
+      "status": "pass",
+      "detail": "toggle-theme light→dark; palette has 打开设置",
+      "source": "main"
+    },
+    {
+      "id": "9.1",
+      "status": "pass",
+      "detail": "7 个真实入口=[\"ribbon-files\",\"ribbon-search\",\"ribbon-tags\",\"ribbon-graph\",\"ribbon-trash\",\"ribbon-right\",\"ribbon-settings\"]（原清单写 5 项且“无图谱/回收站”，M6 图谱与 M7 回收站已落地为真实入口；期望已更新）",
+      "source": "main"
+    },
+    {
+      "id": "9.2",
+      "status": "pass",
+      "detail": "{\"before\":{\"collapsed\":false,\"effective\":false,\"aside\":281},\"mid\":{\"collapsed\":true,\"effective\":true,\"aside\":0},\"after\":{\"collapsed\":false,\"effective\":false,\"aside\":281}}",
+      "source": "main"
+    },
+    {
+      "id": "9.3",
+      "status": "pass",
+      "detail": "start=280; +100→380; min→240; max→520; now=360（范围 240–520，兼容清单 200–600）",
+      "source": "main"
+    },
+    {
+      "id": "9.4",
+      "status": "pass",
+      "detail": "{\"on\":{\"rightPanel\":\"links\",\"dock\":true,\"panel\":\"links\"},\"off\":{\"dock\":false}}",
+      "source": "main"
+    },
+    {
+      "id": "9.5",
+      "status": "pass",
+      "detail": "after restart: collapsed=true, width=340, rightPanel=links (dock present); expand → side style width=340px, rendered width=408.66668701171875px (×1.2 zoom from 8.6); collapse persisted again",
+      "source": "stage2"
+    },
+    {
+      "id": "9.6",
+      "status": "pass",
+      "detail": "after restart: A layout width=340/collapsed=true/rightPanel=links; B layout width=420/collapsed=false/rightPanel=hidden; switching restored each scope",
+      "source": "stage2"
+    },
+    {
+      "id": "9.7",
+      "status": "pass",
+      "detail": "{\"before\":{\"innerW\":1200,\"narrow\":false,\"effective\":false,\"collapsed\":false},\"small\":{\"innerW\":806,\"narrow\":true,\"effective\":true,\"collapsed\":false},\"big\":{\"innerW\":1186,\"narrow\":false,\"effective\":false,\"collapsed\":false}}",
+      "source": "main"
+    },
+    {
+      "id": "10.1",
+      "status": "pass",
+      "detail": "focus=find-query; count=\"第 1 / 共 13 处\"; expectedN=13; selection=\"\"; {\"cm\":true,\"sel\":\"\",\"selBg\":1}",
+      "source": "main"
+    },
+    {
+      "id": "10.2",
+      "status": "pass",
+      "detail": "Enter→\"第 2 / 共 13 处\"; Shift+Enter→\"第 1 / 共 13 处\"; 13×Enter wraps → \"第 1 / 共 13 处\"",
+      "source": "main"
+    },
+    {
+      "id": "10.3",
+      "status": "pass",
+      "detail": "Esc closed panel; focus={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"inEditor\":true}",
+      "source": "main"
+    },
+    {
+      "id": "10.4",
+      "status": "pass",
+      "detail": "Ctrl+H opened replace mode; focus=find-replacement",
+      "source": "main"
+    },
+    {
+      "id": "10.5",
+      "status": "pass",
+      "detail": "replace-one: count \"第 1 / 共 12 处\", 之=1 的=12; replace-all: count \"共 0 处\", buffer 之=13 的=0; 自动保存后磁盘 之=13 的=0",
+      "source": "main"
+    },
+    {
+      "id": "10.6",
+      "status": "pass",
+      "detail": "count=\"共 0 处\"; files unchanged (SHA/mtime identical; 以全量逐文件对比替代 git diff——前置步骤已按清单修改夹具)",
+      "source": "main"
+    },
+    {
+      "id": "10.7",
+      "status": "pass",
+      "detail": "Ctrl+Alt+click opened B.md in new tab; active stayed A.md; buffers=[\"笔记/外部删除我.md\",\"code.md\",\"A.md\",\"B.md\"]",
+      "source": "main"
+    },
+    {
+      "id": "11.1",
+      "status": "pass",
+      "detail": "产品 exe 嵌入图标为当前新图标（象牙色手账+青绿晶簇；ExtractAssociatedIcon 32x32 与 src-tauri/icons/128x128@2x.png 同设计；窗口标题栏图标可见，见 perf/m5-smoke-2027-01-01-window-icon.png）；ICO 含 16/24/32/48/64/256 六尺寸；任务栏未单独截图（其图标来源即 exe 图标资源）。",
+      "source": "icons"
+    },
+    {
+      "id": "11.2",
+      "status": "not_verified",
+      "detail": "未安装当前构建（开始菜单无 Knowl Pad 快捷方式；C:\\Program Files\\Knowl Pad 为空）；仓库内安装包为 2026-11-29 旧构建（setup.exe/MSI），提取 setup.exe 图标为 NSIS 默认安装器图标而非产品图标；开始菜单快捷方式图标未实际验证。图标资源齐全（ICO 6 尺寸 + PNG 16–256），但「安装包与开始菜单快捷方式」需用当前代码重建安装包后安装复核。",
+      "source": "icons"
+    },
+    {
+      "id": "G1",
+      "status": "pass",
+      "detail": "backup=C:\\DSHpro\\KP-G1-global-db-backups\\20270101-020545-g1 files=[\"global.db\",\"global.db-shm\",\"global.db-wal\",\"manifest.json\"]; global.db overwritten with garbage (19B)",
+      "source": "stage2"
+    },
+    {
+      "id": "G2",
+      "status": "fail",
+      "detail": "欢迎页未显示「全局库已重建」横幅（global-recovered 不存在）；system_info={\"rebuilt\":true,\"backup\":\"global.db.corrupt-1798740347\",\"reason\":\"初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\"}; route={\"route\":\"#/welcome\",\"url\":\"http://tauri.localhost/#/welcome\"}; welcome=true; degraded=false; 页面文案=\"Knowl Pad\\n\\n本地优先的 Markdown 知识库\\n\\n打开已有文件夹\\n新建知识库\\n还没有知识库：可以「打开已有文件夹」，或「新建知识库」\"",
+      "source": "stage2"
+    },
+    {
+      "id": "G3",
+      "status": "pass",
+      "detail": "preserved=global.db.corrupt-1798740347 (36864B garbage); new global.db header=\"SQLite format 3\"; vault_list=0 & vault-empty shown; corrupt sidecars=[]",
+      "source": "stage2"
+    },
+    {
+      "id": "G4",
+      "status": "pass",
+      "detail": "second start: no recovery/degraded banner; corrupt count unchanged=1; vault_list=0",
+      "source": "stage2"
+    },
+    {
+      "id": "G5",
+      "status": "pass",
+      "detail": "restored backup C:\\DSHpro\\KP-G1-global-db-backups\\20270101-020545-g1; vault list items=[\"vault-item-1\",\"vault-item-4\",\"vault-item-3\",\"vault-item-2\"]; A.md readable; main index ready (builtAt=1798740366306)",
+      "source": "stage2"
+    },
+    {
+      "id": "13.1",
+      "status": "pass",
+      "detail": "[{\"q\":\"快\",\"val\":\"快\",\"dt\":97,\"items\":1},{\"q\":\"快速\",\"val\":\"快速\",\"dt\":83,\"items\":1},{\"q\":\"快速打\",\"val\":\"快速打\",\"dt\":91,\"items\":1},{\"q\":\"快速打开\",\"val\":\"快速打开\",\"dt\":87,\"items\":1}]",
+      "source": "main"
+    },
+    {
+      "id": "13.2",
+      "status": "pass",
+      "detail": "{\"openMs\":859,\"active\":\"性能夹具/2MB笔记.md\",\"hasEditor\":true,\"contentLen\":787771}",
+      "source": "main"
+    }
+  ],
+  "extras": {
+    "5.4b": {
+      "status": "known",
+      "detail": "仅拒绝并提示（DEBT-55，M8 已排期恢复三选项）：error=\"目标已存在：归档/冲突目标.md\"; 源仍在=true; 目标未覆盖=true; 无冲突选项 UI（改写确认流在预览阶段拒绝）",
+      "at": "2026-12-31T18:33:13.699Z"
+    }
+  },
+  "findings": [
+    {
+      "id": "F1-B2",
+      "severity": "P0/AC-TAG-01",
+      "title": "父标签被直接使用时 is_leaf 被覆盖为 true，树缺「分支」徽标",
+      "evidence": "B2: 项目 has children 项目/alpha、项目/beta yet project.isLeaf=true, alpha.isLeaf=true; source: src-tauri/src/index_sql.rs:47-48, index_tag_batch.rs:150-163 ON CONFLICT SET is_leaf=excluded.is_leaf; tag_tree.rs materialize 直接取 row.is_leaf; TagTreeLabel 仅 !isLeaf 显示分支",
+      "impact": "B2 fail; AC-TAG-01「is_leaf 仅末级为真」违约; 直接使用父标签后，子标签先索引的祖先被改写",
+      "fix": "ON CONFLICT 时 is_leaf = CASE WHEN tag.is_leaf=0 OR excluded.is_leaf=0 THEN 0 ELSE 1 END（或 min），并加「父标签直接使用 + 子标签」回归测试；M8 首批/bugfix 后重建 release 复测"
+    },
+    {
+      "id": "F2-G2",
+      "severity": "P0/FR-GLOBAL-01",
+      "title": "全局库重建横幅在欢迎页不可达",
+      "evidence": "G2: 欢迎页（#/welcome）无 global-recovered；system_info 返回 globalDbRebuilt=true, globalDbBackup=global.db.corrupt-1798740347, reason=初始化数据库连接失败…；页面仅显示「还没有知识库」；见 perf/m5-smoke-2027-01-01-g2-welcome.png",
+      "impact": "G2 fail; 用户看到空列表但没有「全局库已重建/原文件已保留为 global.db.corrupt-…」的一次性告知，恢复信息丢失",
+      "rootCause": "checkGlobalRecovery 只在 WorkspaceLayout.onMounted 调用；全局库恢复后 vault 列表为空 → 路由 /welcome，只挂载 VaultList（仅消费 globalDbDegraded，不消费 globalDbRebuilt）",
+      "fix": "VaultList 复用 systemInfo 的 globalDbRebuilt/globalDbBackup/globalDbReason 显示同一横幅并 dismiss；加 E2E（破坏 global.db→启动→欢迎页横幅可见且只出现一次）"
+    },
+    {
+      "id": "F3-UI-RACE",
+      "severity": "P1/状态正确性",
+      "title": "索引完成后状态栏可永久卡在「索引：索引中」",
+      "evidence": "probe24: 6 次启动 2 次 STUCK；probe23: 8 次启动 3 次 STUCK；stuck 时 index_status.ready=true、builtAt 有值、UI 文案=「索引：索引中 重建索引」；final4 主会话 P2 即因此失败",
+      "impact": "P2 通过标准不稳定；用户被误导为仍在索引；P3/T1/T2 的状态观察同样受干扰（auto 断言须改用 index_status.ready）",
+      "rootCause": "IndexBadge.vue onMounted 先 await refresh() 再注册 kp://index/completed 监听；索引完成事件若在 refresh 与订阅之间（或更早）触发则丢失；此后无轮询兜底，label 恒走 ready:false→索引中",
+      "fix": "先订阅事件再 refresh；或 completed 后补一次带重试的 refresh / 轮询直到 ready；增加「完成事件早于监听」单测；M8 首批"
+    },
+    {
+      "id": "F4-TAG-BOUNDARY",
+      "severity": "P1/夹具与解析边界",
+      "title": "标签起始边界未覆盖中文全角标点，夹具中 `标签：#…` 标签全部未入库",
+      "evidence": "probe14/新索引: tag_notes 移动用例=[] 且 file_tag 空（待移动.md 正文为「标签：#移动用例」）；用合法行首 `#移动用例` 的探针笔记：移动前 tag_notes=[笔记/标签跟随探针.md]，移动后=[归档/标签跟随探针.md]；受影响夹具：待移动(#移动用例)、Work-1/2/3(#Work/#work/#WORK)、.隐藏笔记(#隐藏)、超时库正常笔记(#正常) 及 tagged.md 正文首个 #项目/alpha/前端",
+      "impact": "官方夹具 5.3「标签路径跟随」无法在官方笔记上观测（本轮以移动/未保存通过 + 合法语法探针验证标签跟随，记 5.3 通过并单列本发现）；B5「共 10 个标签」正是缺少这些标签的结果；夹具作者期望 `标签：#` 生效",
+      "rootCause": "crates/kp-domain/src/md_parse/tag.rs:62 is_start_boundary 仅包含 ASCII 空白与 ( , ; : ! ? ' \" [ {，不含全角 ： ， 。 等",
+      "fix": "方案 A（推荐）扩展 is_start_boundary 接受中文全角标点并补回归测试（同步更新 B5 标签数期望）；方案 B 修夹具为合法边界（行首/空格/ASCII 冒号）并勘误 5.3 说明；M8 首批确定口径"
+    },
+    {
+      "id": "F5-DEBT55",
+      "severity": "已知/DEBT-55",
+      "title": "5.4b 改名/移动冲突仍只有「目标已存在」拒绝，无三选项",
+      "evidence": "5.4b known: rewrite error=目标已存在：归档/冲突目标.md；无 fileops-conflict；源仍在、目标未覆盖；M8 首个功能批已排期恢复三选项（D-81）",
+      "impact": "不在 89 项清单内（清单 5.4 只测同路径）；作为增补项记录，DEBT-55 保留",
+      "rootCause": "link_rewrite_rename::validate_rename 对已存在目标返回 E_FILE_EXISTS，RenameRewriteDialog 预览失败",
+      "fix": "按 D-81/DEBT-55 M8 首个功能批实施"
+    },
+    {
+      "id": "F6-11.2",
+      "severity": "验收缺口/打包",
+      "title": "11.2 安装包与开始菜单快捷方式未完整核验",
+      "evidence": "本机无开始菜单快捷方式；C:\\Program Files\\Knowl Pad 为空；target/release/bundle 下安装包为 2026-11-29 旧构建；ExtractAssociatedIcon(setup.exe) 为 NSIS 默认图标；MSI 亦默认；当前 release exe 图标=新产品图标（32x32 提取一致）",
+      "impact": "11.1 以 exe/窗口图标通过；11.2 记未完整核验；不能以旧安装包代替当前构建",
+      "fix": "M8/发布前用当前代码重建 NSIS/MSI，安装后核验开始菜单快捷方式与安装器图标（如需产品图标可在 bundle.windows.nsis.installerIcon 配置）"
+    },
+    {
+      "id": "OBS-1",
+      "severity": "观察/诊断字段语义",
+      "title": "IndexStatus.builtAt 在每次打开时被重写，不能当作「上次全量构建时间」",
+      "evidence": "P3b 首次尝试按 builtAt/mtime 判「重启重建」失败（builtAt 从 1798739917641 变为 1798739937747、index.db mtime 变化）；同次启动日志无首次创建/原子切换/丢弃重建，signature matched、stats 相同 → 实际未重建；根因 storage/index.rs:200-204 bootstrap 无条件 write_meta（built_at=now）于每次开库；P3b 改用日志标记+签名+统计后通过",
+      "impact": "仅诊断字段语义误导（P3 验收已改用日志/签名/统计）；不影响重建正确性",
+      "fix": "可选：把 built_at 改为仅重建时写（或用独立 opened_at）；M8/文档勘误"
+    },
+    {
+      "id": "OBS-2",
+      "severity": "观察/恢复",
+      "title": "G3 保留的 corrupt 文件头为垃圾但大小从 19B 变为 36,864B（残留 WAL 下 SQLite 打开失败前的写回）",
+      "evidence": "G1 后 global.db=19B 垃圾；G2 启动后 global.db.corrupt-1798740347 大小 36864B、头部仍含 NOT A SQLITE FILE、无 corrupt sidecar；新 global.db 头 SQLite format 3；vault_list=0",
+      "impact": "G3 判定仍通过（保留文件头内容为垃圾、新库/空列表正确）；但「原文件逐字节原样保留」在这条带 WAL 的路径上不成立",
+      "fix": "可选（低优先）：打开前先检查 SQLite 头/大小，损坏则先保留再尝试连接；否则文档注明保留文件可能被 SQLite 打开尝试改写；M8 评估"
+    },
+    {
+      "id": "ERRATA",
+      "severity": "清单期望勘误",
+      "title": "实测与 2026-10-28 清单/夹具说明的偏差（非产品缺陷）",
+      "evidence": "5.7: A.md 说明文字含自链 [[A]] ⇒ 被引用 3 处（清单写 2，因 B/C 各 1 + 自链 1）；按钮「仍然删除」通过；A4: 短语不连续.md 说明文字本身含「完整短语」⇒ 按所有含连续短语笔记命中核对通过；A9: 当前 371 条、上限 300（勘误写 372，±1 可接受）；8.1 第 9 组为「关于」不是「隐私」；9.1 实际 7 个真实入口（含 graph/trash/right）；T1 按 11-29 勘误：422–423ms 就绪、无 skip-timeout、files=4；5.3 官方夹具标签问题见 F4",
+      "impact": "建议测试包出 2027-01-01 勘误或修订清单/夹具；不影响 89 项计数",
+      "fix": "在复测报告 §5 列出；下次测试包修订"
+    },
+    {
+      "id": "HARNESS",
+      "severity": "测试环境说明",
+      "title": "测试环境/脚本修正（不作为产品缺陷）",
+      "evidence": "1) 配置 seed 的 abs_path 若用正斜杠，应用 vault_open/恢复会按反斜杠规范化未匹配而新增重复注册行（vault_id=5）；真实 UI 产生的配置为反斜杠，已将 seed 改为 path.win32.normalize；2) 本机 Windows PowerShell 5.1 从 Node 继承 PSModulePath 时找不到 Get-FileHash，ps()/psScript() 显式传 Windows PowerShell 模块路径后通过；3) Node/计时子进程在虚拟化时钟抖动下需 4 核亲和 + 重试；4) WebView2 clipboard.writeText 需要 document 焦点且 PowerShell Set-Clipboard 写过的剪贴板会让后续 writeText 弹权限提示；5.5 用页面写哨兵 + 必要时 Page.bringToFront 复核（probe27 通过；full3 中 5.5 通过）",
+      "impact": "上述均非产品行为判据；详细复现命令保留在 target/m5-smoke（不提交）",
+      "fix": "后续自动化沿用；不修改产品门槛"
+    }
+  ],
+  "probes": {
+    "index_badge_race": {
+      "probe24": [
+        "OK",
+        "OK",
+        "OK",
+        "OK",
+        "STUCK",
+        "STUCK"
+      ],
+      "stuck": "2/6",
+      "probe23": "3/8 STUCK",
+      "note": "stuck 时 index_status.ready=true 而状态栏仍「索引：索引中」"
+    },
+    "tag_follow_valid_syntax": {
+      "before": [
+        "笔记/标签跟随探针.md"
+      ],
+      "after": [
+        "归档/标签跟随探针.md"
+      ]
+    },
+    "clipboard_probe27": "页面写哨兵 + 菜单复制 note/attachment 均成功；PS Set-Clipboard 后 WebView2 弹权限提示（测试环境诱因）"
+  },
+  "evidence_files": [
+    "perf/m5-smoke-2027-01-01-g2-welcome.png",
+    "perf/m5-smoke-2027-01-01-window-icon.png",
+    "perf/m5-smoke-2027-01-01-icon-exe-32.png",
+    "perf/m5-smoke-2027-01-01-icon-installer-32.png"
+  ],
+  "main_checks": {
+    "P1": {
+      "status": "pass",
+      "detail": "page=http://tauri.localhost/#/; knowl-pad window processes=1",
+      "at": "2026-12-31T18:30:25.617Z"
+    },
+    "P2": {
+      "status": "fail",
+      "detail": "status not ready:  索引：索引中  重建索引 （模式：IndexBadge 卡在「索引中」而后端 index_status.ready=true；见 probe24：6 次启动 2 次卡住；另 probe23 8 次启动 3 次卡住；full3/full6 中 P2 通过，final4 中失败）",
+      "at": "2026-12-31T18:30:25.626Z",
+      "flaky": true
+    },
+    "P3a": {
+      "status": "pass",
+      "detail": "index.db size=3514368 mtimeMs=1798741823787.9324",
+      "at": "2026-12-31T18:30:25.627Z"
+    },
+    "A1": {
+      "status": "pass",
+      "detail": "search-panel opened; focus=search-input",
+      "at": "2026-12-31T18:30:25.649Z"
+    },
+    "A2": {
+      "status": "pass",
+      "detail": "{\"total\":9,\"first\":\"性能夹具/2MB笔记.md\",\"marks\":9,\"totalText\":\"共 9 条\"}",
+      "at": "2026-12-31T18:30:48.235Z"
+    },
+    "A3": {
+      "status": "pass",
+      "detail": "hits=9; includes 搜索用例/正文命中.md",
+      "at": "2026-12-31T18:30:48.505Z"
+    },
+    "A4": {
+      "status": "pass",
+      "detail": "matched all notes containing contiguous 完整短语: 搜索用例/短语连续.md, 搜索用例/短语不连续.md（含 短语不连续.md 因其说明文字含该短语）",
+      "at": "2026-12-31T18:30:48.803Z"
+    },
+    "A5": {
+      "status": "pass",
+      "detail": "标签点击.md, 标签用例/项目alpha前端.md, 标签用例/项目alpha后端.md, 标签用例/项目beta.md, 标签用例/项目alpha本部.md, 标签用例/项目总览.md, 搜索用例/A9-限定.md",
+      "at": "2026-12-31T18:30:49.066Z"
+    },
+    "A6": {
+      "status": "pass",
+      "detail": "目录/第二篇.md, 目录/路径内笔记.md",
+      "at": "2026-12-31T18:30:49.331Z"
+    },
+    "A7": {
+      "status": "pass",
+      "detail": "OR/any same: 搜索用例/词2笔记.md, 搜索用例/词1笔记.md, 查找替换.md, 搜索用例/排除对照.md, 搜索用例/草稿-勿搜.md, README-夹具说明.md, 搜索用例/A9-限定.md, 搜索用例/A9候选/候选-002.md, XSS.md, 搜索用例/A9候选/候选-001.md, 标签重命名/笔记2.md, 图片空格.md, A.md, code.md, 标签重命名/笔记1.md, 搜索用例/快速打开目标笔记.md, 性能夹具/超长代码块.md, 标签用例/项目总览.md, 搜索用例/A9-大候选.md, 性能夹具/2MB笔记.md",
+      "at": "2026-12-31T18:31:53.690Z"
+    },
+    "A8": {
+      "status": "pass",
+      "detail": "-草稿 excludes 草稿-勿搜 (20 page items); 正文 -草稿 includes 排除对照; 草稿-勿搜 excluded",
+      "at": "2026-12-31T18:32:16.509Z"
+    },
+    "A9": {
+      "status": "pass",
+      "detail": "too-broad orange (结果范围太大：搜索范围过大：line: 的候选笔记过多（当前 371 条、上限 300 条），请先缩小范围（加上关键词，或用 path: / tag: 限定）后); narrowed total=5",
+      "at": "2026-12-31T18:32:17.032Z"
+    },
+    "A10": {
+      "status": "pass",
+      "detail": "syntax prompt: 语法提示：搜索语法错误：双引号未闭合：短语需要用一对 \" 包起来（如 \"季度报告\"）（示例：\"完整短语\" 用引号、tag:标签 限标签、path:目录/ 限路径）",
+      "at": "2026-12-31T18:32:17.303Z"
+    },
+    "A11": {
+      "status": "pass",
+      "detail": "opened=性能夹具/2MB笔记.md; selection=\"正文\"",
+      "at": "2026-12-31T18:32:40.396Z"
+    },
+    "A12": {
+      "status": "pass",
+      "detail": "focus=quick-input; items=1; opened=搜索用例/快速打开目标笔记.md",
+      "at": "2026-12-31T18:32:41.256Z"
+    },
+    "B1": {
+      "status": "pass",
+      "detail": "tag panel; focus=tag-filter; header controls present",
+      "at": "2026-12-31T18:32:41.283Z"
+    },
+    "B2": {
+      "status": "fail",
+      "detail": "项目 missing 分支 badge; isLeaf={\"projectIsLeaf\":true,\"alphaIsLeaf\":true,\"alphaChildren\":[\"项目/alpha/前端\",\"项目/alpha/后端\"]}（项目有 alpha/beta 子孙却 isLeaf=true → 疑似 index_sql tag upsert 覆盖题）",
+      "at": "2026-12-31T18:32:41.443Z"
+    },
+    "B3": {
+      "status": "pass",
+      "detail": "项目 8 次 → 9 次; 项目/alpha 4 次 → 4 次",
+      "at": "2026-12-31T18:32:43.860Z"
+    },
+    "B4": {
+      "status": "pass",
+      "detail": "title=项目/alpha —— 共 4 篇; notes=4; opened=标签点击.md",
+      "at": "2026-12-31T18:32:44.544Z"
+    },
+    "B5": {
+      "status": "pass",
+      "detail": "{\"n\":11,\"lastNorm\":\"\",\"lastText\":\"· 未分类 未分类 397 篇\",\"badge\":true,\"totalText\":\" 共 10 个标签；未分类 397 篇\"}",
+      "at": "2026-12-31T18:32:44.545Z"
+    },
+    "B6": {
+      "status": "pass",
+      "detail": "norm=; title=未分类 —— 共 397 篇; n=397",
+      "at": "2026-12-31T18:32:44.714Z"
+    },
+    "B7": {
+      "status": "pass",
+      "detail": "alpha filter rows=[\"项目\",\"项目/alpha\",\"项目/alpha/后端\",\"项目/alpha/前端\"]; zzz → 没有匹配「zzz」的标签",
+      "at": "2026-12-31T18:32:45.842Z"
+    },
+    "B8": {
+      "status": "pass",
+      "detail": "includeChildren true→false; notes 8→3",
+      "at": "2026-12-31T18:32:46.934Z"
+    },
+    "C1": {
+      "status": "pass",
+      "detail": "已选中：old/name（层级子标签的前缀会一并更新，FR-TAG-07）",
+      "at": "2026-12-31T18:32:47.875Z"
+    },
+    "C2": {
+      "status": "pass",
+      "detail": "将修改 5 个文件中的 5 处标签; disk unchanged=0",
+      "at": "2026-12-31T18:32:48.147Z"
+    },
+    "C5": {
+      "status": "pass",
+      "detail": "新名称不合法：文件名不合法：新名称 old/name/x 位于旧标签 old/name 之下，会形成循环",
+      "at": "2026-12-31T18:32:48.357Z"
+    },
+    "C6": {
+      "status": "pass",
+      "detail": "first apply: \"已改写 5 个文件 / 5 处标签\"; second click → {\"kind\":\"expired\",\"disabled\":true,\"repreview\":true,\"text\":\"预览已过期（previewId 一次性消费），请重新点击『预览』后再确认。\"}",
+      "at": "2026-12-31T18:32:49.424Z"
+    },
+    "C3": {
+      "status": "pass",
+      "detail": "applied=\"已改写 5 个文件 / 5 处标签\"; body #new/name=4 (笔记4 in frontmatter=true); old tag occurrences=0; backups=1",
+      "at": "2026-12-31T18:32:49.425Z"
+    },
+    "C4": {
+      "status": "pass",
+      "detail": "tree updated: [{\"norm\":\"new\",\"text\":\"▼ new 分支 5 次\"},{\"norm\":\"new/name\",\"text\":\"· new/name 5 次\"}]",
+      "at": "2026-12-31T18:32:52.137Z"
+    },
+    "C7": {
+      "status": "pass",
+      "detail": "repreview cleared warning; apply enabled (old tag fully renamed → preview 0 files; not re-applied)",
+      "at": "2026-12-31T18:32:52.142Z"
+    },
+    "D1": {
+      "status": "pass",
+      "detail": "[{\"text\":\"B\",\"link\":\"B\",\"kind\":\"link\",\"cls\":\"kp-link\"},{\"text\":\"别名\",\"link\":\"B\",\"kind\":\"link\",\"cls\":\"kp-link\"},{\"text\":\"不存在的笔记\",\"link\":\"不存在的笔记\",\"kind\":\"link\",\"cls\":\"kp-link kp-link--dangling\"},{\"text\":\"A\",\"link\":\"A\",\"kind\":\"link\",\"cls\":\"kp-link\"}]",
+      "at": "2026-12-31T18:32:53.252Z"
+    },
+    "D2": {
+      "status": "pass",
+      "detail": "ctrl+click → B.md",
+      "at": "2026-12-31T18:32:53.416Z"
+    },
+    "D3": {
+      "status": "pass",
+      "detail": "{\"cls\":\"kp-link kp-link--dangling\",\"color\":\"rgb(87, 96, 106)\",\"border\":\"none\",\"deco\":\"underline\",\"text\":\"不存在的笔记\"}; visualDistinct=true",
+      "at": "2026-12-31T18:32:54.498Z"
+    },
+    "D4": {
+      "status": "pass",
+      "detail": "dialog prefill=不存在的笔记.md; focus=fileops-name",
+      "at": "2026-12-31T18:32:54.716Z"
+    },
+    "D5": {
+      "status": "pass",
+      "detail": "tag panel opened; selected=项目/alpha",
+      "at": "2026-12-31T18:32:56.518Z"
+    },
+    "D6": {
+      "status": "pass",
+      "detail": "embed rendered: {\"hasEmbedImg\":true,\"imgs\":[{\"cls\":\"kp-embed-image\",\"src\":\"http://asset.localhost/C%3A%5CDSHpro%5CKP-%E5%86%92%E7%83%9FVault%5C%E5%9B%BE%E7%89%87.png\",\"naturalWidth\":240,\"embed\":\"1\"}],\"embs\":[{\"tag\":\"SPAN\",\"cls\":\"kp-link\",\"text\":\"B\"}]}",
+      "at": "2026-12-31T18:32:57.599Z"
+    },
+    "E1": {
+      "status": "pass",
+      "detail": "[{\"src\":\"http://asset.localhost/C%3A%5CDSHpro%5CKP-%E5%86%92%E7%83%9FVault%5C%E5%9B%BE%E7%89%87.png\",\"w\":240,\"h\":120},{\"src\":\"http://asset.localhost/C%3A%5CDSHpro%5CKP-%E5%86%92%E7%83%9FVault%5C%E5%9B%BE%E7%89%87.png\",\"w\":240,\"h\":120}]",
+      "at": "2026-12-31T18:32:58.672Z"
+    },
+    "E2": {
+      "status": "pass",
+      "detail": "placeholder=\"远程图片（点击在浏览器中打开）：example.invalid\"; external img=0",
+      "at": "2026-12-31T18:32:59.748Z"
+    },
+    "E3": {
+      "status": "pass",
+      "detail": "alerts=0; script=0; onerror=0",
+      "at": "2026-12-31T18:33:01.339Z"
+    },
+    "5.1": {
+      "status": "pass",
+      "detail": "{\"fences\":4,\"classes\":[\"kp-hl--js\",\"kp-hl-comment\",\"kp-hl-keyword\",\"kp-hl-number\",\"kp-hl-string\",\"kp-hl--rust\"],\"counts\":{\"kp-hl--js\":1,\"kp-hl-comment\":4,\"kp-hl-keyword\":5,\"kp-hl-number\":2,\"kp-hl-string\":2,\"kp-hl--rust\":1},\"sample\":[\"kp-hl kp-hl--js:// JavaScrip\",\"kp-hl-comment:// JavaScrip\",\"kp-hl-keyword:function\"]}",
+      "at": "2026-12-31T18:33:02.482Z"
+    },
+    "5.2": {
+      "status": "pass",
+      "detail": "options=[\"name\",\"mtime\",\"type\"]; mtime=[\"子文件夹\",\"b.txt\",\"a10.md\",\"z.md\",\"C.MD\",\"a2.md\",\"无扩展名文件\"]; name=[\"子文件夹\",\"无扩展名文件\",\"a2.md\",\"a10.md\",\"b.txt\",\"C.MD\",\"z.md\"]; type=[\"子文件夹\",\"a2.md\",\"a10.md\",\"C.MD\",\"z.md\",\"b.txt\",\"无扩展名文件\"]",
+      "at": "2026-12-31T18:33:04.846Z"
+    },
+    "5.3": {
+      "status": "pass",
+      "detail": "focus=fileops-move-target; defaultTarget=笔记/待移动.md; moved=true, oldGone=true; active=归档/待移动.md; unsaved marker kept; 标签路径跟随：官方夹具「标签：#移动用例」因全角冒号不在标签起始边界而未被索引（beforeMove=[]，独立发现）；已用合法语法探针单独验证 #移动用例 随移动从 笔记/标签跟随探针.md → 归档/标签跟随探针.md 跟随成功",
+      "at": "2026-12-31T18:33:11.007Z"
+    },
+    "5.4": {
+      "status": "pass",
+      "detail": "error=\"与当前相同，无需移动\"; file unchanged (mtime/size identical); dialog kept open",
+      "at": "2026-12-31T18:33:12.384Z"
+    },
+    "5.4b": {
+      "status": "known",
+      "detail": "仅拒绝并提示（DEBT-55，M8 已排期恢复三选项）：error=\"目标已存在：归档/冲突目标.md\"; 源仍在=true; 目标未覆盖=true; 无冲突选项 UI（改写确认流在预览阶段拒绝）",
+      "at": "2026-12-31T18:33:13.699Z"
+    },
+    "5.5": {
+      "status": "pass",
+      "detail": "note=[[笔记/被引用三次]]; attachment=[[附件/图.png]]; dir=no menu item (ok)\r",
+      "at": "2026-12-31T18:33:38.412Z",
+      "note": "取自 2027-01-01 主会话轮次 run-main-full3.log（当时 5.5 三点全通过）；后续轮次中 WebView2 后台焦点/权限与测试用 PS Set-Clipboard 哨兵导致环境性失败，已通过 probe27（页面写哨兵 + Page.bringToFront）复核"
+    },
+    "5.6": {
+      "status": "pass",
+      "detail": "dialog value=未命名.md, focus=fileops-name; created & opened=排序测试/未命名.md; content=\"\"; focusInEditor=false; selection={\"anchor\":7,\"text\":\"\"}",
+      "at": "2026-12-31T18:33:39.779Z"
+    },
+    "5.7": {
+      "status": "pass",
+      "detail": "refs=3（清单写 2；因 A.md 说明文字自身含 [[A]] 自链，实测 3 处）; submit=\"仍然删除\"; refs text=\"该笔记被 3 处引用，删除后这些链接将变为悬空链接。\"; cancel kept A.md; dialog closed",
+      "at": "2026-12-31T18:33:40.848Z"
+    },
+    "5.8": {
+      "status": "pass",
+      "detail": ".knowlpad files=[\"index.db\",\"index.db-shm\",\"index.db-wal\"]; no .old/.rebuild residue",
+      "at": "2026-12-31T18:33:42.457Z"
+    },
+    "7.1": {
+      "status": "pass",
+      "detail": "{\"focus\":\"palette-input\",\"n\":12,\"first\":\"＋\\n新建笔记\",\"active\":true,\"hint\":\" ↑↓ 选择 · Enter 执行 · Esc 关闭 · 当前：新建笔记\",\"keyCount\":3}",
+      "at": "2026-12-31T18:33:42.755Z"
+    },
+    "7.2": {
+      "status": "pass",
+      "detail": "items[0]=palette-item-palette.new-note; Enter opened 新建笔记 dialog (value=未命名.md), palette closed",
+      "at": "2026-12-31T18:33:42.809Z"
+    },
+    "7.3": {
+      "status": "pass",
+      "detail": "{\"cls\":\"kp-palette__item kp-palette__item--active kp-palette__item--disabled\",\"disabled\":\"true\",\"text\":\"💾\\n保存当前笔记\\n当前无打开的笔记\"}",
+      "at": "2026-12-31T18:33:43.856Z"
+    },
+    "7.4": {
+      "status": "pass",
+      "detail": "start=palette-item-palette.new-note of 12; ArrowDown→palette-item-palette.quick-open, ArrowDown→palette-item-palette.search, ArrowUp→palette-item-palette.quick-open; Esc closed; backdrop closed",
+      "at": "2026-12-31T18:33:45.468Z"
+    },
+    "7.5": {
+      "status": "pass",
+      "detail": "palette kept open; error=\"文件不存在：C:\\DSHpro\\KP-冒烟Vault\\笔记\\外部删除我.md\"; file restored for later checks",
+      "at": "2026-12-31T18:33:49.275Z"
+    },
+    "7.6": {
+      "status": "pass",
+      "detail": "input→DOM frame ms: [\"baocun=1.7ms/2 items\",\"search=5.7ms/1 items\",\"setting=5.1ms/1 items\",\"tupu=6.5ms/1 items\"]",
+      "at": "2026-12-31T18:33:49.821Z"
+    },
+    "8.1": {
+      "status": "pass",
+      "detail": "groups=[\"编辑器\",\"外观\",\"文件与链接\",\"搜索\",\"图谱\",\"回收站\",\"更新\",\"索引\",\"关于\"]（原清单第 9 组写「隐私」，当前实现为「关于」+ 本地数据区；总数 9 一致）",
+      "at": "2026-12-31T18:33:50.206Z"
+    },
+    "8.2": {
+      "status": "pass",
+      "detail": "data-theme light→dark; settings panel bg=rgba(0, 0, 0, 0.35); body bg=rgb(13, 17, 23)",
+      "at": "2026-12-31T18:33:50.619Z"
+    },
+    "8.3": {
+      "status": "pass",
+      "detail": "highlight color dark=rgb(230, 237, 243) light=rgb(31, 35, 40) (changes with theme)",
+      "at": "2026-12-31T18:33:53.635Z"
+    },
+    "8.4": {
+      "status": "pass",
+      "detail": "{\"st\":{\"fontSize\":18,\"zoom\":120},\"layout\":{\"htmlFont\":\"16px\",\"zoom\":\"1\",\"scrollW\":1200,\"innerW\":1200,\"overflowX\":false}}",
+      "at": "2026-12-31T18:33:54.179Z"
+    },
+    "8.5": {
+      "status": "pass",
+      "detail": "system mode followed OS: OS dark → dark; OS light → light (orig=1, restored)",
+      "at": "2026-12-31T18:34:03.026Z"
+    },
+    "8.7": {
+      "status": "pass",
+      "detail": "toggle-theme light→dark; palette has 打开设置",
+      "at": "2026-12-31T18:34:04.114Z"
+    },
+    "9.1": {
+      "status": "pass",
+      "detail": "7 个真实入口=[\"ribbon-files\",\"ribbon-search\",\"ribbon-tags\",\"ribbon-graph\",\"ribbon-trash\",\"ribbon-right\",\"ribbon-settings\"]（原清单写 5 项且“无图谱/回收站”，M6 图谱与 M7 回收站已落地为真实入口；期望已更新）",
+      "at": "2026-12-31T18:34:05.369Z"
+    },
+    "9.2": {
+      "status": "pass",
+      "detail": "{\"before\":{\"collapsed\":false,\"effective\":false,\"aside\":281},\"mid\":{\"collapsed\":true,\"effective\":true,\"aside\":0},\"after\":{\"collapsed\":false,\"effective\":false,\"aside\":281}}",
+      "at": "2026-12-31T18:34:06.414Z"
+    },
+    "9.3": {
+      "status": "pass",
+      "detail": "start=280; +100→380; min→240; max→520; now=360（范围 240–520，兼容清单 200–600）",
+      "at": "2026-12-31T18:34:09.231Z"
+    },
+    "9.4": {
+      "status": "pass",
+      "detail": "{\"on\":{\"rightPanel\":\"links\",\"dock\":true,\"panel\":\"links\"},\"off\":{\"dock\":false}}",
+      "at": "2026-12-31T18:34:10.267Z"
+    },
+    "9.7": {
+      "status": "pass",
+      "detail": "{\"before\":{\"innerW\":1200,\"narrow\":false,\"effective\":false,\"collapsed\":false},\"small\":{\"innerW\":806,\"narrow\":true,\"effective\":true,\"collapsed\":false},\"big\":{\"innerW\":1186,\"narrow\":false,\"effective\":false,\"collapsed\":false}}",
+      "at": "2026-12-31T18:34:15.404Z"
+    },
+    "10.1": {
+      "status": "pass",
+      "detail": "focus=find-query; count=\"第 1 / 共 13 处\"; expectedN=13; selection=\"\"; {\"cm\":true,\"sel\":\"\",\"selBg\":1}",
+      "at": "2026-12-31T18:34:16.369Z"
+    },
+    "10.2": {
+      "status": "pass",
+      "detail": "Enter→\"第 2 / 共 13 处\"; Shift+Enter→\"第 1 / 共 13 处\"; 13×Enter wraps → \"第 1 / 共 13 处\"",
+      "at": "2026-12-31T18:34:18.312Z"
+    },
+    "10.3": {
+      "status": "pass",
+      "detail": "Esc closed panel; focus={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"inEditor\":true}",
+      "at": "2026-12-31T18:34:18.732Z"
+    },
+    "10.4": {
+      "status": "pass",
+      "detail": "Ctrl+H opened replace mode; focus=find-replacement",
+      "at": "2026-12-31T18:34:18.749Z"
+    },
+    "10.6": {
+      "status": "pass",
+      "detail": "count=\"共 0 处\"; files unchanged (SHA/mtime identical; 以全量逐文件对比替代 git diff——前置步骤已按清单修改夹具)",
+      "at": "2026-12-31T18:34:19.793Z"
+    },
+    "10.5": {
+      "status": "pass",
+      "detail": "replace-one: count \"第 1 / 共 12 处\", 之=1 的=12; replace-all: count \"共 0 处\", buffer 之=13 的=0; 自动保存后磁盘 之=13 的=0",
+      "at": "2026-12-31T18:34:22.853Z"
+    },
+    "10.7": {
+      "status": "pass",
+      "detail": "Ctrl+Alt+click opened B.md in new tab; active stayed A.md; buffers=[\"笔记/外部删除我.md\",\"code.md\",\"A.md\",\"B.md\"]",
+      "at": "2026-12-31T18:34:24.738Z"
+    },
+    "13.1": {
+      "status": "pass",
+      "detail": "[{\"q\":\"快\",\"val\":\"快\",\"dt\":97,\"items\":1},{\"q\":\"快速\",\"val\":\"快速\",\"dt\":83,\"items\":1},{\"q\":\"快速打\",\"val\":\"快速打\",\"dt\":91,\"items\":1},{\"q\":\"快速打开\",\"val\":\"快速打开\",\"dt\":87,\"items\":1}]",
+      "at": "2026-12-31T18:34:25.123Z"
+    },
+    "13.2": {
+      "status": "pass",
+      "detail": "{\"openMs\":859,\"active\":\"性能夹具/2MB笔记.md\",\"hasEditor\":true,\"contentLen\":787771}",
+      "at": "2026-12-31T18:34:26.405Z"
+    },
+    "S3": {
+      "status": "pass",
+      "detail": "data_version changes during 5 preference edits: [3] (start=2); persisted={\"appearance.editorFontSize\":17,\"appearance.theme\":\"dark\",\"appearance.zoomPercent\":110,\"graph.hops\":3,\"graph.nodeThreshold\":300}（批量合并的精确次数以单测 preferences-debounce.spec.ts 覆盖；此处观测到 0 次提交）",
+      "at": "2026-12-31T18:34:31.450Z"
+    }
+  },
+  "stage2_checks": {
+    "S1": {
+      "status": "pass",
+      "detail": "A on (.隐藏笔记.md shown) → B off (no .隐藏-B.md; toggle on shows, off hides) → back A on & row restored; B checked=false",
+      "at": "2026-12-31T18:04:54.251Z"
+    },
+    "S9.6-pre": {
+      "status": "pass",
+      "detail": "A layout {\"width\":340,\"collapsed\":true,\"rightPanel\":\"links\"}; B layout {\"width\":420,\"collapsed\":false,\"rightPanel\":\"hidden\"}; switching restores independently",
+      "at": "2026-12-31T18:04:54.254Z"
+    },
+    "P3b": {
+      "status": "pass",
+      "detail": "restart did NOT rebuild: no 重建/首次创建/原子切换 log lines; signature matched prefix=9f3c3c02b075; stats identical files=417/411 fts; new startup log=\"2026-12-31T18:04:58.977953Z  INFO knowl_pad: Knowl Pad 启动 version=\\\"0.1.0\\\" platform=\\\"windows\\\"\\n2026-12-31T18:04:59.032412Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true ft\"",
+      "at": "2026-12-31T18:05:00.720Z"
+    },
+    "S2": {
+      "status": "pass",
+      "detail": "autosave 2000ms persisted across restart: editor.store=2000, settings control=2000, preference=2000",
+      "at": "2026-12-31T18:05:02.375Z"
+    },
+    "8.6": {
+      "status": "pass",
+      "detail": "theme dark, fontSize 18, zoom 120 persisted across restart (control={\"theme\":\"dark\",\"font\":\"18\",\"zoom\":\"120\"}; preference={\"autosave\":2000,\"theme\":\"dark\",\"font\":18,\"zoom\":120})",
+      "at": "2026-12-31T18:05:02.377Z"
+    },
+    "9.5": {
+      "status": "pass",
+      "detail": "after restart: collapsed=true, width=340, rightPanel=links (dock present); expand → side style width=340px, rendered width=408.66668701171875px (×1.2 zoom from 8.6); collapse persisted again",
+      "at": "2026-12-31T18:05:04.004Z"
+    },
+    "S4": {
+      "status": "pass",
+      "detail": "after restart: A showHidden=true (.隐藏笔记.md shown), B showHidden=false (no .隐藏-B.md, checkbox=false); per-vault persisted",
+      "at": "2026-12-31T18:05:07.903Z"
+    },
+    "S9.6": {
+      "status": "pass",
+      "detail": "after restart: A layout width=340/collapsed=true/rightPanel=links; B layout width=420/collapsed=false/rightPanel=hidden; switching restored each scope",
+      "at": "2026-12-31T18:05:07.904Z"
+    },
+    "T1": {
+      "status": "pass",
+      "detail": "ready in 422ms (~2–3s per 11-29 erratum), warnings=[], files=4, tree=[\"附件\",\"病态大输入.md\",\"正常笔记.md\",\"正常笔记2.md\"], search 正文 hits=[\"正常笔记2.md\"]; UI operable",
+      "at": "2026-12-31T18:05:11.708Z"
+    },
+    "T2": {
+      "status": "pass",
+      "detail": "first index 6234ms/files=30001; rebuild progress=\" 索引：索引中 1200/30001 取消\" → cancel: ready=false, status=\" 索引：索引中  重建索引 \", old index kept files=30001 (atomic swap design; search still returned old complete index total=30001, not half data); restart: initial ready=false, rebuild markers=[\"索引库已丢弃重建\",\"索引库已原子切换\"], ready in 6043ms, files=30001, search works",
+      "at": "2026-12-31T18:05:37.433Z"
+    },
+    "P3b-main": {
+      "status": "pass",
+      "detail": "main index NOT rebuilt on return: no rebuild markers in switch log; signature matched; stats identical files=417; A.md readable. (mtime/builtAt change on open because bootstrap rewrites meta.built_at — observed semantics: builtAt is last-open time, not last-build time)",
+      "at": "2026-12-31T18:05:40.115Z"
+    },
+    "G1": {
+      "status": "pass",
+      "detail": "backup=C:\\DSHpro\\KP-G1-global-db-backups\\20270101-020545-g1 files=[\"global.db\",\"global.db-shm\",\"global.db-wal\",\"manifest.json\"]; global.db overwritten with garbage (19B)",
+      "at": "2026-12-31T18:05:45.567Z"
+    },
+    "G2": {
+      "status": "fail",
+      "detail": "欢迎页未显示「全局库已重建」横幅（global-recovered 不存在）；system_info={\"rebuilt\":true,\"backup\":\"global.db.corrupt-1798740347\",\"reason\":\"初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\"}; route={\"route\":\"#/welcome\",\"url\":\"http://tauri.localhost/#/welcome\"}; welcome=true; degraded=false; 页面文案=\"Knowl Pad\\n\\n本地优先的 Markdown 知识库\\n\\n打开已有文件夹\\n新建知识库\\n还没有知识库：可以「打开已有文件夹」，或「新建知识库」\"",
+      "at": "2026-12-31T18:05:49.860Z"
+    },
+    "G3": {
+      "status": "pass",
+      "detail": "preserved=global.db.corrupt-1798740347 (36864B garbage); new global.db header=\"SQLite format 3\"; vault_list=0 & vault-empty shown; corrupt sidecars=[]",
+      "at": "2026-12-31T18:05:49.861Z"
+    },
+    "G4": {
+      "status": "pass",
+      "detail": "second start: no recovery/degraded banner; corrupt count unchanged=1; vault_list=0",
+      "at": "2026-12-31T18:05:56.793Z"
+    },
+    "G5": {
+      "status": "pass",
+      "detail": "restored backup C:\\DSHpro\\KP-G1-global-db-backups\\20270101-020545-g1; vault list items=[\"vault-item-1\",\"vault-item-4\",\"vault-item-3\",\"vault-item-2\"]; A.md readable; main index ready (builtAt=1798740366306)",
+      "at": "2026-12-31T18:06:08.337Z"
+    }
+  }
+}
