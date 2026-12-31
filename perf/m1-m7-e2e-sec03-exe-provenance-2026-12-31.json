@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-31T15:05:00.000Z",
+  "branch": "fix/m7-closure-e2e-debt-20261231",
+  "codeCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "buildCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "exe": "target/e2e/knowl-pad-e2e-sec03.exe",
+  "exeSha256": "120898682E5AFEF5F8B3FC47163054712D61174889E6AE47FE04FD903C623CC3",
+  "exeBytes": 14863360,
+  "kind": "release-e2e-measurement-sec03",
+  "productProvenance": "perf/m1-m7-product-exe-provenance-2026-12-31.json",
+  "note": "AC-SEC-03 专用 release 测量构建：与产品 exe 同代码提交（ebf73c3），仅 additionalBrowserArgs 追加 `--remote-debugging-port=9222 --remote-allow-origins=* --proxy-server=http://127.0.0.1:9223 --proxy-bypass-list=<-loopback>`，使 10 分钟零网络探针的 CDP + 代理 + 进程 TCP 三路取证都在该测量构建上生效；脚本配套 `--cdp-port 9222 --proxy-port 9223`（scripts 提交，非运行时）。其余 6 个 E2E 使用 perf/m1-m7-e2e-exe-provenance-2026-12-31.json（A7ADE…，仅加 CDP 参数）。"
+}
