@@ -1,0 +1,154 @@
+{
+  "probe": "M7 trash UI E2E",
+  "date": "2026-12-31T15:18:59.687Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "AC-SEC-02 本地图片正向：asset.localhost 图加载 naturalWidth=1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AC-SEC-02 本地音频正向：asset.localhost WAV metadata 加载成功 duration=0.1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 文件树删除：磁盘/搜索/图谱/标签/文件树均隐藏 alpha",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ribbon-trash 打开回收站视图",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 恢复 alpha：磁盘/搜索/图谱/标签/文件树回来",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 冲突：三选项可见，选重命名保留新 beta 并得到 beta 1.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 冲突：选择其他位置 archive 恢复 gamma.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI 彻底删除：确认框有不可恢复提示；取消后回收站实体仍在，确认后磁盘物理删除且清单移除",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AC-TRASH-01 精确夹具：Tauri file_delete → 四域隐藏 → trash_restore → 四域/字节/引用方恢复",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AC-SEC-02 真机 CSP：响应头严格（script-src 无 unsafe-eval/inline）；外链 fetch 与 img 被 CSP 阻断并触发违规事件",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "SEC-07 真机导航：https 与 file URL 都被 navigation guard 阻止，窗口仍在原页面",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "SEC-07 真机变体：javascript: 链接未执行、https anchor 点击被阻止、window.open 未打开外部窗口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "FR-ATTACH-09 未引用附件列表：被 wikilink 引用的 asset.png 与仅被标准 Markdown [音频](sound.wav) 引用的 sound.wav 均不误列；未引用 orphan.wav 批量删除→回收站（原路径/大小 8864）→恢复→未引用列表/文件树回来，sound.wav 全程未被动",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "SEC-09 运行时日志审计：真实操作后日志存在，搜索词/标签名/正文标记均未泄漏",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "V-TRASH 直接 hash 导航 #/trash 打开回收站，关闭后回 #/",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+  "exeBytes": 14863360,
+  "codeCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "sourceCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "codeDirty": false,
+  "measuredAt": "2026-12-31T15:18:40.201Z",
+  "provenanceCheck": {
+    "mode": "provenance",
+    "enforced": true,
+    "matched": true,
+    "provenancePath": "C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+    "checks": [
+      {
+        "source": "commit-equivalence",
+        "expected": {
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
+          "head": "7b7ddb6be5e95c2576b52e45e266baeee51015fc"
+        },
+        "mismatches": [],
+        "files": [
+          "perf/m1-m7-e2e-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-product-exe-provenance-2026-12-31.json",
+          "tests/security/caps-audit.mjs"
+        ]
+      },
+      {
+        "source": "provenance:C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+        "expected": {
+          "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+          "exeBytes": 14863360,
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a"
+        },
+        "mismatches": []
+      }
+    ],
+    "mismatches": [],
+    "errors": [],
+    "warnings": [
+      "codeCommit 与 HEAD 不同，但两者差异仅非运行时文件（构建等价）：perf/m1-m7-e2e-exe-provenance-2026-12-31.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json, perf/m1-m7-product-exe-provenance-2026-12-31.json, tests/security/caps-audit.mjs"
+    ]
+  },
+  "cspPositive": {
+    "src": "http://asset.localhost/C%3A%5CDSHpro%5CKnowl_Pad%5Ctarget%5Caudit-tmp%5Ckp-m7-trash-e2e-l4zyhB%5Cvault%5Casset.png",
+    "naturalWidth": 1,
+    "naturalHeight": 1,
+    "cspBlockedRemote": false,
+    "audio": {
+      "ok": true,
+      "duration": 0.1,
+      "src": "http://asset.localhost/C%3A%5CDSHpro%5CKnowl_Pad%5Ctarget%5Caudit-tmp%5Ckp-m7-trash-e2e-l4zyhB%5Cvault%5Csound.wav"
+    }
+  },
+  "csp": {
+    "fetchOutcome": "blocked",
+    "violations": [
+      "connect-src",
+      "img-src"
+    ],
+    "hasCsp": true,
+    "scriptHasUnsafeEval": false,
+    "scriptHasUnsafeInline": false,
+    "scriptTokenCount": 130,
+    "cspBytes": 7221
+  },
+  "logAudit": {
+    "bytes": 3021,
+    "lines": 22,
+    "leakedMarkers": 0
+  }
+}

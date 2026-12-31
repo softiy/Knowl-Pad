@@ -1,0 +1,82 @@
+{
+  "probe": "M7 PERF-02 >200 virtual scroll geometry E2E",
+  "date": "2026-12-31T15:19:28.232Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "PERF-02 真机：205 条/50 页、data-virtualized=true，窗口 16 行，行高 56 无重叠；scrollTop=1120 后首行 1798730367288-5d32f2a31d67d108→1798730367118-f21396d4e3782f3b，spacer 2825",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+  "exeBytes": 14863360,
+  "codeCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "sourceCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "codeDirty": false,
+  "measuredAt": "2026-12-31T15:19:20.981Z",
+  "provenanceCheck": {
+    "mode": "provenance",
+    "enforced": true,
+    "matched": true,
+    "provenancePath": "C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+    "checks": [
+      {
+        "source": "commit-equivalence",
+        "expected": {
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
+          "head": "7b7ddb6be5e95c2576b52e45e266baeee51015fc"
+        },
+        "mismatches": [],
+        "files": [
+          "perf/m1-m7-e2e-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-product-exe-provenance-2026-12-31.json",
+          "tests/security/caps-audit.mjs"
+        ]
+      },
+      {
+        "source": "provenance:C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+        "expected": {
+          "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+          "exeBytes": 14863360,
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a"
+        },
+        "mismatches": []
+      }
+    ],
+    "mismatches": [],
+    "errors": [],
+    "warnings": [
+      "codeCommit 与 HEAD 不同，但两者差异仅非运行时文件（构建等价）：perf/m1-m7-e2e-exe-provenance-2026-12-31.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json, perf/m1-m7-product-exe-provenance-2026-12-31.json, tests/security/caps-audit.mjs"
+    ]
+  },
+  "trashTotal": 205,
+  "pageRowsExpected": 50,
+  "before": {
+    "count": 16,
+    "heights": [
+      56
+    ],
+    "overlaps": 0,
+    "scrollHeight": 2825,
+    "clientHeight": 645,
+    "scrollTop": 0,
+    "first": "1798730367288-5d32f2a31d67d108",
+    "last": "1798730367128-4d3b9c9d40a4a0b0"
+  },
+  "after": {
+    "count": 20,
+    "heights": [
+      56
+    ],
+    "overlaps": 0,
+    "scrollHeight": 2825,
+    "clientHeight": 645,
+    "scrollTop": 1120,
+    "first": "1798730367118-f21396d4e3782f3b",
+    "last": "1798730366905-7f5eee90b098d8ab"
+  }
+}
