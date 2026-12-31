@@ -4296,6 +4296,7 @@ echo "✅ 路径封装检查通过"
 - **结果**：89 项 85 通过 / 3 失败（P2 间歇、B2、G2）/ 1 未完整核验（11.2）；增补 5.4b=known（DEBT-55）；另 2 项观察（builtAt、G3 保留文件被残留 WAL 尝试改写）与测试环境说明。M5 **维持有条件通过**。
 - **新登记**：DEBT-59（B2 is_leaf 覆盖，AC-TAG-01）、DEBT-60（G2 重建横幅在欢迎页不可达）、DEBT-61（IndexBadge 漏 completed 事件卡「索引中」）、DEBT-62（标签起始边界缺全角标点/夹具）、DEBT-63（builtAt 被每次开库重写）、DEBT-64（11.2 安装包/快捷方式未核验+旧安装器图标默认）。建议 B2/G2/P2 纳入 **M8 首批或独立 bugfix**，F4 口径与 11.2 复验待业主确认；修复后重建 release（刷新 provenance）并复测 P2/B2/G2/F4/11.2。
 - **测试环境修正（非产品缺陷）**：配置 seed 用 Windows 原生反斜杠（否则启动恢复新增重复 vault 行）；Node 调 Windows PowerShell 5.1 显式设 PSModulePath；webview 剪贴板哨兵由页面写（PowerShell Set-Clipboard 后 WebView2 writeText 会弹权限提示）；后台任务用 CDP Page.bringToFront 恢复焦点；虚拟化时钟 pin 4 核+重试。
+- **M8 开工前待办/裁定项**：[M8启动前任务清单-2027-01-01](../docs/history/M8启动前任务清单-2027-01-01.md)（2027-01-01 记录）——含 D1–D5 待业主裁定（M5 缺陷处置路径、F4 口径、11.2 时点、首批范围/顺序、低优先观察）、P1–P4 计划/测试资产、T1–T5 技术前置与 DoR；本表为执行台账，裁定结果回写 D-82/真源。
 
 ## 13. 实施路线与技术债
 
