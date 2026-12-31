@@ -40,6 +40,33 @@ fn create_initializes_knowlpad_and_index_db() {
     assert_eq!(prepared.display_name, "new-vault");
 }
 
+/// 路径存在但不是目录（普通文件）时，`prepare_vault` 无论 create 与否都必须拒绝且不覆盖文件。
+#[test]
+fn prepare_vault_rejects_existing_file_path_without_replacing_it() {
+    let base = tempfile::tempdir().expect("临时目录应可创建");
+    let file = base.path().join("not-a-dir.md");
+    std::fs::write(&file, b"KEEP").expect("写占位文件");
+    for create_if_missing in [false, true] {
+        let err = prepare_vault(&file, create_if_missing)
+            .err()
+            .expect("文件路径必须被拒绝");
+        assert_eq!(
+            err.code(),
+            "E_VAULT_PATH_INVALID",
+            "create={create_if_missing}"
+        );
+    }
+    assert_eq!(
+        std::fs::read(&file).expect("占位文件应仍在"),
+        b"KEEP",
+        "不得覆盖/删除既有文件"
+    );
+    assert!(
+        !base.path().join(".knowlpad").exists(),
+        "不得在父目录创建内部目录"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn knowlpad_dir_has_owner_only_permissions() {
@@ -537,6 +564,17 @@ fn startup_failure_is_cleared_when_removed_or_relocated() {
         state.startup_vault_failure().is_none(),
         "重新定位激活成功后应清掉启动提示"
     );
+}
+
+/// `vault_register_remove` 的命令体核心：无全局库必须报 `E_DB_ERROR`；不存在的 id 不是错误而是未命中。
+#[test]
+fn remove_registered_vault_requires_global_db_and_reports_missing_id() {
+    let no_global = AppState::new();
+    let err = remove_registered_vault(&no_global, 1).expect_err("无全局库必须报错");
+    assert_eq!(err.code(), "E_DB_ERROR");
+    let (_cfg, state) = state_with_global();
+    let removed = remove_registered_vault(&state, 42_424).expect("不存在的 id 不应报错");
+    assert!(!removed, "未命中应如实返回 false");
 }
 
 // ── AC-VAULT-03：两个真实 Vault（各 300 篇笔记）切换计时与切回一致性 ──────────

@@ -175,3 +175,28 @@ fn index_status_without_open_vault_is_not_ready() {
     assert!(status.schema_version.is_none());
     assert!(status.warnings.is_empty());
 }
+
+/// 回收站清单被手工改坏/污染时，彻底删除与清空必须拒绝越界路径项（不触碰回收站外文件）。
+/// 这是 `trash_empty` / `trash_delete_permanent` 此前缺失的“真实错误分支”负例（当前为领域层证据）。
+#[test]
+fn trash_empty_and_permanent_reject_manifest_entry_outside_trash_dir() {
+    use kp_domain::trash_manifest::{append_commit, append_intent, TrashRecord};
+    let dir = tempfile::tempdir().expect("临时 Vault");
+    let root = dir.path();
+    let rec = TrashRecord {
+        id: "evil".into(),
+        original_rel_path: "a.md".into(),
+        is_dir: false,
+        deleted_at_ms: 1,
+        trash_rel_path: ".knowlpad/trash/../../outside.md".into(),
+        batch: false,
+    };
+    append_intent(root, &rec).expect("写 intent");
+    append_commit(root, &rec.id).expect("写 commit");
+    let err = kp_domain::trash_remove::empty_trash(root).expect_err("越界清单项必须被拒绝");
+    assert_eq!(err.code(), "E_PATH_OUTSIDE_VAULT");
+    let err = kp_domain::trash_remove::delete_permanently(root, &rec.id)
+        .expect_err("越界清单项必须被拒绝");
+    assert_eq!(err.code(), "E_PATH_OUTSIDE_VAULT");
+    assert!(!root.join("outside.md").exists(), "不得触碰回收站外的文件");
+}

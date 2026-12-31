@@ -73,3 +73,18 @@ fn global_db_handle_is_settable() {
     state.set_global_db(pool);
     assert!(state.global_db().is_some());
 }
+
+/// `index_cancel` 命令体只做 `request_index_cancel()` 并恒返回 Ok(true)；
+/// `index_rebuild` 在每轮开始与索引循环里消费该标志。此处直测标志的幂等/一次性语义。
+#[test]
+fn index_cancel_flag_is_idempotent_and_consumed_once() {
+    let state = AppState::new();
+    assert!(!state.take_index_cancel(), "初始不应有取消请求");
+    state.request_index_cancel();
+    state.request_index_cancel();
+    assert!(state.take_index_cancel(), "重复请求后仍应可见一次取消");
+    assert!(
+        !state.take_index_cancel(),
+        "消费后必须复位，避免影响下一次索引"
+    );
+}
