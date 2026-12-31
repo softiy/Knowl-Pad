@@ -1,0 +1,85 @@
+{
+  "probe": "FR-LINK-23 link format preview/apply/rollback E2E",
+  "date": "2026-12-31T15:19:34.311Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "真机 preview shortest：2 文件 / 3 处；锚点/歧义/悬空逐条 skipped，不含代码块",
+      "ok": true
+    },
+    {
+      "name": "link_rewrite_apply 复用 M4：别名/embed 保留、锚点/代码块未动、备份产生",
+      "ok": true
+    },
+    {
+      "name": "fullRelative 方向：同源 preview→apply 回完整路径；两次 rollback 逐级回到最短与原始内容",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+  "exeBytes": 14863360,
+  "codeCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "sourceCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "codeDirty": false,
+  "measuredAt": "2026-12-31T15:19:30.657Z",
+  "provenanceCheck": {
+    "mode": "provenance",
+    "enforced": true,
+    "matched": true,
+    "provenancePath": "C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+    "checks": [
+      {
+        "source": "commit-equivalence",
+        "expected": {
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
+          "head": "7b7ddb6be5e95c2576b52e45e266baeee51015fc"
+        },
+        "mismatches": [],
+        "files": [
+          "perf/m1-m7-e2e-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-product-exe-provenance-2026-12-31.json",
+          "tests/security/caps-audit.mjs"
+        ]
+      },
+      {
+        "source": "provenance:C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+        "expected": {
+          "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+          "exeBytes": 14863360,
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a"
+        },
+        "mismatches": []
+      }
+    ],
+    "mismatches": [],
+    "errors": [],
+    "warnings": [
+      "codeCommit 与 HEAD 不同，但两者差异仅非运行时文件（构建等价）：perf/m1-m7-e2e-exe-provenance-2026-12-31.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json, perf/m1-m7-product-exe-provenance-2026-12-31.json, tests/security/caps-audit.mjs"
+    ]
+  },
+  "previewShortest": {
+    "fileCount": 2,
+    "spanCount": 3,
+    "skipped": [
+      "第 1 行：歧义链接不转换",
+      "第 1 行：锚点链接不转换",
+      "第 1 行：悬空链接不转换"
+    ]
+  },
+  "shortest": {
+    "operationId": "op1798730373203-1",
+    "backupDirs": 1
+  },
+  "previewFull": {
+    "fileCount": 2,
+    "spanCount": 3,
+    "skipped": [
+      "第 1 行：歧义链接不转换",
+      "第 1 行：锚点链接不转换",
+      "第 1 行：悬空链接不转换"
+    ]
+  }
+}

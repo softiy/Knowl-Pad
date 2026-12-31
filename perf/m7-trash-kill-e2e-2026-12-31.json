@@ -1,0 +1,75 @@
+{
+  "probe": "FR-TRASH-02 OS kill batch recovery E2E",
+  "date": "2026-12-31T15:19:18.582Z",
+  "passed": true,
+  "steps": [
+    {
+      "name": "OS taskkill：批删除在 995 个文件仍在原处时被杀，manifest 为未提交 intent（无 commit）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "重启后启动恢复：1000 文件全部回到原位且字节哈希一致，manifest 追加 abort，搜索总数回到 1000，trash_list 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "真 UI 1000 文件批删除：显示进度后点取消，回滚后文件数/hash/搜索回到 1000，trash_list 0",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+  "exeBytes": 14863360,
+  "codeCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "sourceCommit": "7b7ddb6be5e95c2576b52e45e266baeee51015fc",
+  "codeDirty": false,
+  "measuredAt": "2026-12-31T15:19:11.080Z",
+  "provenanceCheck": {
+    "mode": "provenance",
+    "enforced": true,
+    "matched": true,
+    "provenancePath": "C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+    "checks": [
+      {
+        "source": "commit-equivalence",
+        "expected": {
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
+          "head": "7b7ddb6be5e95c2576b52e45e266baeee51015fc"
+        },
+        "mismatches": [],
+        "files": [
+          "perf/m1-m7-e2e-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json",
+          "perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json",
+          "perf/m1-m7-product-exe-provenance-2026-12-31.json",
+          "tests/security/caps-audit.mjs"
+        ]
+      },
+      {
+        "source": "provenance:C:\\DSHpro\\Knowl_Pad\\perf\\m1-m7-e2e-exe-provenance-2026-12-31.json",
+        "expected": {
+          "exeSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+          "exeBytes": 14863360,
+          "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a"
+        },
+        "mismatches": []
+      }
+    ],
+    "mismatches": [],
+    "errors": [],
+    "warnings": [
+      "codeCommit 与 HEAD 不同，但两者差异仅非运行时文件（构建等价）：perf/m1-m7-e2e-exe-provenance-2026-12-31.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json, perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json, perf/m1-m7-product-exe-provenance-2026-12-31.json, tests/security/caps-audit.mjs"
+    ]
+  },
+  "midKill": {
+    "filesBeforeKill": 995,
+    "afterKill": 872,
+    "batchId": "1798730354099-69cb53e6a445d0d8"
+  },
+  "uiCancel": {
+    "progressText": "正在移入回收站… 133 / 1050\n\n取消删除",
+    "restoredFiles": 1000
+  }
+}
