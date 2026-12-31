@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-31T14:40:24.000Z",
+  "branch": "main",
+  "codeCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "exe": "target/release/knowl-pad.exe",
+  "exeSha256": "BAA41ED4DAA157BB43A604DF4135FBB556EBE9F77459C12833D975DF89250B2D",
+  "exeBytes": 14863360,
+  "buildCommand": "pnpm tauri build --no-bundle（先 cargo clean -p knowl-pad --release）",
+  "capabilityArtifact": "target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json",
+  "capsAudit": "node tests/security/caps-audit.mjs --generated <release artifact> → 通过，生成产物已校验 1 份，自检 30/30；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener",
+  "note": "2026-12-31 整改后 release 产品构建：在当前 main（含 zbus 5.19.2/zvariant 5.15.2 锁文件升级与 AC-VAULT-03 计时测试修正）上重建，构建时工作树 clean。产品 exe 不启用远程调试；M7 E2E 需要 CDP，使用同代码提交的 release 测量构建（见 perf/m1-m7-e2e-exe-provenance-2026-12-31.json）。"
+}
