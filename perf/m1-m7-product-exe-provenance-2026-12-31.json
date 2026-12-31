@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-31T14:40:24.000Z",
-  "branch": "main",
-  "codeCommit": "ebf73c3b0650e5560217a77cacb4048480493a61",
+  "date": "2026-12-31T15:26:00.000Z",
+  "branch": "fix/m7-closure-e2e-debt-20261231",
+  "codeCommit": "dfb04dd7683e001599d4d35d1878ad3f0de7d38a",
   "exe": "target/release/knowl-pad.exe",
-  "exeSha256": "BAA41ED4DAA157BB43A604DF4135FBB556EBE9F77459C12833D975DF89250B2D",
+  "exeSha256": "506B9BD54342A81F3882A8C8A4CA2366DAFCDDAB10169391A65461C60908F12F",
   "exeBytes": 14863360,
-  "buildCommand": "pnpm tauri build --no-bundle（先 cargo clean -p knowl-pad --release）",
+  "buildCommand": "pnpm tauri build --no-bundle（base src-tauri/tauri.conf.json）",
   "capabilityArtifact": "target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json",
-  "capsAudit": "node tests/security/caps-audit.mjs --generated <release artifact> → 通过，生成产物已校验 1 份，自检 30/30；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener",
-  "note": "2026-12-31 整改后 release 产品构建：在当前 main（含 zbus 5.19.2/zvariant 5.15.2 锁文件升级与 AC-VAULT-03 计时测试修正）上重建，构建时工作树 clean。产品 exe 不启用远程调试；M7 E2E 需要 CDP，使用同代码提交的 release 测量构建（见 perf/m1-m7-e2e-exe-provenance-2026-12-31.json）。"
+  "capsAudit": "node tests/security/caps-audit.mjs --generated <release artifact> → 通过，生成产物已校验 1 份，自检 32/32；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener；新增 WebView2 后台开关锁定（--disable-background-networking --disable-component-update）",
+  "note": "2026-12-31 第 1 步复验的 release 产品构建（第 2 版，含 AC-SEC-03 复测发现后的 WebView2 背景网络修复）：代码提交 dfb04dd（= main ebf73c3 + 本分支脚本/文档/测试与 tauri.conf.json 的 `--disable-background-networking --disable-component-update`），runtime 输入与 dfb04dd 一致（构建时工作树仅 docs/perf/tests 非运行时改动）。产品 exe 不启用远程调试；M7 E2E 使用同代码提交的 release 测量构建（perf/m1-m7-e2e-exe-provenance-2026-12-31.json、perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json）。第 1 版产品 exe（BAA41…，ebf73c3，无后台网络修复）已被本次替换；其 E2E 不在最终证据中使用。"
 }
