@@ -5,9 +5,12 @@
     "testPack": "C:\\DSHpro\\KP-真机测试包-2026-11-15",
     "checklist": "KP-M5冒烟清单-2026-10-28 + 11-29 勘误",
     "repo": {
-      "branch": "docs/m8-decisions-m5-smoke-2027-01-01",
-      "head": "86eaf36",
-      "baseMain": "b74ed33"
+      "branch": "PR #196 (docs/m8-decisions-m5-smoke-2027-01-01)",
+      "head": "d026a11 (pre-rebase; merged as main eb7b7a1)",
+      "baseMain": "b74ed33",
+      "mergedMain": "eb7b7a1",
+      "pr": 196,
+      "ci": "5/5 checks success"
     },
     "exe": {
       "measurement": "target/e2e/knowl-pad-e2e.exe",
