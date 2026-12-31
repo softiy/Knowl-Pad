@@ -136,7 +136,7 @@ pnpm test:security          # 门禁 11：安全测试集（AC-SEC）
 pnpm test:reliability       # 门禁 12：可靠性测试集（AC-REL）
 pnpm gate:naming            # 门禁 13：命名一致性
 pnpm build:verify           # 门禁 14：前端构建 + 完整性
-pnpm gate:coverage          # 门禁 15：Rust domain 覆盖率 ≥ 85%
+pnpm gate:coverage          # 门禁 15：Rust domain 覆盖率 ≥ 85%（门禁 15b 命令层覆盖率 ≥ 56% 由 run-gates 执行）
 pnpm gate:path-encapsulation # 门禁 16：路径封装检查
 pnpm contract:verify        # 门禁 17：IPC 契约一致性（TS ↔ Rust）
 pnpm gate:rust              # 仅 Rust 侧聚合（门禁 3/4/6/7/15），改 Rust 代码时用
@@ -279,8 +279,8 @@ pnpm test:perf -- --baseline .perf-baseline.json           # 性能基准比对
 **M0~M10 共 11 个里程碑**，完整规划、交付物与阶段验收（DoD）见 **PRD §9.1**，
 关键路径与并行关系见 **PRD §9.2**。
 
-当前项目状态（2026-12-30，独立复核整改收口；证据见 [M1-M7 独立复核](history/M1-M7独立复核-2026-12-29.md) §12、[M1-M7 整改记录](history/M1-M7整改记录-2026-12-30.md)）：**M1–M4、M6 整改后复验通过（M0 历史完成）**（附正式顺延/挂账，PRD D-74/D-77）；**M5 维持有条件通过**（89 项整机冒烟仅历史证据未重跑；NFR-PERF-04 端到端→M9；其余自动测试/历史挂账按 D-45/D-49/D-51/D-52/D-54/D-74/D-75）；**M7 维持有条件通过**（源码与生产产物——整改后 release exe `74EB41EB…`/14863360B、5 项 ACL、caps-audit 30/30、生成产物 4 份含 release 1 份——复验通过；release 真机 E2E 复跑受本机 harness 环境限制未完成，同脚本 debug 通过，待正常桌面/CI 环境用新 exe 复跑，DEBT-56）；**M8–M10 未开始**。**本地全量 20/20 门禁通过**（最终干净提交复跑见 `perf/m1-m7-remediation-gates-2026-12-30.json`）；**CI/Platform Smoke 已通过（PR #193，5/5 checks success）**。P0 全部关闭；P1 均有实现或正式去向；P2 余项：DEBT-14（命令包装层测试床缺口）未关闭、DEBT-21 其余子项待复核、`m7-closure-review` 原始清单归档缺口、release E2E 环境复跑。M5/M6 历史收尾记录见 [M5完成报告](history/M5完成报告-2026-12-16.md)、[M6完成报告](history/M6完成报告-2026-12-23.md) 与 PRD 勘误 D-45/D-49/D-50/D-51/D-52/D-53/D-54。
-> 更新说明：本段 2026-12-30 按第三轮独立复评收口更新；2026-10-11 曾校正“下一步 M3”与“M3 ✅ 完成”的矛盾。历史里程碑记录见下方条目与对应报告。
+当前项目状态（2026-12-31，第 1 步复验；证据见 [M7 完成报告](history/M7完成报告-2026-12-27.md) §9.2、[M1-M7 独立复核](history/M1-M7独立复核-2026-12-29.md) §12.5、[M1-M7 整改记录](history/M1-M7整改记录-2026-12-30.md) §6）：**M1–M4、M6 整改后复验通过（M0 历史完成）**（附正式顺延/挂账，PRD D-74/D-77）；**M5 维持有条件通过**（89 项整机冒烟仅历史证据未重跑；NFR-PERF-04 端到端→M9；其余自动测试/历史挂账按 D-45/D-49/D-51/D-52/D-54/D-74/D-75）；**M7 复验通过（附 D-49 release 测量构建口径说明）**——产品 release exe `506B9BD5…`/14863360B 重建并单独审计（5 项 ACL 无 opener、caps-audit 32/32）；7 个 M7 E2E 在与产品同代码提交的 release 测量构建上全部 passed（含 AC-SEC-03 600s 三路 0 外连；发现并修复 WebView2 后台配置/组件更新请求：`--disable-background-networking --disable-component-update`）；`m7-closure-review` 原始清单已补档；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭；**M8–M10 未开始**。**本地全量 20/20 门禁通过**（`perf/m1-m7-closure-gates-2026-12-31.json`）；**CI/Platform Smoke：__PR_CI__**。P0 全部关闭；P1 均有实现或正式去向；P2：DEBT-14/57 已分派 M8/M9（命令包装层测试床）、DEBT-21 关闭、closure 原始清单归档缺口关闭、release E2E 按 D-49 测量构建口径完成。M5/M6 历史收尾记录见 [M5完成报告](history/M5完成报告-2026-12-16.md)、[M6完成报告](history/M6完成报告-2026-12-23.md) 与 PRD 勘误 D-45/D-49/D-50/D-51/D-52/D-53/D-54。
+> 更新说明：本段 2026-12-31 按第 1 步复验更新；2026-12-30 按第三轮独立复评收口更新；2026-10-11 曾校正“下一步 M3”与“M3 ✅ 完成”的矛盾。历史里程碑记录见下方条目与对应报告。
 > M4 收尾对账见 [M4 任务拆解与验收清单](history/M4任务拆解与验收清单-2026-10-07.md) §10；M1~M4 遗留陷阱核查见 [M1-M4 复核台账](history/M1-M4复核台账-2026-10-11.md)。
 - M1：[完成报告](history/M1完成报告-2026-10-01.md)、[独立审查与修复](history/独立审查与修复-2026-10-01.md)
 - M2：[完成报告](history/M2完成报告-2026-10-05.md)、[独立审查与修复](history/M2独立审查与修复-2026-10-05.md)、[任务拆解与验收清单](history/M2任务拆解与验收清单-2026-10-02.md)、[M1-M2 复核与遗漏登记](history/M1-M2复核与遗漏登记-2026-10-05.md)
