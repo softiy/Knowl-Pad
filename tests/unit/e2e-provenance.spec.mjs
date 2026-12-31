@@ -57,7 +57,7 @@ describe('sha256Hex / normalizeSha256 / normalizeCommit', () => {
 });
 
   it('isNonRuntimeChange allows tests/docs/evidence/scripts only', () => {
-    for (const p of ['tests/unit/a.spec.ts', 'docs/a.md', 'perf/a.json', 'scripts/lib/x.mjs', '.github/workflows/ci.yml', 'README.md', 'crates/kp-domain/src/path_guard_tests.rs', 'src-tauri/src/commands/note_tests.rs']) {
+    for (const p of ['tests/unit/a.spec.ts', 'docs/a.md', 'perf/a.json', 'scripts/lib/x.mjs', '.github/workflows/ci.yml', 'README.md', 'crates/kp-domain/src/path_guard_tests.rs', 'src-tauri/src/commands/note_tests.rs', 'vitest.config.ts', 'eslint.config.js']) {
       expect(isNonRuntimeChange(p), p).toBe(true);
     }
     for (const p of ['crates/kp-domain/src/path_guard.rs', 'src-tauri/src/commands/note.rs', 'src/core/ipc/commands.ts', 'Cargo.lock', 'package.json', 'src-tauri/capabilities/default.json']) {
