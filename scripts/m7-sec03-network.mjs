@@ -45,7 +45,7 @@ try {
   const proxyRequests = []; proxy = await new Promise((resolve, reject) => {
     const srv = createHttpServer((req, res) => { proxyRequests.push({ at: new Date().toISOString(), method: req.method, host: req.headers.host || '', url: req.url || '' }); res.writeHead(502); res.end('blocked by AC-SEC-03 probe'); });
     srv.on('connect', (req, socket) => { proxyRequests.push({ at: new Date().toISOString(), method: 'CONNECT', host: req.url || '' }); socket.write('HTTP/1.1 502 Bad Gateway\r\n\r\n'); socket.destroy(); });
-    srv.once('error', reject); srv.listen(0, '127.0.0.1', () => resolve({ port: srv.address().port, requests: proxyRequests, close: () => new Promise((r) => srv.close(r)) }));
+    srv.once('error', reject); const fixedProxyPort = Number(arg('--proxy-port', '0')); srv.listen(Number.isInteger(fixedProxyPort) && fixedProxyPort > 0 ? fixedProxyPort : 0, '127.0.0.1', () => resolve({ port: srv.address().port, requests: proxyRequests, close: () => new Promise((r) => srv.close(r)) }));
   });
   const fixedPort = Number(arg('--cdp-port', '0')); const cdpPort = Number.isInteger(fixedPort) && fixedPort > 0 ? fixedPort : await new Promise((resolve, reject) => { const s = createNetServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
   const proxyArg = `http://127.0.0.1:${proxy.port}`;
