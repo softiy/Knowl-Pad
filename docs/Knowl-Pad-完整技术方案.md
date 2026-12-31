@@ -8,7 +8,7 @@
 | 配套文档 | 《Knowl-Pad-PRD》v2.3（需求真相源）、《Knowl-Pad-架构图》v2.4 |
 | 上游基线 | 《Knowl_Pad_完整技术方案_v5》依赖锁定矩阵与安全审计结论 |
 | 架构形态 | 模块化单体（Modular Monolith），**无插件系统** |
-| 项目状态 | 截至 2026-12-30 整改后复验：**M1–M4、M6 通过（M0 历史完成）**（附正式顺延/挂账，PRD D-74/D-77）；**M5 维持有条件通过**（89 项整机冒烟仅历史证据未重跑、NFR-PERF-04 端到端→M9）；**M7 维持有条件通过**（源码与生产产物复验通过；release 真机 E2E 复跑受本机 harness 环境限制未完成，同脚本 debug 通过，待正常桌面/CI 用新 exe 复跑，DEBT-56）；M8–M10 未开始。本地全量 20/20 门禁通过（最终干净提交复跑见 `perf/m1-m7-remediation-gates-2026-12-30.json`）；**CI/Platform Smoke 已通过（PR #193，5/5 checks success）**。详见 `docs/history/M1-M7独立复核-2026-12-29.md` §12 与 `docs/history/M1-M7整改记录-2026-12-30.md` |
+| 项目状态 | 截至 2026-12-31 第 1 步复验：**M1–M4、M6 通过（M0 历史完成）**（附正式顺延/挂账，PRD D-74/D-77）；**M5 维持有条件通过**（89 项整机冒烟仅历史证据未重跑、NFR-PERF-04 端到端→M9）；**M7 复验通过（附 D-49 release 测量构建口径说明）**（产品 release exe `506B9BD5…`/14863360B + 5 项 ACL 无 opener、caps-audit 32/32；7 个 M7 E2E 在与产品同代码提交的 release 测量构建上全部通过，含 AC-SEC-03 600s 三路 0 外连；`m7-closure-review` 原始清单已补档；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭）；M8–M10 未开始。本地全量 20/20 门禁通过（`perf/m1-m7-closure-gates-2026-12-31.json`）；**CI/Platform Smoke：__PR_CI__**。详见 `docs/history/M7完成报告-2026-12-27.md` §9.2、`docs/history/M1-M7独立复核-2026-12-29.md` §12.5 与 `docs/history/M1-M7整改记录-2026-12-30.md` §6 |
 
 > **本文档定位**：PRD 定义「做什么」与「验收标准」，本文档定义「怎么做」。凡与 PRD 冲突之处，以 PRD 为准。
 >
@@ -2867,7 +2867,9 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
 >
 > **2026-12-25 更新**：CSP 已按上表收紧。AC-SEC-03 两轮探针发现 WebView2 进程约 5 分钟一次 `substrate.office.com` 背景 sign-in HTTPS 外连（绕过 CDP/代理，仅进程级 TCP 可见）；生产 `additionalBrowserArgs` 增加未公开的 `msOneAuthWAM` 后，第 3 轮 10 分钟探针 CDP/代理/TCP 均 0 外连并通过。证据与 flag 风险见 [M7安全验收证据-2026-12-24.md](./history/M7安全验收证据-2026-12-24.md)。
 >
-> **2026-12-30 更新（P0-07 / D-73）**：CSP 维持上表；`additionalBrowserArgs` 保留 `msOneAuthWAM` 并追加 `msLazyLoadOneAuthInWebView,msLoadOneAuthInBackground,msForceOneAuthWAM`（AC-SEC-03 最终 exe 探针所需，caps-audit 锁定这四个 flag），另保留 M5 基线 `--in-process-gpu --enable-low-end-device-mode`。`capabilities/default.json` 已收窄为 §9.1.1 的 5 项白名单（`core:window:allow-destroy` 支撑关窗刷盘；`shell:allow-open`/`process:allow-restart` 为 SEC-05 允许的预留能力、前端无直调，M8/M9 复评是否移除）；`tests/security/caps-audit.mjs` 精确白名单 + 30 项反向自检通过（2026-12-30 本地实测 30/30，生成产物 **4 份（含 release 1 份）全部无 opener** 已校验）；本地全量 20/20 门禁通过（最终干净提交复跑见 perf 门禁报告），**CI/Platform Smoke 已通过（PR #193，5/5 checks success）**。
+> **2026-12-30 更新（P0-07 / D-73）**：CSP 维持上表；`additionalBrowserArgs` 保留 `msOneAuthWAM` 并追加 `msLazyLoadOneAuthInWebView,msLoadOneAuthInBackground,msForceOneAuthWAM`（AC-SEC-03 最终 exe 探针所需，caps-audit 锁定这四个 flag），另保留 M5 基线 `--in-process-gpu --enable-low-end-device-mode`。
+>
+> **2026-12-31 更新（AC-SEC-03 复测新发现 → 生产配置修复）**：以 release 测量构建把 WebView2 流量真实导入本地代理后，600s 探针捕获 3 条**后台** CONNECT：`config.edge.skype.com:443`（×2，启动后 1–2s，Edge 实验/配置）与 `edge.microsoft.com:443`（×1，t+60s，组件更新）；均被本地代理 502 拒绝，**无实际外连**（CDP external 0、TCP external 0），但“零外部请求”判定不通过（`perf/m7-sec03-zero-network-2026-12-31-attempt1-proxy-background.json`）。此前 12-25/27 探针的 WebView2 环境变量代理参数实际被 wry 忽略、TCP 采样又漏掉短连接，故未暴露。已给生产 `additionalBrowserArgs` 追加 Chromium 开关 `--disable-background-networking --disable-component-update`（与 `rawtonic` PR #926 同口径），`tests/security/caps-audit.mjs` 同步锁定这两个开关（自检 30→**32/32**）；重建产品 exe `506B9BD5…`/14863360B 与测量构建后，2 分钟烟测 proxy=0，10 分钟正式复测结果见 §12.9 / M7 报告 §9.2。`capabilities/default.json` 已收窄为 §9.1.1 的 5 项白名单（`core:window:allow-destroy` 支撑关窗刷盘；`shell:allow-open`/`process:allow-restart` 为 SEC-05 允许的预留能力、前端无直调，M8/M9 复评是否移除）；`tests/security/caps-audit.mjs` 精确白名单 + 30 项反向自检通过（2026-12-30 本地实测 30/30，生成产物 **4 份（含 release 1 份）全部无 opener** 已校验）；本地全量 20/20 门禁通过（最终干净提交复跑见 perf 门禁报告），**CI/Platform Smoke 已通过（PR #193，5/5 checks success）**。
 
 ### 9.2 第 2 层：路径与文件系统边界
 
@@ -4258,6 +4260,20 @@ echo "✅ 路径封装检查通过"
 - **DEBT 登记**：`DEBT-16` 关闭（写解析层规范化拒绝，含 8.3 短名；读路径有意放行）；新增 `DEBT-55`（改名/移动目标已存在只拒绝并提示 `E_FILE_EXISTS`，旧三选项可用性回退，后续恢复 RenameNew 策略；附件仍三选项）、`DEBT-56`（release 真机 E2E 环境限制与 `m7-closure-review` 原始清单归档缺口）、`DEBT-57`（`internal_data_reset_impl` 全链路含 AppHandle/reconcile 无单测，已测 `reset_current_vault` 删库/重开/计数/两前提；完整命令链待测试床）；`DEBT-14` 未关闭、`DEBT-21` 其余子项待复核。
 - **PR #194（2026-12-31）**：清理 CI 待验证残留；AC-VAULT-03 计时改为 3 次切换取中位数 <2s（CI 并发单次抖动 2.065s；本机中位数 470/231ms），真实性能回归仍失败。
 - **仍待回填/未闭环**：① release 真机 E2E 正常桌面/CI 环境复跑；② `m7-closure-review` 原始清单归档；③ DEBT-14 命令包装层测试床、DEBT-21 其余子项。本地全量 20/20 门禁已在 `66613a5`（锁文件提交）上复跑通过（`gitDirty=false`，`perf/m1-m7-remediation-gates-2026-12-30.json`），其后仅 docs/perf 回填。
+
+## 12.9 第 1 步复验与 M7 收口（2026-12-31）
+
+> 分支 `fix/m7-closure-e2e-debt-20261231`（从 `main` `ebf73c3` 切出）；除 AC-SEC-03 复测发现的 WebView2 背景网络配置修复（`dfb04dd`）外未改产品功能代码。最终 E2E 证据提交 `7b7ddb6`（clean）。
+
+- **release 产品 exe 重建**：`pnpm tauri build --no-bundle`（runtime 提交 `dfb04dd`）→ `target/release/knowl-pad.exe` sha256 `506B9BD54342A81F3882A8C8A4CA2366DAFCDDAB10169391A65461C60908F12F`、14863360 字节；`perf/m1-m7-product-exe-provenance-2026-12-31.json`；生成产物 `target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json` 5 项权限、无 opener；`caps-audit --generated` 通过（1 份、自检 32/32）。
+- **E2E 测量构建口径（D-49）**：wry 0.57.2 配置了 `additionalBrowserArgs` 时经 `CoreWebView2EnvironmentOptions.set_additional_browser_arguments` 显式传参，WebView2 忽略 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`（实测无 `--remote-debugging-port`、端口不监听），产品 exe 不启用远程调试。故按 D-49 同代码提交的 release 测量构建：通用 `F4B220…`/14863360B（仅追加 CDP 参数，6 份 E2E，`perf/m1-m7-e2e-exe-provenance-2026-12-31.json`）；AC-SEC-03 专用 `22B489…`/14863360B（再加 `--proxy-server=http://127.0.0.1:9223 --proxy-bypass-list=<-loopback>`，`perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json`）。脚本 `--cdp-port`/`--proxy-port`（`1f54c51`/`17123b6`，非运行时）。
+- **7 份 M7 E2E 全部 passed:true**（`perf/m7-*-2026-12-31.json`；`codeCommit=7b7ddb6`、`codeDirty=false`、provenance 强制校验 matched）：`m7-debt41-lock-e2e`（2 步）、`m7-trash-e2e`（15 步）、`m7-trash-expire-e2e`（3 步）、`m7-trash-kill-e2e`（3 步）、`m7-perf02-virtual-e2e`（1 步）、`m7-link-format-e2e`（3 步）、`m7-sec03-zero-network`（600s、cycles 487、failures 0；CDP external 0/internal 2576、proxy 0、TCP external 0/98 samples/errors 0）。
+- **AC-SEC-03 复测发现与修复**：第 1 版测量构建（`120898…`，`ebf73c3`）600s：CDP/TCP external 0、failures 0，但 proxy 捕获 3 条 WebView2 后台 CONNECT（`config.edge.skype.com:443` ×2、`edge.microsoft.com:443` ×1；本地代理 502 拒绝、无实际外连）→ 判定不通过，报告 `perf/m7-sec03-zero-network-2026-12-31-attempt1-proxy-background.json`、v1 provenance `perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json`。根因：WebView2 后台服务（Edge 实验配置/组件更新）；此前 12-25/27 探针的 WebView2 代理参数被 wry 忽略、TCP 采样漏短连接，故未暴露。**修复**：生产 `tauri.conf.json` 的 `additionalBrowserArgs` 追加 `--disable-background-networking --disable-component-update`（`dfb04dd`）；`tests/security/caps-audit.mjs` 锁定这两个开关（自检 30→32/32）；重建产品/测量构建后 2 分钟烟测 proxy=0（非正式证据），10 分钟正式复测通过。**运维注意**：Chromium 开关非 WebView2 官方公开列表，Runtime 大版本更新后须复测 AC-SEC-03。
+- **closure 原始清单补档**：`m7-closure-review` 两轮原文自 DSH 会话缓存恢复，原样归档为 [M7收尾独立审查-m7-closure-review-2026-12-27.md](./history/M7收尾独立审查-m7-closure-review-2026-12-27.md)（仅补来源说明、未改写）；DEBT-56 归档缺口关闭。
+- **DEBT 收口**：**DEBT-21 关闭**（见 §13.2 本行 2026-12-31 条）；**DEBT-14 分派**（`perf/p2-04-command-matrix-2026-12-31.json`：74 命令 covered 38/partial 35/gap 1；新增 9 条用例；剩余包装层测试床 → M8 34 条、M9 2 条）；**DEBT-57 分派 M8**；**DEBT-56 关闭**。
+- **门禁与 CI**：__GATES_CI__
+
+- **最终判定**：**M7 复验通过（附 D-49 release 测量构建口径说明）**——产品 release exe 重建并单独审计；7 个 M7 E2E 在同代码提交的 release 测量构建上全部通过；closure 补档；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭。**M5 维持有条件通过**；M8–M10 未开始。
 
 ## 13. 实施路线与技术债
 
