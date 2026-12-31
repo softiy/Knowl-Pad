@@ -31,6 +31,9 @@ export const REQUIRED_WEBVIEW2_FLAGS = [
   'msLoadOneAuthInBackground',
   'msForceOneAuthWAM',
 ];
+// 2026-12-31 AC-SEC-03 复测（proxy 捕获）：WebView2 后台仍会向 config.edge.skype.com（Edge 实验配置）与
+// edge.microsoft.com（组件更新）发起 CONNECT；这两个 Chromium 开关缺一不可（与 rawtonic PR #926 同口径）。
+export const REQUIRED_BACKGROUND_SWITCHES = ['--disable-background-networking', '--disable-component-update'];
 // 前端只能 import 这些 @tauri-apps 包（白名单）；任何新插件都要先过能力复审。
 // 注意：@tauri-apps/api/window 只为关窗刷盘（getCurrentWindow().onCloseRequested + destroy）放行。
 export const ALLOWED_TAURI_IMPORTS = [
@@ -129,6 +132,12 @@ export function auditWebView2Flags(conf) {
   for (const flag of REQUIRED_WEBVIEW2_FLAGS) {
     if (!disabled.includes(flag)) {
       failures.push('main additionalBrowserArgs 的 --disable-features 必须含 ' + flag + '（AC-SEC-03 / M7）');
+    }
+  }
+  const switches = browserArgs.split(/\s+/).filter(Boolean);
+  for (const sw of REQUIRED_BACKGROUND_SWITCHES) {
+    if (!switches.includes(sw)) {
+      failures.push('main additionalBrowserArgs 必须含 ' + sw + '（AC-SEC-03：WebView2 后台配置/组件更新请求）');
     }
   }
   return failures;
@@ -269,6 +278,12 @@ function runSelfTest(cap, conf) {
     const win = stripped.app.windows.find((w) => w.label === 'main');
     win.additionalBrowserArgs = win.additionalBrowserArgs.replace(',' + flag, '').replace(flag + ',', '');
     expect('WebView2 flag 缺失 ' + flag, auditWebView2Flags(stripped), true);
+  }
+  for (const sw of REQUIRED_BACKGROUND_SWITCHES) {
+    const stripped = clone(conf);
+    const win = stripped.app.windows.find((w) => w.label === 'main');
+    win.additionalBrowserArgs = win.additionalBrowserArgs.replace(' ' + sw, '');
+    expect('WebView2 后台开关缺失 ' + sw, auditWebView2Flags(stripped), true);
   }
 
   const gen = (c) => ({ default: { identifier: c.identifier, description: c.description, local: true, windows: c.windows, permissions: c.permissions } });
