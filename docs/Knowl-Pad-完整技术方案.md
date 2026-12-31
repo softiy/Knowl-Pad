@@ -8,7 +8,7 @@
 | 配套文档 | 《Knowl-Pad-PRD》v2.3（需求真相源）、《Knowl-Pad-架构图》v2.4 |
 | 上游基线 | 《Knowl_Pad_完整技术方案_v5》依赖锁定矩阵与安全审计结论 |
 | 架构形态 | 模块化单体（Modular Monolith），**无插件系统** |
-| 项目状态 | 截至 2026-12-31 第 1 步复验：**M1–M4、M6 通过（M0 历史完成）**（附正式顺延/挂账，PRD D-74/D-77）；**M5 维持有条件通过**（89 项整机冒烟仅历史证据未重跑、NFR-PERF-04 端到端→M9）；**M7 复验通过（附 D-49 release 测量构建口径说明）**（产品 release exe `506B9BD5…`/14863360B + 5 项 ACL 无 opener、caps-audit 32/32；7 个 M7 E2E 在与产品同代码提交的 release 测量构建上全部通过，含 AC-SEC-03 600s 三路 0 外连；`m7-closure-review` 原始清单已补档；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭）；M8–M10 未开始。本地全量 20/20 门禁通过（`perf/m1-m7-closure-gates-2026-12-31.json`）；**CI/Platform Smoke：__PR_CI__**。详见 `docs/history/M7完成报告-2026-12-27.md` §9.2、`docs/history/M1-M7独立复核-2026-12-29.md` §12.5 与 `docs/history/M1-M7整改记录-2026-12-30.md` §6 |
+| 项目状态 | 截至 2026-12-31 第 1 步复验：**M1–M4、M6 通过（M0 历史完成）**（附正式顺延/挂账，PRD D-74/D-77）；**M5 维持有条件通过**（89 项整机冒烟仅历史证据未重跑、NFR-PERF-04 端到端→M9）；**M7 复验通过（附 D-49 release 测量构建口径说明）**（产品 release exe `506B9BD5…`/14863360B + 5 项 ACL 无 opener、caps-audit 32/32；7 个 M7 E2E 在与产品同代码提交的 release 测量构建上全部通过，含 AC-SEC-03 600s 三路 0 外连；`m7-closure-review` 原始清单已补档；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭）；M8–M10 未开始。本地全量 20/20 门禁通过（`perf/m1-m7-closure-gates-2026-12-31.json`）；**CI/Platform Smoke：已通过（PR #195，5/5 checks success）**。详见 `docs/history/M7完成报告-2026-12-27.md` §9.2、`docs/history/M1-M7独立复核-2026-12-29.md` §12.5 与 `docs/history/M1-M7整改记录-2026-12-30.md` §6 |
 
 > **本文档定位**：PRD 定义「做什么」与「验收标准」，本文档定义「怎么做」。凡与 PRD 冲突之处，以 PRD 为准。
 >
@@ -4271,7 +4271,7 @@ echo "✅ 路径封装检查通过"
 - **AC-SEC-03 复测发现与修复**：第 1 版测量构建（`120898…`，`ebf73c3`）600s：CDP/TCP external 0、failures 0，但 proxy 捕获 3 条 WebView2 后台 CONNECT（`config.edge.skype.com:443` ×2、`edge.microsoft.com:443` ×1；本地代理 502 拒绝、无实际外连）→ 判定不通过，报告 `perf/m7-sec03-zero-network-2026-12-31-attempt1-proxy-background.json`、v1 provenance `perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31-v1.json`。根因：WebView2 后台服务（Edge 实验配置/组件更新）；此前 12-25/27 探针的 WebView2 代理参数被 wry 忽略、TCP 采样漏短连接，故未暴露。**修复**：生产 `tauri.conf.json` 的 `additionalBrowserArgs` 追加 `--disable-background-networking --disable-component-update`（`dfb04dd`）；`tests/security/caps-audit.mjs` 锁定这两个开关（自检 30→32/32）；重建产品/测量构建后 2 分钟烟测 proxy=0（非正式证据），10 分钟正式复测通过。**运维注意**：Chromium 开关非 WebView2 官方公开列表，Runtime 大版本更新后须复测 AC-SEC-03。
 - **closure 原始清单补档**：`m7-closure-review` 两轮原文自 DSH 会话缓存恢复，原样归档为 [M7收尾独立审查-m7-closure-review-2026-12-27.md](./history/M7收尾独立审查-m7-closure-review-2026-12-27.md)（仅补来源说明、未改写）；DEBT-56 归档缺口关闭。
 - **DEBT 收口**：**DEBT-21 关闭**（见 §13.2 本行 2026-12-31 条）；**DEBT-14 分派**（`perf/p2-04-command-matrix-2026-12-31.json`：74 命令 covered 38/partial 35/gap 1；新增 9 条用例；剩余包装层测试床 → M8 34 条、M9 2 条）；**DEBT-57 分派 M8**；**DEBT-56 关闭**。
-- **门禁与 CI**：__GATES_CI__
+- **门禁与 CI**：本地全量 **20/20 门禁通过**（`perf/m1-m7-closure-gates-2026-12-31.json`：`gitSha=5aaa64f…`、`gitDirty=false`；其后提交仅 perf/docs）；**CI/Platform Smoke：PR #195（5/5 checks success）**。CI 首轮暴露门禁 7 新 high（js-yaml `GHSA-2xrw-5p2q-h55j`，eslint 传递依赖），已按 R-17 以独立锁文件提交 `5aaa64f` 升至 js-yaml 4.3.3（`pnpm audit` 0 high / 11 moderate+low；`cargo audit` 0 vulnerability）后复跑。
 
 - **最终判定**：**M7 复验通过（附 D-49 release 测量构建口径说明）**——产品 release exe 重建并单独审计；7 个 M7 E2E 在同代码提交的 release 测量构建上全部通过；closure 补档；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭。**M5 维持有条件通过**；M8–M10 未开始。
 
