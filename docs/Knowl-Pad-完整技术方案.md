@@ -4298,6 +4298,7 @@ echo "✅ 路径封装检查通过"
 - **测试环境修正（非产品缺陷）**：配置 seed 用 Windows 原生反斜杠（否则启动恢复新增重复 vault 行）；Node 调 Windows PowerShell 5.1 显式设 PSModulePath；webview 剪贴板哨兵由页面写（PowerShell Set-Clipboard 后 WebView2 writeText 会弹权限提示）；后台任务用 CDP Page.bringToFront 恢复焦点；虚拟化时钟 pin 4 核+重试。
 - **M8 开工前待办/裁定项**：[M8启动前任务清单-2027-01-01](../docs/history/M8启动前任务清单-2027-01-01.md)（2027-01-01 记录）——含 D1–D5 待业主裁定（M5 缺陷处置路径、F4 口径、11.2 时点、首批范围/顺序、低优先观察）、P1–P4 计划/测试资产、T1–T5 技术前置与 DoR；本表为执行台账，裁定结果回写 D-82/真源。
 - **2027-01-01 裁定（PRD D-83）**：**D3** 11.2 延后至 M8-A 首个 release candidate（M8-A 配置 installerIcon + 安装/快捷方式验收脚本；D1=A 时并入 M5 hotfix release）；**D4** D-81 范围不变，按 **M8-A（A1 基础与收口 + A2 DEBT-55 首个功能批）→ M8-B（编辑器内核）→ M8-C（可靠性与收口）** 推进，DEBT-09/25/37 与 capabilities 预检在对应批前完成；**D5** DEBT-63 仅文档澄清、G3 记为已知限制（不新增运行时改动）、测试包 2027-01-01 勘误 + A4 夹具修正 + 5.6 焦点确认在 M8-A 前完成；**D1/D2 仍待业主裁定**；**按业主指示不单独起草《M8 任务拆解与验收清单》**；新会话立即任务见任务清单 §8。
+- **2027-01-01 D1/D2 更新（PRD D-84）**：**D1=A、D2=A 均按推荐裁定**——D1：先完成 M5 收口 hotfix（B2/G2/P2 + F4〔D2=A〕；补回归 → 重建 release/刷新 provenance → 复测 P2/B2/G2/5.3/11.2；11.2 按 D3 并入 hotfix release）→ 更新 D-82/AGENTS → 再正式开 M8；DEBT-55 仍归 M8-A2。D2：扩展 `tag.rs` `is_start_boundary` 接受中文全角标点并补回归测试/B5/测试包 5.3/F4 预期，作为 F4 修复随 hotfix 优先执行。D3–D5 仍按 D-83。
 
 ## 13. 实施路线与技术债
 
