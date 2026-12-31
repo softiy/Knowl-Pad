@@ -4297,6 +4297,7 @@ echo "✅ 路径封装检查通过"
 - **新登记**：DEBT-59（B2 is_leaf 覆盖，AC-TAG-01）、DEBT-60（G2 重建横幅在欢迎页不可达）、DEBT-61（IndexBadge 漏 completed 事件卡「索引中」）、DEBT-62（标签起始边界缺全角标点/夹具）、DEBT-63（builtAt 被每次开库重写）、DEBT-64（11.2 安装包/快捷方式未核验+旧安装器图标默认）。建议 B2/G2/P2 纳入 **M8 首批或独立 bugfix**，F4 口径与 11.2 复验待业主确认；修复后重建 release（刷新 provenance）并复测 P2/B2/G2/F4/11.2。
 - **测试环境修正（非产品缺陷）**：配置 seed 用 Windows 原生反斜杠（否则启动恢复新增重复 vault 行）；Node 调 Windows PowerShell 5.1 显式设 PSModulePath；webview 剪贴板哨兵由页面写（PowerShell Set-Clipboard 后 WebView2 writeText 会弹权限提示）；后台任务用 CDP Page.bringToFront 恢复焦点；虚拟化时钟 pin 4 核+重试。
 - **M8 开工前待办/裁定项**：[M8启动前任务清单-2027-01-01](../docs/history/M8启动前任务清单-2027-01-01.md)（2027-01-01 记录）——含 D1–D5 待业主裁定（M5 缺陷处置路径、F4 口径、11.2 时点、首批范围/顺序、低优先观察）、P1–P4 计划/测试资产、T1–T5 技术前置与 DoR；本表为执行台账，裁定结果回写 D-82/真源。
+- **2027-01-01 裁定（PRD D-83）**：**D3** 11.2 延后至 M8-A 首个 release candidate（M8-A 配置 installerIcon + 安装/快捷方式验收脚本；D1=A 时并入 M5 hotfix release）；**D4** D-81 范围不变，按 **M8-A（A1 基础与收口 + A2 DEBT-55 首个功能批）→ M8-B（编辑器内核）→ M8-C（可靠性与收口）** 推进，DEBT-09/25/37 与 capabilities 预检在对应批前完成；**D5** DEBT-63 仅文档澄清、G3 记为已知限制（不新增运行时改动）、测试包 2027-01-01 勘误 + A4 夹具修正 + 5.6 焦点确认在 M8-A 前完成；**D1/D2 仍待业主裁定**；**按业主指示不单独起草《M8 任务拆解与验收清单》**；新会话立即任务见任务清单 §8。
 
 ## 13. 实施路线与技术债
 
