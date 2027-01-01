@@ -17,13 +17,14 @@ const CONF_PATH = path.join(ROOT, 'src-tauri/tauri.conf.json');
 // dialog open、window destroy（关窗刷盘，P1-06）与自定义 command 的 invoke。
 // 因此不要 core:default（夹带 devtools toggle 等）、core:window:default、core:webview:default、core:path:default，
 // 更不要 opener:*：本地文件「在文件管理器中显示 / 打开附件」都由 Rust 侧自定义 Command 调 opener 插件实现。
+// 2027-01-01（M8-A1 / PRD D-81 / T3）：收窄为 3 项——移除前端无直调的 `process:allow-restart` 与
+// `shell:allow-open`（对象权限）；外链由 Rust 侧 `open_external` 白名单承接，M9 更新链路需要重启时再按 SEC-05
+// 加回并复审。当前**不允许任何对象权限声明**，且 FORBIDDEN_PERMISSIONS 双重拦截 shell:/process: 回归。
 export const ALLOWED_PRIMITIVES = [
   'core:event:default',
   'core:window:allow-destroy',
   'dialog:allow-open',
-  'process:allow-restart',
 ];
-export const ALLOWED_SHELL_URLS = ['https://**', 'mailto:**'];
 // AC-SEC-03：M7 真机 600s 探针证明 WebView2 登录组件会绕过 CDP/代理；四个 flag 缺一不可。
 export const REQUIRED_WEBVIEW2_FLAGS = [
   'msOneAuthWAM',
@@ -46,6 +47,8 @@ export const ALLOWED_TAURI_IMPORTS = [
 // 与白名单**双重**拦截：即便有人误把某权限加进白名单，命中这里仍然失败（自检会验证 opener 回归）。
 const FORBIDDEN_PERMISSIONS = [
   [/fs:allow-/, 'fs:allow-*（前端不得直接读写文件，AC-01）'],
+  [/shell:/, 'shell:*（M8-A1 收窄：已移除 shell:allow-open；外链由 Rust open_external 承接）'],
+  [/process:/, 'process:*（M8-A1 收窄：已移除 process:allow-restart；M9 更新链路按需复审加回）'],
   [/shell:allow-execute/, 'shell:allow-execute（等同 RCE 面）'],
   [/shell:allow-spawn/, 'shell:allow-spawn（等同 RCE 面）'],
   [/process:allow-exit/, 'process:allow-exit（只保留 restart）'],
@@ -92,19 +95,9 @@ export function auditCapabilities(cap, opts = {}) {
   for (const [re, label] of FORBIDDEN_PERMISSIONS) {
     if (re.test(all)) failures.push('命中禁止权限：' + label + '（' + re + '）');
   }
-  if (objects.length !== 1 || objects[0].identifier !== 'shell:allow-open') {
+  if (objects.length !== 0) {
     const got = objects.map((o) => String(o?.identifier)).join(', ') || '无';
-    failures.push('只允许一个对象权限声明 shell:allow-open，实得：' + got);
-  } else {
-    const obj = objects[0];
-    const extraKeys = Object.keys(obj).filter((k) => k !== 'identifier' && k !== 'allow');
-    if (extraKeys.length) failures.push('shell:allow-open 声明含未知字段：' + extraKeys.join(','));
-    const urls = Array.isArray(obj.allow) ? obj.allow.map((a) => a?.url) : [];
-    const want = [...ALLOWED_SHELL_URLS].sort();
-    const got = [...urls].sort();
-    if (JSON.stringify(got) !== JSON.stringify(want)) {
-      failures.push('shell:allow-open URL 白名单必须且只能是 ' + JSON.stringify(want) + '，实得：' + JSON.stringify(got));
-    }
+    failures.push('M8-A1 收窄后不允许任何对象权限声明（含 shell:allow-open），实得：' + got);
   }
   return failures;
 }
@@ -238,15 +231,16 @@ function runSelfTest(cap, conf) {
   opener.permissions.push('opener:default');
   expect('opener 回归', auditCapabilities(opener), true);
   expect('opener 即使被误加进白名单也必须失败', auditCapabilities(opener, { allowedPrimitives: [...ALLOWED_PRIMITIVES, 'opener:default'] }), true);
-  const shellObject = (c) => c.permissions.find((p) => p && typeof p === 'object' && p.identifier === 'shell:allow-open');
-  for (const badUrl of ['http://**', 'file://**', 'https://*', 'mailto:**/evil']) {
-    const widened = clone(cap);
-    shellObject(widened).allow.push({ url: badUrl });
-    expect('shell URL 放宽 ' + badUrl, auditCapabilities(widened), true);
-  }
-  const shellOnlyHttps = clone(cap);
-  shellObject(shellOnlyHttps).allow = [{ url: 'https://**' }];
-  expect('shell URL 缺 mailto', auditCapabilities(shellOnlyHttps), true);
+  // M8-A1 / T3：被移除的两个预留能力不得在未经复审的情况下加回（含对象形式）。
+  const processBack = clone(cap);
+  processBack.permissions.push('process:allow-restart');
+  expect('M8-A1 回归：process:allow-restart 不得加回', auditCapabilities(processBack), true);
+  const shellBack = clone(cap);
+  shellBack.permissions.push('shell:allow-open');
+  expect('M8-A1 回归：shell:allow-open 不得加回', auditCapabilities(shellBack), true);
+  const shellObjectBack = clone(cap);
+  shellObjectBack.permissions.push({ identifier: 'shell:allow-open', allow: [{ url: 'https://**' }, { url: 'mailto:**' }] });
+  expect('M8-A1 回归：shell 对象权限不得加回', auditCapabilities(shellObjectBack), true);
   const extraObject = clone(cap);
   extraObject.permissions.push({ identifier: 'opener:allow-open-url', allow: [{ url: 'https://**' }] });
   expect('多余对象权限（opener）', auditCapabilities(extraObject), true);

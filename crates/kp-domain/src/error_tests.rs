@@ -70,6 +70,12 @@ fn error_codes_are_stable() {
         "E_WRITE_CONFLICT"
     );
     assert_eq!(AppError::IoFailure("x".into()).code(), "E_IO_FAILURE");
+    assert_eq!(
+        AppError::FileTooLarge("附件过大：big.bin 超过单文件上限 20MB（未导入）".into()).code(),
+        "E_FILE_TOO_LARGE",
+        "PRD §5.2 / D-81 / DEBT-54：文件超限必须与 E_IO_FAILURE 分开"
+    );
+    assert_eq!(AppError::FileTooLarge("x".into()).kind(), "FileTooLarge");
     assert_eq!(AppError::DbError("x".into()).code(), "E_DB_ERROR");
 }
 

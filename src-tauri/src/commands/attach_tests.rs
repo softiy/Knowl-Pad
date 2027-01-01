@@ -165,7 +165,7 @@ fn import_rejects_oversized_source_without_writing_or_overwriting() {
         args(big.to_str().unwrap(), Some("attachments"), None),
     )
     .expect_err("超限必须拒绝");
-    assert_eq!(err.0.code(), "E_IO_FAILURE");
+    assert_eq!(err.0.code(), "E_FILE_TOO_LARGE");
     let msg = err.0.to_string();
     assert!(
         msg.contains("big.bin") && msg.contains("20MB"),
@@ -187,7 +187,7 @@ fn import_rejects_oversized_source_without_writing_or_overwriting() {
     );
     let err = attachment_import_impl(&state, args(big.to_str().unwrap(), Some("newdir"), None))
         .expect_err("超限必须拒绝");
-    assert_eq!(err.0.code(), "E_IO_FAILURE");
+    assert_eq!(err.0.code(), "E_FILE_TOO_LARGE");
     assert!(
         !vault.path().join("newdir").exists(),
         "拒绝时不得创建目标目录或落盘"
@@ -197,7 +197,7 @@ fn import_rejects_oversized_source_without_writing_or_overwriting() {
         args(big.to_str().unwrap(), Some("attachments"), Some("cancel")),
     )
     .expect_err("cancel 策略同样先拒绝超限");
-    assert_eq!(err.0.code(), "E_IO_FAILURE");
+    assert_eq!(err.0.code(), "E_FILE_TOO_LARGE");
 }
 
 /// P1-06：有界读取最多读「上限 + 1」字节；超限返回明确错误（不把超大文件整份读入）。
@@ -217,7 +217,7 @@ fn bounded_source_read_accepts_small_file_and_rejects_oversize() {
     drop(f);
     let err = crate::commands::attach_fs::read_attachment_source(&big, "big.bin")
         .expect_err("超限必须拒绝");
-    assert_eq!(err.code(), "E_IO_FAILURE");
+    assert_eq!(err.code(), "E_FILE_TOO_LARGE");
     let msg = err.to_string();
     assert!(msg.contains("big.bin") && msg.contains("20MB"), "{msg}");
 }

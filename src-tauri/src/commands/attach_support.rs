@@ -47,8 +47,11 @@ pub(super) fn resolve_target_dir(root: &Path, raw: Option<&str>) -> Result<PathB
 }
 
 /// 附件超限错误：文案明确给出上限值；调用方保证超限时尚未创建任何目标文件。
+///
+/// **DEBT-54 / D-81**：超限改用 `E_FILE_TOO_LARGE`（`AppError::FileTooLarge`），与 `E_IO_FAILURE` 分开，
+/// 前端据此提示「文件超过大小上限」；文案仍带文件名与 20MB 上限。
 pub(super) fn too_large(name: &str) -> AppError {
-    AppError::IoFailure(format!(
+    AppError::FileTooLarge(format!(
         "附件过大：{name} 超过单文件上限 {}MB（未导入）",
         MAX_ATTACHMENT_BYTES / (1024 * 1024)
     ))

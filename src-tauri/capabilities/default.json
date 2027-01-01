@@ -8,18 +8,6 @@
   "permissions": [
     "core:event:default",
     "core:window:allow-destroy",
-    "dialog:allow-open",
-    "process:allow-restart",
-    {
-      "identifier": "shell:allow-open",
-      "allow": [
-        {
-          "url": "https://**"
-        },
-        {
-          "url": "mailto:**"
-        }
-      ]
-    }
+    "dialog:allow-open"
   ]
 }
