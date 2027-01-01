@@ -32,20 +32,24 @@ pub const BLOCK_ID_INSERT_SQL: &str =
 pub const LINK_INSERT_SQL: &str =
     "INSERT INTO link (src_file_id, dst_file_id, target_ref, anchor, alias, link_kind, status, line, col) \
      VALUES (?1, NULL, ?2, ?3, ?4, ?5, 'dangling', ?6, ?7)";
-/// 写 tag 行（upsert：**display 首次写入者胜、结构字段最后一次写入者胜**）。
+/// 写 tag 行（upsert：**display 首次写入者胜；is_leaf 0 胜（AND / MIN）；depth 最后一次写入者胜**）。
 ///
-/// **为什么要分开**（2026-10-16 裁定，见 PRD 勘误 D-40①）：
+/// **为什么这样分**（2026-10-16 裁定，见 PRD 勘误 D-40①；`is_leaf` 于 2027-01-01 按 DEBT-59 / B2 修正）：
 /// - `display`（显示名）由 **AC-TAG-03 / FR-TAG-09** 定死为「**首次**出现的原文形式」⇒ 冲突时**不动它**；
-/// - `depth` / `is_leaf` 等**结构字段**必须反映**最终**层级（AC-TAG-01 的 `is_leaf` 仅最末级为真）
-///   ⇒ 冲突时照旧最后一次写入者胜。
+/// - `is_leaf` 由 **AC-TAG-01** 定为「仅最末级为真」⇒ 只要**任一**出现（或任一子孙）表明它是祖先，就必须为 0：
+///   冲突时取 `MIN(tag.is_leaf, excluded.is_leaf)`（AND 语义，0 胜）。此前「结构字段最后一次胜」会让
+///   `#项目/alpha` 之后再直接写 `#项目` 时把父标签覆写回 1，树缺「分支」徽标（DEBT-59 / B2）。
+///   **0→1 的恢复不由写路径负责**：由收尾的层级重算 `index_resolve::recount_tag_is_leaf` 在孤儿标签清理之后完成；
+/// - `depth` 由 norm 的段数唯一决定，冲突时取最后一次写入（同一 norm 的 depth 恒等，只是兜底）。
 ///
-/// 语义钉子见 `tag_write_semantics_display_first_wins_structure_last_wins` 用例。
+/// 语义钉子见 `tag_write_semantics_display_first_wins_and_is_leaf_false_wins` 用例。
 ///
-/// 全量索引对**新** norm 用 `index_write.rs` 里同语义的多行 UPSERT；这里保留单行版本，
+/// 全量索引对**新** norm 用 `index_tag_batch.rs` 里同语义的多行 UPSERT；这里保留单行版本，
 /// 用于跨 chunk 已存在行的结构字段更新（`TagBatch::update_seen_structure`）。
 pub const TAG_UPSERT_SQL: &str =
     "INSERT INTO tag (norm, display, depth, is_leaf, ref_count) VALUES (?1, ?2, ?3, ?4, 0) \
-     ON CONFLICT(norm) DO UPDATE SET depth = excluded.depth, is_leaf = excluded.is_leaf";
+     ON CONFLICT(norm) DO UPDATE SET depth = excluded.depth, \
+     is_leaf = MIN(tag.is_leaf, excluded.is_leaf)";
 /// 写 file_tag 行。
 ///
 /// `source` / `explicit` 是 2026-10-17（M5 批次 4）新增的两列（PRD §5.3.6.1、勘误 **D-40②**）：
@@ -103,6 +107,10 @@ pub const BULK_CREATE_INDEXES_SQL: &str =
 ///   它的文件还没轮到，早删会把后面还要用的标签删掉；
 /// - 增量事务收尾（`index_watch.rs`，提交前、与写入/裁决/计数同一事务）—— 增量是**单文件级**，
 ///   这一批写完后 `ref_count = 0` 的标签确实没有任何笔记再用（PRD 勘误 **D-42 候选 (a)**），删它安全。
+///
+/// 两个调用点都在**删除之后**紧接着重算 `tag.is_leaf`（`index_resolve::recount_tag_is_leaf`）：
+/// 写路径只按 AND 把 `is_leaf` 收紧为 0，只有先清掉已无引用的子标签、再按剩余层级重算，父标签才能在
+/// 最后一个子标签消失后恢复为叶子（DEBT-59 / B2）。
 pub const ORPHAN_TAGS_DELETE_SQL: &str = "DELETE FROM tag WHERE ref_count = 0 AND NOT EXISTS \
      (SELECT 1 FROM file_tag ft WHERE ft.tag_id = tag.id)";
 

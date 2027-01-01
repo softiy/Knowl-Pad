@@ -5,12 +5,16 @@
 //!
 //! 本模块在 `BATCH_SIZE` 个文件的 chunk 内先收集，再在**同一个事务**里：
 //! 1. 一次 `SELECT id, norm, depth, is_leaf … WHERE norm IN (… ≤999 个占位符)` 拿已有行；
-//! 2. 对未见过的 norm 做多行 upsert（display 取 chunk 内首次、结构字段取最后一次）；
+//! 2. 对未见过的 norm 做多行 upsert（display 取 chunk 内首次、depth 取最后一次、is_leaf 按 AND 合并 0 胜）；
 //! 3. 只对**新增** norm 补查一次 id；
 //! 4. 用 prepared `FILE_TAG_INSERT_SQL` 循环写 `file_tag`。
 //!
-//! 唯一性 / display 首次胜 / 结构字段最后胜都由上述顺序保证；原子性由调用方的
+//! 唯一性 / display 首次胜 / depth 最后胜 / **is_leaf 0 胜（AND）**都由上述顺序保证；原子性由调用方的
 //! `BEGIN IMMEDIATE … COMMIT` 保证（本模块不自己开事务）。
+//!
+//! **is_leaf 只降不升（DEBT-59 / B2）**：只要任一出现或任一子孙表明某 norm 是祖先，写入就必须保持
+//! `is_leaf = 0`（同 chunk 内按 AND 合并，跨 chunk 与已存在行走 SQL 的 `MIN`）。写路径**不会**把 0 恢复为 1；
+//! 子标签被删除/改写后父标签恢复叶子，由收尾的 `index_resolve::recount_tag_is_leaf` 在孤儿标签清理之后重算。
 //!
 //! 拆成独立文件是为了 CODE-11：`index_write.rs` 只保留按文件即时写的派生表。
 
@@ -30,7 +34,7 @@ const TAG_UPSERT_ROWS: usize = 240;
 /// 一个 chunk 内待写的标签。
 ///
 /// 只在本批事务内累积，**不跨 chunk**：这样 display 的"首次出现"仍然按全局文件顺序判定，
-/// 而结构字段（depth / is_leaf）的"最后一次胜"也能在同一批内算准。
+/// 而 is_leaf 的"0 胜"（AND）也能在同一批内算准；跨 chunk 的 0 由 SQL 的 `MIN` 保持，不会翻回 1。
 #[derive(Default)]
 pub(crate) struct TagBatch {
     /// 按 norm **首次出现**的顺序排列；多行 upsert 的顺序由此确定，tag.id 的分配顺序不变。
@@ -45,8 +49,9 @@ struct PendingTag {
     norm: String,
     /// chunk 内该 norm **首次**出现的原文大小写（display 首次胜）。
     display: String,
-    /// 最后一次出现决定的层级 / 是否最末级（结构字段最后一次胜）。
+    /// 最后一次出现决定的层级（depth 由 norm 的段数唯一决定，同 norm 恒等）。
     depth: i64,
+    /// chunk 内所有出现按 AND 合并后的"是否最末级"：任一出现/子孙表明是祖先就为 false（0 胜）。
     is_leaf: bool,
 }
 
@@ -78,10 +83,11 @@ impl TagBatch {
                     index
                 }
             };
-            // 结构字段最后一次胜；display 在首次创建时已固定，不再覆盖。
+            // depth 最后一次胜（同一 norm 恒等）；is_leaf 按 AND 合并 —— 同一 chunk 里先以祖先形态出现后，
+            // 再直接写父标签（true）也不能翻回 true（DEBT-59 / B2）。display 首次创建时已固定，不再覆盖。
             let pending = &mut self.tags[index];
             pending.depth = depth;
-            pending.is_leaf = t.is_leaf;
+            pending.is_leaf = pending.is_leaf && t.is_leaf;
             self.file_tags.push(PendingFileTag {
                 file_id,
                 tag: index,
@@ -139,7 +145,9 @@ impl TagBatch {
             .collect()
     }
 
-    /// 多行 upsert 未见过的 norm；display 取 chunk 内首次出现值，结构字段取最后一次。
+    /// 多行 upsert 未见过的 norm；display 取 chunk 内首次出现值，depth 取最后一次。
+    /// `is_leaf` 与 `TAG_UPSERT_SQL` 同语义：`MIN(tag.is_leaf, excluded.is_leaf)`（0 胜 / AND）——
+    /// 即使出现并发或重复冲突，也不会把已有的 0 改回 1。
     ///
     /// **不用 RETURNING 取回新 id**：2026-10-15 在 3000 篇上做过两轮对照，
     /// 单条 "INSERT … ON CONFLICT … RETURNING id" 让 tag 阶段 4541/4647 → 5787/5792 ms（+25%）。
@@ -160,7 +168,8 @@ impl TagBatch {
                 values.push(if t.is_leaf { 1i64 } else { 0i64 }.into());
             }
             sql.push_str(
-                " ON CONFLICT(norm) DO UPDATE SET depth = excluded.depth, is_leaf = excluded.is_leaf",
+                " ON CONFLICT(norm) DO UPDATE SET depth = excluded.depth, \
+                 is_leaf = MIN(tag.is_leaf, excluded.is_leaf)",
             );
             conn.execute(&sql, params_from_iter(values))
                 .map_err(|e| AppError::db_with("批量写入标签", &e))?;
@@ -168,7 +177,9 @@ impl TagBatch {
         Ok(())
     }
 
-    /// 已存在的 tag：只更新发生变化的结构字段（display 保持库里首次值）。
+    /// 已存在的 tag：只更新发生变化的结构字段（display 保持库里首次值）；
+    /// `is_leaf` 只按 AND 收紧（`old && pending`），**绝不把已有 0 改成 1** —— 叶子恢复由收尾的
+    /// `index_resolve::recount_tag_is_leaf` 按 tag 表层级重算，不在写路径上。
     fn update_seen_structure(
         &self,
         conn: &Connection,
@@ -180,11 +191,16 @@ impl TagBatch {
             let Some(old) = existing.get(&tag.norm) else {
                 continue;
             };
-            let leaf = if tag.is_leaf { 1i64 } else { 0i64 };
+            let leaf = if old.is_leaf != 0 && tag.is_leaf {
+                1i64
+            } else {
+                0i64
+            };
             if old.depth == tag.depth && old.is_leaf == leaf {
                 continue;
             }
-            // 复用 TAG_UPSERT_SQL：行已存在，ON CONFLICT 只更新结构字段（display 不覆盖）。
+            // 复用 TAG_UPSERT_SQL：行已存在，ON CONFLICT 只更新结构字段（display 不覆盖），
+            // 且 `is_leaf = MIN(tag.is_leaf, excluded.is_leaf)` 再兜一道 AND 语义（已有 0 不会被翻成 1）。
             let mut stmt = conn
                 .prepare_cached(index_sql::TAG_UPSERT_SQL)
                 .map_err(|e| AppError::db_with("准备更新标签结构", &e))?;

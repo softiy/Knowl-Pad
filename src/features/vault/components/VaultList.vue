@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { systemInfo } from '@core/ipc/commands';
-import { asKpError } from '@core/ipc/errors';
 import { useVaultStore } from '../stores/vault';
 import type { VaultListItem } from '../types';
 
@@ -17,20 +15,15 @@ const store = useVaultStore();
 const router = useRouter();
 const renaming = ref<{ id: number; value: string } | null>(null);
 const pendingRemove = ref<VaultListItem | null>(null);
-/** DEBT-41：降级启动会被路由守卫带到欢迎页；提示必须在这里也可见。 */
-const degradedReason = ref<string | null>(null);
 
 onMounted(async () => {
   await store.init();
-  try {
-    const info = await systemInfo();
-    if (info.globalDbDegraded === true) degradedReason.value = info.globalDbDegradedReason ?? '原因未提供';
-    // AC-VAULT-02 / FR-VAULT-08：启动恢复失败时无需用户点击，直接显示 AC 原文提示与两个操作。
-    // 不在这里读/建目录——重新定位/移除由用户显式选择（后端也绝不自动建目录）。
-    store.applyStartupFailure(info.lastVaultUnavailable);
-  } catch (err) {
-    console.warn('全局库状态读取失败（不影响主流程）', asKpError(err).message);
-  }
+  // DEBT-60：全局库重建/降级与启动失效共用 vault store 的同一次 system_info（app 会话内只取一次）。
+  // 路由 /welcome 只挂载本组件（不挂 WorkspaceLayout），所以一次性状态必须由这里消费。
+  const info = await store.checkGlobalRecovery();
+  // AC-VAULT-02 / FR-VAULT-08：启动恢复失败时无需用户点击，直接显示 AC 原文提示与两个操作。
+  // 不在这里读/建目录——重新定位/移除由用户显式选择（后端也绝不自动建目录）。
+  if (info) store.applyStartupFailure(info.lastVaultUnavailable);
 });
 
 function formatTime(ms?: number): string {
@@ -77,12 +70,23 @@ async function confirmRemove(): Promise<void> {
     <h1 class="kp-welcome__title">Knowl Pad</h1>
     <p class="kp-welcome__subtitle">本地优先的 Markdown 知识库</p>
 
-    <div v-if="degradedReason !== null" class="kp-welcome__degraded" data-testid="welcome-global-degraded" role="status">
+    <!-- FR-GLOBAL-01 / DEBT-60：与工作区同一口径的重建告知（一次性；关闭后进入工作区不再出现） -->
+    <div v-if="store.globalRecovery" class="kp-welcome__recovery" data-testid="global-recovered" role="status">
+      <p>
+        全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。
+        <span v-if="store.globalRecovery.backup">原文件已保留为「{{ store.globalRecovery.backup }}」。</span>
+      </p>
+      <button type="button" data-testid="global-recovered-dismiss" @click="store.dismissGlobalRecovery()">
+        知道了
+      </button>
+    </div>
+
+    <div v-if="store.globalDegraded !== null" class="kp-welcome__degraded" data-testid="welcome-global-degraded" role="status">
       <p>
         全局库暂时不可用，已使用默认设置启动。偏好设置与上次打开的知识库未自动恢复；请关闭占用程序后重启 Knowl Pad。
-        原因：{{ degradedReason }}
+        原因：{{ store.globalDegraded }}
       </p>
-      <button type="button" data-testid="welcome-global-degraded-dismiss" @click="degradedReason = null">知道了</button>
+      <button type="button" data-testid="welcome-global-degraded-dismiss" @click="store.dismissGlobalRecovery()">知道了</button>
     </div>
 
     <div class="kp-welcome__actions">
@@ -142,6 +146,8 @@ async function confirmRemove(): Promise<void> {
 .kp-welcome__title { margin: 0; font-size: 24px; }
 .kp-welcome__subtitle { margin: 4px 0 20px; color: #666; }
 .kp-welcome__actions { display: flex; gap: 8px; margin-bottom: 16px; }
+.kp-welcome__recovery, .kp-welcome__degraded { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 4px; font-size: 13px; }
+.kp-welcome__recovery p, .kp-welcome__degraded p { margin: 0; flex: 1; }
 .kp-welcome__error { color: #b00020; }
 .kp-welcome__path-error { margin: 8px 0; padding: 8px; background: #fff3f3; border: 1px solid #f3c2c2; border-radius: 4px; }
 .kp-welcome__list { list-style: none; margin: 0; padding: 0; }

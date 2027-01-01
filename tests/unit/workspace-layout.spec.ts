@@ -10,6 +10,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 vi.mock('@core/ipc/events', () => ({
   onIndexProgress: vi.fn(async () => () => {}),
   onIndexCompleted: vi.fn(async () => () => {}),
+  onIndexCancelled: vi.fn(async () => () => {}),
   onIndexFailed: vi.fn(async () => () => {}),
   onFsCreated: vi.fn(async () => () => {}),
   onFsModified: vi.fn(async () => () => {}),
@@ -23,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@core/ipc/commands', () => ({
   vaultCurrent: vi.fn(),
   indexStatus: vi.fn(async () => ({ indexDir: 'd', indexDb: 'db', ready: true })),
+  indexStats: vi.fn(async () => ({ files: 0, links: 0, tags: 0 })),
   fileTree: vi.fn(async () => []),
   noteRead: vi.fn(),
   noteWrite: vi.fn(),
@@ -244,6 +246,63 @@ describe('WorkspaceLayout（M2 接线）', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="rename-rewrite-dialog"]').exists()).toBe(false);
     expect(link.linkRewriteApply).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * G2 / DEBT-60：全局库恢复/降级状态归 vault store，欢迎页（/welcome 的 VaultList）与工作区共用同一次检查。
+ * 这里钉住工作区侧的两个契约：关闭后进入工作区不重复提示；applyVaultScope 只清恢复横幅、不误清降级。
+ */
+describe('WorkspaceLayout：全局库一次性告知与欢迎页共享状态（G2/DEBT-60）', () => {
+  const REBUILT = {
+    platform: 'windows', arch: 'x86_64', version: '0.1.0',
+    globalDbRebuilt: true,
+    globalDbBackup: 'global.db.corrupt-1798740347',
+    globalDbReason: 'file is not a database',
+  };
+
+  beforeEach(() => vi.resetAllMocks());
+
+  it('欢迎页已关闭重建横幅后进入工作区不再出现，且 system_info 只取一次', async () => {
+    const { systemInfo } = await import('@core/ipc/commands');
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValueOnce(REBUILT);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { useVaultStore } = await import('@features/vault');
+    const vault = useVaultStore();
+    // 欢迎页（/welcome 的 VaultList）先取到重建状态并点了「知道了」。
+    await vault.checkGlobalRecovery();
+    expect(vault.globalRecovery?.backup).toBe('global.db.corrupt-1798740347');
+    vault.dismissGlobalRecovery();
+    // 进入工作区：布局挂载会再次触发检查，但必须复用同一次结果，不得把横幅重新置位。
+    const wrapper = mount(WorkspaceLayout, {
+      global: { plugins: [pinia], stubs: { FileTree: FileTreeStub, EditorView: true, VaultList: true } },
+    });
+    openedWrappers.push(wrapper);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="global-recovered"]').exists()).toBe(false);
+    expect(vi.mocked(systemInfo)).toHaveBeenCalledTimes(1);
+  });
+
+  it('applyVaultScope 清「已重建」横幅但保留未决降级（沿用原清理语义）', async () => {
+    const { systemInfo } = await import('@core/ipc/commands');
+    vi.mocked(vaultCurrent).mockResolvedValue(null);
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      ...REBUILT, globalDbDegraded: true, globalDbDegradedReason: '数据库被占用',
+    });
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { useVaultStore } = await import('@features/vault');
+    const { useWorkspaceStore } = await import('@features/layout');
+    const vault = useVaultStore();
+    await vault.checkGlobalRecovery();
+    const workspace = useWorkspaceStore();
+    expect(workspace.globalRecovery?.backup).toBe('global.db.corrupt-1798740347');
+    expect(workspace.globalDegraded).toBe('数据库被占用');
+    await workspace.applyVaultScope(null);
+    expect(workspace.globalRecovery).toBeNull();
+    expect(workspace.globalDegraded).toBe('数据库被占用');
   });
 });
 

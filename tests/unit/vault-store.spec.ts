@@ -10,6 +10,7 @@ vi.mock('@core/ipc/commands', () => ({
   vaultRename: vi.fn(),
   vaultRegisterRemove: vi.fn(),
   vaultRelocate: vi.fn(),
+  systemInfo: vi.fn(),
   vaultClose: vi.fn(),
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
@@ -24,6 +25,7 @@ import {
   vaultRegisterRemove,
   vaultRelocate,
   vaultRename,
+  systemInfo,
 } from '@core/ipc/commands';
 import { useVaultStore } from '@features/vault/stores/vault';
 
@@ -230,5 +232,93 @@ describe('useVaultStore · AC-VAULT-02 启动失效 Vault（FR-VAULT-08）', () 
     await store.relocate(7);
     expect(vaultRelocate).toHaveBeenCalledWith(7, 'C:/moved');
     expect(store.pathError).toBeNull();
+  });
+});
+
+describe('useVaultStore · 全局库恢复/降级一次性检查（FR-GLOBAL-01、DEBT-20/41/60）', () => {
+  const REBUILT = {
+    platform: 'win32', arch: 'x86_64', version: '0.1.0',
+    globalDbRebuilt: true,
+    globalDbBackup: 'global.db.corrupt-1798740347',
+    globalDbReason: 'file is not a database',
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+    mocked.mockResolvedValue([]);
+  });
+
+  it('systemInfo 只在会话内成功取一次：并发/重复检查共享同一结果', async () => {
+    vi.mocked(systemInfo).mockResolvedValue(REBUILT);
+    const store = useVaultStore();
+    const [first, second] = await Promise.all([store.checkGlobalRecovery(), store.checkGlobalRecovery()]);
+    const third = await store.checkGlobalRecovery();
+    expect(systemInfo).toHaveBeenCalledTimes(1);
+    expect(first).toEqual(REBUILT);
+    expect(second).toEqual(REBUILT);
+    expect(third).toEqual(REBUILT);
+    expect(store.globalRecovery).toEqual({ backup: 'global.db.corrupt-1798740347', reason: 'file is not a database' });
+    expect(store.globalDegraded).toBeNull();
+  });
+
+  it('dismissGlobalRecovery 清空恢复与降级横幅；之后重复检查不会重新置位（只提示一次）', async () => {
+    vi.mocked(systemInfo).mockResolvedValue({
+      ...REBUILT, globalDbDegraded: true, globalDbDegradedReason: '数据库被占用',
+    });
+    const store = useVaultStore();
+    await store.checkGlobalRecovery();
+    expect(store.globalRecovery?.backup).toBe('global.db.corrupt-1798740347');
+    expect(store.globalDegraded).toBe('数据库被占用');
+    store.dismissGlobalRecovery();
+    expect(store.globalRecovery).toBeNull();
+    expect(store.globalDegraded).toBeNull();
+    await store.checkGlobalRecovery();
+    expect(store.globalRecovery).toBeNull();
+    expect(store.globalDegraded).toBeNull();
+    expect(systemInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('clearGlobalRecovery（applyVaultScope 清理语义）只清恢复横幅，不误清未决降级', async () => {
+    vi.mocked(systemInfo).mockResolvedValue({
+      ...REBUILT, globalDbDegraded: true, globalDbDegradedReason: '数据库被占用',
+    });
+    const store = useVaultStore();
+    await store.checkGlobalRecovery();
+    store.clearGlobalRecovery();
+    expect(store.globalRecovery).toBeNull();
+    expect(store.globalDegraded).toBe('数据库被占用');
+  });
+
+  it('检查失败不置缓存（可重试）、不抛出，并保留非空 warn（R-15）', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      vi.mocked(systemInfo).mockRejectedValueOnce({ code: 'E_DB_ERROR', message: '全局库不可用' });
+      const store = useVaultStore();
+      expect(await store.checkGlobalRecovery()).toBeNull();
+      expect(store.globalRecovery).toBeNull();
+      expect(warn).toHaveBeenCalledWith('全局库状态读取失败（不影响主流程）', '全局库不可用');
+      // 失败未置位 ⇒ 工作区稍后仍可重试并成功拿到重建信息。
+      vi.mocked(systemInfo).mockResolvedValueOnce(REBUILT);
+      expect((await store.checkGlobalRecovery())?.globalDbRebuilt).toBe(true);
+      expect(systemInfo).toHaveBeenCalledTimes(2);
+      expect(store.globalRecovery?.backup).toBe('global.db.corrupt-1798740347');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('启动失效信息只交给首个调用方：重复检查不再返回旧 lastVaultUnavailable（避免移除后重挂再提示）', async () => {
+    const failure = {
+      vaultId: 7, name: '已失效的库', absPath: 'C:/gone', reason: 'path_unavailable' as const,
+      message: '无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问',
+    };
+    vi.mocked(systemInfo).mockResolvedValue({ ...REBUILT, lastVaultUnavailable: failure });
+    const store = useVaultStore();
+    expect((await store.checkGlobalRecovery())?.lastVaultUnavailable?.vaultId).toBe(7);
+    const again = await store.checkGlobalRecovery();
+    expect(again?.lastVaultUnavailable).toBeNull();
+    expect(again?.globalDbRebuilt).toBe(true);
+    expect(systemInfo).toHaveBeenCalledTimes(1);
   });
 });

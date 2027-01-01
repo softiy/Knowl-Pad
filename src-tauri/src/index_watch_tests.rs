@@ -1051,6 +1051,23 @@ fn tag_ref_count(pool: &crate::storage::pool::DbPool, norm: &str) -> Option<i64>
     .expect("读标签行")
 }
 
+/// 某标签的 `is_leaf`（0/1）；`None` = 该 `tag` 行**不存在**。
+fn tag_is_leaf(pool: &crate::storage::pool::DbPool, norm: &str) -> Option<i64> {
+    pool.with_reader(|conn| {
+        conn.query_row(
+            "SELECT is_leaf FROM tag WHERE norm = ?1",
+            rusqlite::params![norm],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(AppError::db(&format!("读标签叶子标记：{other}"))),
+        })
+    })
+    .expect("读标签叶子标记")
+}
+
 /// `tag_tree`（标签面板的数据源）是否会列出某个标签 —— 与命令**同一条链路**：
 /// `tag_query::load_tag_rows` + `kp_domain::tag_tree::build_tree`。
 fn tag_tree_lists(pool: &crate::storage::pool::DbPool, norm: &str) -> bool {
@@ -1137,6 +1154,144 @@ fn incremental_cleanup_keeps_tag_still_referenced() {
     );
     assert!(tag_tree_lists(&pool, "共用"), "面板仍应列出它");
 }
+
+// ── B2 / DEBT-59：增量路径的 is_leaf 收紧与收尾重算 ─────────────────────────────
+
+/// **B2 / DEBT-59 增量回归（改写）**：只有子标签的文件被改写成父标签后，父标签恢复 `is_leaf=1`。
+///
+/// 初始 `a.md` 只有 `#项目/alpha` ⇒ 展开出的 `项目` 是祖先（is_leaf=0）；把 `a.md` 改成直接写 `#项目` 后
+/// 走增量路径：写路径按 AND 不会把既有的 0 翻回 1，父标签恢复叶子只能靠收尾「孤儿清理 → 重算 is_leaf」。
+#[test]
+fn b2_incremental_rewrite_child_to_parent_restores_parent_is_leaf() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    fs::write(root.join("a.md"), "#项目/alpha\n").expect("写笔记");
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    full_index(&pool, &root, |_, _| {}).expect("首次索引");
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(0),
+        "前置：项目因有子标签而是分支"
+    );
+    assert_eq!(
+        tag_is_leaf(&pool, "项目/alpha"),
+        Some(1),
+        "前置：子标签是叶子"
+    );
+
+    fs::write(root.join("a.md"), "#项目 改成直接使用父标签\n").expect("外部改写");
+    crate::index_watch::apply_changes(
+        &pool,
+        &root,
+        &[Change::Modified("a.md".to_string())],
+        |_| {},
+    )
+    .expect("增量索引");
+
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(1),
+        "最后一个子标签消失后，父标签必须恢复为叶子（is_leaf=1）"
+    );
+    assert_eq!(
+        tag_ref_count(&pool, "项目/alpha"),
+        None,
+        "不再被引用的子标签行应被孤儿清理删掉"
+    );
+    assert_eq!(
+        tag_ref_count(&pool, "项目"),
+        Some(1),
+        "父标签仍被 a.md 直接引用"
+    );
+}
+
+/// **B2 / DEBT-59 增量回归（删除）**：只有子标签的文件被删除后，另一篇直接使用的父标签恢复 `is_leaf=1`。
+#[test]
+fn b2_incremental_deleting_last_child_file_restores_parent_is_leaf() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    fs::write(root.join("a_child.md"), "#项目/alpha\n").expect("写子标签笔记");
+    fs::write(root.join("b_parent.md"), "#项目 直接使用\n").expect("写父标签笔记");
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    full_index(&pool, &root, |_, _| {}).expect("首次索引");
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(0),
+        "前置：子标签文件仍在 ⇒ 项目是分支"
+    );
+
+    fs::remove_file(root.join("a_child.md")).expect("删子标签文件");
+    crate::index_watch::apply_changes(
+        &pool,
+        &root,
+        &[Change::Removed("a_child.md".to_string())],
+        |_| {},
+    )
+    .expect("增量索引");
+
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(1),
+        "最后一个子标签随文件删除而消失，父标签恢复为叶子"
+    );
+    assert_eq!(
+        tag_ref_count(&pool, "项目/alpha"),
+        None,
+        "子标签孤儿行被清理"
+    );
+    assert_eq!(
+        tag_ref_count(&pool, "项目"),
+        Some(1),
+        "父标签仍被 b_parent.md 直接引用"
+    );
+}
+
+/// **B2 / DEBT-59 增量写入语义（逐文件 batch）**：增量每个文件一个 `TagBatch`，已存在 tag 走
+/// `update_seen_structure` —— 新增子标签要把父标签从 1 收紧为 0；之后新增的直接父标签文件不得把 0 翻回 1。
+#[test]
+fn b2_incremental_parent_child_transitions_keep_branch_flag_consistent() {
+    let dir = tempfile::tempdir().expect("临时目录");
+    let root = dir.path().to_path_buf();
+    fs::write(root.join("a_parent.md"), "#项目\n").expect("写父标签笔记");
+    let pool = crate::storage::index::open(&root).expect("建索引库");
+    full_index(&pool, &root, |_, _| {}).expect("首次索引");
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(1),
+        "前置：只有父标签时是叶子"
+    );
+
+    fs::write(root.join("b_child.md"), "#项目/alpha\n").expect("新增子标签文件");
+    crate::index_watch::apply_changes(
+        &pool,
+        &root,
+        &[Change::Created("b_child.md".to_string())],
+        |_| {},
+    )
+    .expect("增量新增子标签");
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(0),
+        "新增子标签后，已存在的父标签必须从 1 收紧为 0"
+    );
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha"), Some(1), "子标签是叶子");
+
+    fs::write(root.join("c_parent.md"), "#项目 再次直接使用\n").expect("新增直接父标签文件");
+    crate::index_watch::apply_changes(
+        &pool,
+        &root,
+        &[Change::Created("c_parent.md".to_string())],
+        |_| {},
+    )
+    .expect("增量新增父标签");
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        Some(0),
+        "后写入的直接父标签不得把已有 0 覆写为 1（子标签仍在）"
+    );
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha"), Some(1));
+}
+
 // ── M5 冒烟 5.3：运行期非 .md 文件的索引一致性（index_watch::apply_changes）──────────
 
 /// 读一个路径的 `file` 行元信息（kind, size_bytes, mtime_ms, content_hash）；不存在返回 None。

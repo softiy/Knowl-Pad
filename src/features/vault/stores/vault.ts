@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { asKpError } from '@core/ipc/errors';
 import {
+  systemInfo, type SystemInfo,
   vaultClose,
   vaultCreate,
   vaultCurrent,
@@ -12,8 +13,7 @@ import {
   vaultRegisterRemove,
   vaultRelocate,
   vaultRename,
-  type LastVaultUnavailable,
-  type VaultInfo,
+  type LastVaultUnavailable, type VaultInfo,
 } from '@core/ipc/commands';
 import type { VaultListItem } from '../types';
 
@@ -46,6 +46,15 @@ export const useVaultStore = defineStore('vault', () => {
   const error = ref<string | null>(null);
   /** AC-VAULT-02：路径失效时保留「是哪个 Vault」+ 明确提示，供「重新定位 / 从列表移除」使用 */
   const pathError = ref<{ vault: VaultListItem; message: string } | null>(null);
+  /**
+   * FR-GLOBAL-01 / DEBT-20 / DEBT-60：全局库本次启动被重建过的一次性告知。
+   * 欢迎页（/welcome）与工作区共用这里的同一次 system_info 与同一份状态，关闭后不再出现。
+   */
+  const globalRecovery = ref<{ backup: string | null; reason: string } | null>(null);
+  /** DEBT-41：启动有界等待耗尽的降级原因（非模态）。 */
+  const globalDegraded = ref<string | null>(null);
+  /** app 会话内 system_info 成功取一次（null = 尚未成功）；失败不置位，工作区可稍后重试。 */
+  let globalCached: SystemInfo | null = null; let globalPending: Promise<SystemInfo | null> | null = null;
 
   async function refresh(): Promise<void> {
     loading.value = true;
@@ -125,6 +134,40 @@ export const useVaultStore = defineStore('vault', () => {
     };
   }
 
+  /**
+   * FR-GLOBAL-01 / DEBT-41 / DEBT-60：欢迎页与工作区共用的一次性全局库状态检查。
+   *
+   * 并发调用共享同一个在途 Promise，成功后再调用直接返回缓存 —— 保证 app 会话内 system_info 只取一次；
+   * 关闭横幅只是清状态（不重置缓存），所以欢迎页点了「知道了」再进工作区不会重复提示。
+   * 失败时不置缓存，让工作区稍后仍可重试；R-15：warn 不得为空。
+   * 返回本次（或缓存的）system_info，供欢迎页继续消费 lastVaultUnavailable。
+   */
+  async function checkGlobalRecovery(): Promise<SystemInfo | null> {
+    // 启动失效是一次性的：缓存只把它交给首个调用方（欢迎页），后续重挂不得用旧失效再弹提示。
+    if (globalCached) return globalCached.lastVaultUnavailable ? { ...globalCached, lastVaultUnavailable: null } : globalCached;
+    if (globalPending) return globalPending;
+    globalPending = (async () => {
+      try {
+        const info = await systemInfo(); if (!info) throw new Error('system_info 返回为空');
+        if (info.globalDbRebuilt === true) globalRecovery.value = { backup: info.globalDbBackup ?? null, reason: info.globalDbReason ?? '' };
+        if (info.globalDbDegraded === true) globalDegraded.value = info.globalDbDegradedReason ?? '原因未提供';
+        globalCached = info; return info;
+      } catch (err) {
+        console.warn('全局库状态读取失败（不影响主流程）', asKpError(err).message);
+        return null;
+      } finally {
+        globalPending = null;
+      }
+    })();
+    return globalPending;
+  }
+
+  /** 用户关掉横幅（只提示一次）：恢复与降级一并清空。 */
+  function dismissGlobalRecovery(): void { globalRecovery.value = null; globalDegraded.value = null; }
+
+  /** 进入工作区沿用的清理语义：只清「已重建」横幅，不得误清尚未处理的降级提示。 */
+  function clearGlobalRecovery(): void { globalRecovery.value = null; }
+
   /** 新建知识库（FR-VAULT-02）。 */
   async function create(absPath?: string): Promise<boolean> {
     const target = absPath ?? (await pickDirectory());
@@ -198,6 +241,8 @@ export const useVaultStore = defineStore('vault', () => {
     loading,
     error,
     pathError,
+    globalRecovery,
+    globalDegraded,
     refresh,
     restoreCurrent,
     init,
@@ -206,6 +251,9 @@ export const useVaultStore = defineStore('vault', () => {
     create,
     closeCurrent,
     applyStartupFailure,
+    checkGlobalRecovery,
+    dismissGlobalRecovery,
+    clearGlobalRecovery,
     pin,
     rename,
     remove,

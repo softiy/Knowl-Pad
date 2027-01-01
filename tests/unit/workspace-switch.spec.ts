@@ -16,12 +16,26 @@ vi.mock('@features/vault', async () => {
     caseInsensitiveFs: boolean;
   } | null>({ root: 'C:/vaults/notes', displayName: '我的知识库', vaultId: 1, caseInsensitiveFs: true });
   const error = ref<string | null>(null);
+  // DEBT-60：workspace store 用 storeToRefs 复用全局库恢复/降级状态并转发一次性检查 ——
+  // 替身必须复刻真身的对外 API（含这两个 ref 与三个 action），否则布局挂载即抛 TypeError。
+  const globalRecovery = ref<{ backup: string | null; reason: string } | null>(null);
+  const globalDegraded = ref<string | null>(null);
   const store = reactive({
     current,
     error,
+    globalRecovery,
+    globalDegraded,
     init: vi.fn(async () => {}),
     closeCurrent: vi.fn(async () => {
       current.value = null;
+    }),
+    checkGlobalRecovery: vi.fn(async () => null),
+    dismissGlobalRecovery: vi.fn(() => {
+      globalRecovery.value = null;
+      globalDegraded.value = null;
+    }),
+    clearGlobalRecovery: vi.fn(() => {
+      globalRecovery.value = null;
     }),
   });
   return { useVaultStore: () => store };
@@ -170,11 +184,15 @@ vi.mock('@features/vault/components/VaultList.vue', () => ({ default: { template
 vi.mock('@core/ipc/commands', () => ({
   vaultStateGet: vi.fn(async () => ({ values: {} })),
   vaultStateSet: vi.fn(async () => {}),
+  // 布局里常驻的 IndexBadge 会拉取索引状态与统计；mock 不完整会把它变成「索引失败」并打 warn。
+  indexStatus: vi.fn(async () => ({ indexDir: 'd', indexDb: 'db', ready: true })),
+  indexStats: vi.fn(async () => ({ files: 0, links: 0, tags: 0 })),
   systemInfo: vi.fn(async () => ({ platform: 'windows', arch: 'x86_64', version: '0.1.0', globalDbRebuilt: false })),
 }));
 vi.mock('@core/ipc/events', () => ({
   onIndexProgress: vi.fn(async () => () => {}),
   onIndexCompleted: vi.fn(async () => () => {}),
+  onIndexCancelled: vi.fn(async () => () => {}),
   onIndexFailed: vi.fn(async () => () => {}),
 }));
 

@@ -137,8 +137,9 @@ fn ac_tag_03_case_insensitive_dedup_and_notes_listing() {
 ///
 /// 曾经的冲突：索引写入原本是"最后一次写入者胜"（`ON CONFLICT DO UPDATE SET display = excluded.display`），
 /// 三篇 `#Work`/`#work`/`#WORK` 实测得到 `WORK`，与验收原文相反。
-/// 现改为**冲突时不覆盖 display**（结构字段仍最后一次胜，见 `index_sql.rs` 的 `TAG_UPSERT_SQL`）
-/// ⇒ 首次出现的 `Work` 胜出。语义钉子见 `index_engine_tests::tag_write_semantics_display_first_wins_structure_last_wins`。
+/// 现改为**冲突时不覆盖 display**（`is_leaf` 按 AND / `MIN` 0 胜、`depth` 最后一次胜，见 `index_sql.rs`
+/// 的 `TAG_UPSERT_SQL`）⇒ 首次出现的 `Work` 胜出。语义钉子见
+/// `index_engine_tests::tag_write_semantics_display_first_wins_and_is_leaf_false_wins`。
 #[test]
 fn ac_tag_03_display_is_the_first_occurrence() {
     let (_v, state) = fixture(&[

@@ -104,7 +104,13 @@ export interface IndexStatus {
   schemaVersion?: number;
   /** 索引签名摘要前 12 位（诊断用） */
   signaturePrefix?: string;
-  /** 上次建库时间戳（毫秒） */
+  /**
+   * 上次建库时间戳（毫秒）—— **实际语义是最近一次打开索引库/写入元信息的时间**。
+   *
+   * 后端每次 open 的 bootstrap 都会重写 `built_at`（`storage/index.rs::write_meta`），所以它**不是**
+   * 「上次全量构建完成时间」，不能单独用来判断是否发生了重建（DEBT-63 / PRD D-85：仅文档澄清，
+   * 不新增运行时改动）；重建判定看启动日志、签名是否 matched 与实体统计。字段名保持兼容，不改契约。
+   */
   builtAt?: number;
   /**
    * **最近一次索引的非致命警告**（PRD §5.3.7 / 勘误 D-46；对应 SEC-03 的"超限跳过要记录警告"）。

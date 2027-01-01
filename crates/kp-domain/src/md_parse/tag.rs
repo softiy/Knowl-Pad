@@ -6,6 +6,11 @@
 //! - **MD-TAG-04**：代码块/行内代码/frontmatter 之外，`#` 后紧跟空格者为**标题**而非标签；
 //! - **MD-TAG-05**：存储保留原文大小写，`norm` 为小写（匹配与去重按 norm）；
 //! - **MD-TAG-06**：frontmatter `tags:` 同样登记，`line = -1`（无行列号）。
+//!
+//! **起始边界口径（D2=A / PRD D-84，2027-01-01）**：`#` 前必须是行首、空白，或 ASCII 标点
+//! `( , ; : ! ? ' " [ {` 与中文全角标点 `：，。；！？（）【】「」『』《》〈〉、…—～·“”‘’`。
+//! 全角字母/数字等**不是**边界（`abc#def`、`全角字母ａ#标签` 都不误判）；只放宽起始边界，
+//! 标签字符集与终止规则不变，`#123` 仍按 MD-TAG-01 拒绝。
 
 use std::ops::Range;
 
@@ -59,11 +64,49 @@ fn is_tag_char(c: char) -> bool {
 }
 
 /// 标签的起始边界：行首、空白，或常见标点（避免把 `abc#def` 当标签）。
+///
+/// **D2=A / PRD D-84**：ASCII 标点之外还接受中文全角标点（`：，。；！？（）【】「」『』《》〈〉、…—～·“”‘’`）。
+/// 只放宽起始边界：全角字母/数字不作边界，标签字符集（MD-TAG-01）与终止规则（MD-TAG-02）不变。
 fn is_start_boundary(c: char) -> bool {
     c.is_whitespace()
         || matches!(
             c,
-            '(' | ',' | ';' | ':' | '!' | '?' | '\'' | '"' | '[' | '{'
+            '(' | ','
+                | ';'
+                | ':'
+                | '!'
+                | '?'
+                | '\''
+                | '"'
+                | '['
+                | '{'
+                | '：'
+                | '，'
+                | '。'
+                | '；'
+                | '！'
+                | '？'
+                | '（'
+                | '）'
+                | '【'
+                | '】'
+                | '「'
+                | '」'
+                | '『'
+                | '』'
+                | '《'
+                | '》'
+                | '〈'
+                | '〉'
+                | '、'
+                | '…'
+                | '—'
+                | '～'
+                | '·'
+                | '“'
+                | '”'
+                | '‘'
+                | '’'
         )
 }
 
@@ -253,5 +296,70 @@ mod tests {
     #[test]
     fn hash_inside_word_is_not_a_tag() {
         assert!(tags("abc#def").is_empty(), "起始边界不足");
+    }
+
+    /// **F4 / DEBT-62（D2=A / PRD D-84）**：`标签：#移动用例` 必须入库；`#Work` 命中且 `norm = work`。
+    #[test]
+    fn f4_fullwidth_colon_recognizes_tag_and_work_norm() {
+        let t = tags("标签：#移动用例 #Work");
+        let names: Vec<&str> = t.iter().map(|x| x.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["移动用例", "Work"],
+            "全角冒号后的 `#移动用例` 与空格后的 `#Work` 都应识别"
+        );
+        assert_eq!(t[0].norm, "移动用例");
+        assert_eq!(t[1].norm, "work", "MD-TAG-05：`#Work` 的 norm 仍为小写");
+        assert!(tags("标签：#移动用例").iter().any(|x| x.name == "移动用例"));
+    }
+
+    /// D-84 列举的全角标点逐一作为起始边界：每个标点后紧跟的 `#标签` 都必须命中。
+    #[test]
+    fn f4_every_chinese_fullwidth_punctuation_is_a_start_boundary() {
+        let punctuations = [
+            '：', '，', '。', '；', '！', '？', '（', '）', '【', '】', '「', '」', '『', '』',
+            '《', '》', '〈', '〉', '、', '…', '—', '～', '·', '“', '”', '‘', '’',
+        ];
+        for p in punctuations {
+            let text = format!("前缀{p}#移动用例");
+            let t = tags(&text);
+            assert_eq!(t.len(), 1, "全角标点 {p:?} 后应识别出标签：{text:?}");
+            assert_eq!(t[0].name, "移动用例", "全角标点 {p:?} 后的标签名");
+            assert!(t[0].is_leaf, "单段标签仍是叶子");
+        }
+    }
+
+    /// 只放宽标点边界：全角字母/数字、ASCII 字母都**不是**边界；`#123` 仍按 MD-TAG-01 拒绝。
+    #[test]
+    fn f4_non_punctuation_is_not_a_boundary_and_numeric_tag_still_rejected() {
+        assert!(tags("abc#def").is_empty(), "`abc#def` 不误判");
+        assert!(
+            tags("abc#Work").is_empty(),
+            "ASCII 字母后的 `#` 不是起始边界"
+        );
+        assert!(
+            tags("全角字母ａ#标签").is_empty(),
+            "全角字母不是起始边界（`ａ` 不是标点）"
+        );
+        assert!(tags("全角数字１#标签").is_empty(), "全角数字不是起始边界");
+        assert!(tags("#123").is_empty(), "MD-TAG-01：数字开头仍拒绝");
+        assert_eq!(tags("#123abc").len(), 0, "数字开头的标签整体拒绝");
+    }
+
+    /// ASCII 边界与行首行为保持不变：`( , ; : ! ? ' " [ {`、空白、行首 `#标签`。
+    #[test]
+    fn f4_ascii_boundaries_and_line_start_unchanged() {
+        assert_eq!(tags("#标签").len(), 1, "行首 `#标签` 不变");
+        let ascii = [' ', '\t', '(', ',', ';', ':', '!', '?', '\'', '"', '[', '{'];
+        for b in ascii {
+            let text = format!("前缀{b}#x");
+            let t = tags(&text);
+            assert_eq!(t.len(), 1, "ASCII 边界 {b:?} 后应识别标签：{text:?}");
+            assert_eq!(t[0].name, "x", "ASCII 边界 {b:?} 后的标签名");
+        }
+        let names =
+            |text: &str| -> Vec<String> { tags(text).into_iter().map(|x| x.name).collect() };
+        assert_eq!(names("(#x)"), vec!["x"], "`(#x)` 的 ASCII 边界不变");
+        assert_eq!(names(":#x"), vec!["x"], "`:#x` 的 ASCII 冒号边界不变");
     }
 }
