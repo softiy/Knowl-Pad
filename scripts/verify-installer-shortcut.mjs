@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // 11.2 安装包与开始菜单快捷方式验收（D3/PRD D-83、DEBT-64）：NSIS 主验，MSI 可选。
 // 静态：setup.exe / MSI / 产品 exe / icons/icon.ico 的 sha256、32x32 图标（PS 5.1 ExtractAssociatedIcon）；
-// 动态：NSIS `/S` 安装 → 安装目录 exe sha256、开始菜单快捷方式（存在/目标/sha256/图标）、uninstaller、卸载注册项、
-//       启动窗口（可跳过）→ 卸载并核对无残留；MSI `/i ... /qn /norestart` → 安装目录/快捷方式/卸载注册项 → `/x` 清理。
+// 动态：NSIS `/S` 安装 → 安装版 exe 载荷（产品 exe + Tauri bundle-type 标记 NSS 的期望 sha256/全字节比对）、
+//       开始菜单快捷方式（存在/目标/sha256/图标）、uninstaller、卸载注册项、启动窗口 → 卸载并核对无残留；
+//       MSI `/i ... /qn /norestart` → 安装版 exe 载荷（MSI 标记）、安装目录/快捷方式/卸载注册项 → `/x` 清理。
+// 判据：产品 exe 必须恰好含 1 个 __TAURI_BUNDLE_TYPE_VAR_UNK__；NSIS/MSI 安装版与快捷方式目标必须分别精确等于
+//       把该唯一 UNK 标记替换为 NSS/MSI 后的期望载荷，且与产品 exe 仅差该 3 字节（不忽略差异、不降到只比大小）。
 // 只读系统状态；安装/卸载只针对本次运行创建的对象，绝不删除真实 %APPDATA%\com.knowlpad.desktop。
 // 结构：本文件=CLI/静态检查/摘要/证据；scripts/lib/installer-verify-runtime.mjs=PS 调用/快照/启动/清理；
 //       scripts/lib/installer-verify-phases.mjs=NSIS/MSI 阶段；scripts/lib/installer-verify-windows.ps1=PS 5.1 探测。
+//       scripts/lib/installer-verify-bundle-type.mjs=bundle-type 期望载荷纯函数与自测（--self-test）。
 // 退出码：0=本次范围内无失败（是否完整通过看 summary.acceptance11_2）；1=有检查失败或 NSIS 阶段被阻断；2=参数错误。
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -14,6 +18,7 @@ import process from 'node:process';
 import { ROOT, LOCAL_APP_DATA, PROGRAM_FILES, PROGRAM_DATA, REAL_CONFIG_DIR, PS51_EXE, KNOWN_NSIS_DEFAULT_PIXEL_SHA256, KNOWN_MSI_DEFAULT_PIXEL_SHA256, asArray, clip, samePath, createContext, extractIcons, fileInfo, snapshot, existingInstallReasons, isInstalledLocationProcess } from './lib/installer-verify-runtime.mjs';
 import { runNsisPhase, runMsiPhase } from './lib/installer-verify-phases.mjs';
 import { buildSummary } from './lib/installer-verify-report.mjs';
+import { inspectProductBundleType } from './lib/installer-verify-bundle-type.mjs';
 
 const DEFAULT_JSON = path.join(ROOT, 'target', 'verify-installer-shortcut', 'result.json');
 const DEFAULT_ICON_ICO = path.join(ROOT, 'src-tauri', 'icons', 'icon.ico');
@@ -27,18 +32,20 @@ function usage() {
     '  --setup <path>       NSIS 安装包（11.2 主验收对象）',
     '  --product-exe <path> 同提交 release 产品 exe（用于 sha256 与图标对比）',
     '可选:',
-    '  --msi <path>         同时验证 MSI（静默安装/快捷方式/卸载注册项/清理）',
+    '  --msi <path>         同时验证 MSI（静默安装/快捷方式/卸载注册项/清理）；未提供时 acceptance11_2=incomplete',
     '  --json <out.json>    证据 JSON 输出路径（默认 target/verify-installer-shortcut/result.json）',
     '  --icon-ico <path>    产品图标参照（默认 src-tauri/icons/icon.ico）',
     '  --config <path>      tauri.conf.json（默认 src-tauri/tauri.conf.json）',
     '  --timeout-ms <ms>    单次安装/卸载命令等待上限（默认 300000）',
     '  --keep-installed     保留安装与快捷方式，不做卸载验收（acceptance11_2=incomplete）',
     '  --skip-install       仅做安装包静态检查，不安装（acceptance11_2=incomplete）',
-    '  --skip-launch        跳过 NSIS 安装后的启动/窗口检查（launch 记 skipped，不冒充通过）',
+    '  --skip-launch        跳过 NSIS 安装后的启动/窗口检查（launch 记 skipped；acceptance11_2=incomplete，不冒充通过）',
     '  --help, -h           显示本帮助',
     '',
     '退出码: 0=本次范围内无失败（看 summary.acceptance11_2）；1=有检查失败或 NSIS 阶段被阻断；2=参数/用法错误。',
     '说明: 只读系统状态；安装/卸载只针对本次运行创建的对象；不删除 %APPDATA%\\com.knowlpad.desktop。',
+    '判据: 产品 exe 恰好 1 个 __TAURI_BUNDLE_TYPE_VAR_UNK__；NSIS/MSI 安装版与快捷方式目标须精确等于替换为 NSS/MSI 的期望载荷（仅差该 3 字节）。',
+    '      acceptance11_2=pass 要求静态、NSIS、MSI、清理与启动检查全部通过；bundle-type 自测: node scripts/lib/installer-verify-bundle-type.mjs --self-test',
   ].join('\n');
 }
 
@@ -74,7 +81,7 @@ function readNsisConfig(configPath) {
   } catch (err) { return { path: configPath, readable: false, error: err.message }; }
 }
 
-function staticVerdict(cfg, icons, inputs) {
+function staticVerdict(cfg, icons, inputs, bundleType) {
   const px = (x) => (x?.ok ? x.pixelSha256 : null);
   const setupHash = px(icons.setup); const productHash = px(icons['product-exe']); const icoHash = px(icons['icon-ico']); const msiHash = px(icons.msi);
   const setupIconMatchesProductExe = Boolean(setupHash && productHash && setupHash === productHash);
@@ -91,18 +98,19 @@ function staticVerdict(cfg, icons, inputs) {
   const uninstallerIconConfigured = Boolean(cfg.readable && cfg.uninstallerIcon);
   const uninstallerIconConfigOk = !uninstallerIconConfigured || samePath(resolvedUninstallerIcon, iconIco);
   const setupIconIsProductIcon = Boolean(setupIconMatchesProductExe && setupIconMatchesIconIco && productExeIconMatchesIconIco && !setupIconEqualsKnownNsisDefault);
-  const checks = { configReadable: cfg.readable, installerIconConfigured, installModeNotPerMachine, uninstallerIconConfigOk, setupIconMatchesProductExe, setupIconMatchesIconIco, productExeIconMatchesIconIco, setupIconDiffersFromKnownNsisDefault: Boolean(setupHash && !setupIconEqualsKnownNsisDefault), setupIconIsProductIcon };
+  const checks = { configReadable: cfg.readable, installerIconConfigured, installModeNotPerMachine, uninstallerIconConfigOk, productExeHasSingleTauriBundleTypeMarker: bundleType.eligible === true, setupIconMatchesProductExe, setupIconMatchesIconIco, productExeIconMatchesIconIco, setupIconDiffersFromKnownNsisDefault: Boolean(setupHash && !setupIconEqualsKnownNsisDefault), setupIconIsProductIcon };
   const config = { ...cfg, resolvedInstallerIcon, resolvedUninstallerIcon, installerIconConfigured, installModeNotPerMachine, uninstallerIconConfigured, uninstallerIconConfigOk };
   const msiIcon = { ...(icons.msi ?? { ok: false, error: '未提供 --msi 或未提取' }), matchesProductExe: msiIconMatchesProduct, equalsKnownWindowsInstallerDefault: msiIconEqualsKnownWindowsInstallerDefault, note: !inputs.msi ? '未提供 --msi' : msiIconEqualsKnownWindowsInstallerDefault ? 'Windows Installer 默认文件图标：Tauri WiX 不提供 MSI 文件图标配置；11.2 的 installerIcon 要求针对 NSIS，MSI 快捷方式图标另行核验。' : msiIconMatchesProduct ? 'MSI 文件图标与产品图标一致' : 'MSI 文件图标与产品图标及已知的 Windows Installer 默认图标均不一致，请人工复核。' };
   const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([key]) => key);
-  return { pass: failedChecks.length === 0, checks, failedChecks, config, msiIcon, icons };
+  return { pass: failedChecks.length === 0, checks, failedChecks, config, msiIcon, icons, bundleType };
 }
 
 function runStatic(ctx, inputs) {
   const iconItems = [{ id: 'setup', path: inputs.setup.path }, { id: 'product-exe', path: inputs.productExe.path }, { id: 'icon-ico', path: inputs.iconIco.path }];
   if (inputs.msi?.exists) iconItems.push({ id: 'msi', path: inputs.msi.path });
   const icons = extractIcons(ctx, 'static', '提取 setup/MSI/产品 exe/icon.ico 图标（Windows PowerShell 5.1 ExtractAssociatedIcon）', iconItems);
-  return staticVerdict(readNsisConfig(ctx.opts.config), icons, inputs);
+  const bundleType = inspectProductBundleType(readFileSync(inputs.productExe.path));
+  return staticVerdict(readNsisConfig(ctx.opts.config), icons, inputs, bundleType);
 }
 
 function finishReport(ctx, report, summary) {
@@ -117,12 +125,15 @@ function printSummary(report) {
   const legacy = report.static?.checks?.setupIconDiffersFromKnownNsisDefault === undefined ? '(未提取)' : report.static.checks.setupIconDiffersFromKnownNsisDefault ? '否' : '是';
   console.log('\n===== 11.2 安装包 / 开始菜单快捷方式验收摘要 =====');
   console.log('scope=' + s.scope + ' | acceptance11_2=' + s.acceptance11_2 + ' | pass=' + s.pass + ' | exit=' + s.exitCode);
-  console.log('产品 exe sha256: ' + (s.productExeSha256 ?? '(无)'));
+  console.log('产品 exe sha256: ' + (s.productExeSha256 ?? '(无)') + ' | bundle-type 标记: ' + (s.productBundleType?.eligible ? (s.productBundleType.marker + ' @ ' + s.productBundleType.markerOffset + ' ×' + s.productBundleType.markerOccurrences) : '不可判定'));
   console.log('setup 图标=产品图标: ' + s.setupIconIsProductIcon + ' | 等于旧 NSIS 默认图标: ' + legacy);
-  console.log('NSIS: ' + (n?.status ?? 'skipped') + (n?.reason ? '(' + n.reason + ')' : '') + ' | 安装后 exe sha256 一致: ' + (s.checks?.nsis?.installedExeSha256MatchesProduct ?? 'n/a') + ' | 卸载清理: ' + (n?.cleanup?.status ?? 'skipped'));
+  console.log('NSIS: ' + (n?.status ?? 'skipped') + (n?.reason ? '(' + n.reason + ')' : '') + ' | 载荷=期望: ' + (s.checks?.nsis?.installedExeMatchesExpectedBundlePayload ?? 'n/a') + ' | 仅差3字节: ' + (s.checks?.nsis?.installedExeDiffersFromProductOnlyByBundleType ?? 'n/a') + ' | 启动: ' + (s.checks?.nsis?.launch ?? 'skipped') + ' | 卸载清理: ' + (n?.cleanup?.status ?? 'skipped'));
   console.log('NSIS 快捷方式: ' + (s.shortcutPath ?? '(无)') + ' -> ' + (s.shortcutTarget ?? '(无)'));
-  console.log('快捷方式目标 sha256: ' + (s.shortcutTargetSha256 ?? '(无)'));
-  console.log('MSI: ' + (m?.status ?? 'skipped') + (m?.reason ? '(' + m.reason + ')' : '') + ' | 快捷方式: ' + (m?.shortcut?.path ?? '(无)') + ' | 卸载清理: ' + (m?.cleanup?.status ?? 'skipped'));
+  console.log('NSIS 安装版 raw/期望 sha256: ' + (s.installedExeRawSha256 ?? '(无)') + ' / ' + (s.installedExeExpectedBundleSha256 ?? '(无)'));
+  console.log('快捷方式目标 raw/期望 sha256: ' + (s.shortcutTargetSha256 ?? '(无)') + ' / ' + (s.shortcutTargetExpectedBundleSha256 ?? '(无)'));
+  if (s.bundleTypePatch) console.log('bundleTypePatch(NSIS): ' + s.bundleTypePatch.marker + ' -> ' + s.bundleTypePatch.expectedMarker + ' | patchOffset=' + s.bundleTypePatch.offset + ' | diffOffsets=' + JSON.stringify(s.bundleTypePatch.differingByteOffsets) + ' | onlyMarkerBytesDiffer=' + s.bundleTypePatch.onlyMarkerBytesDiffer);
+  console.log('MSI: ' + (m?.status ?? 'skipped') + (m?.reason ? '(' + m.reason + ')' : '') + ' | 载荷=期望: ' + (s.checks?.msi?.installedExeMatchesExpectedBundlePayload ?? 'n/a') + ' | 仅差3字节: ' + (s.checks?.msi?.installedExeDiffersFromProductOnlyByBundleType ?? 'n/a') + ' | 快捷方式: ' + (m?.shortcut?.path ?? '(无)') + ' | 卸载清理: ' + (m?.cleanup?.status ?? 'skipped'));
+  console.log('MSI 安装版 raw/期望 sha256: ' + (s.msiInstalledExeRawSha256 ?? '(无)') + ' / ' + (s.msiInstalledExeExpectedBundleSha256 ?? '(无)'));
   if (s.failed?.length) console.error('❌ 失败项: ' + s.failed.join('; '));
   if (s.blocked?.length) console.error('⛔ 阻断项: ' + s.blocked.join('; '));
   if (s.skipped?.length) console.log('ℹ️ 跳过/未验证: ' + s.skipped.join('; '));

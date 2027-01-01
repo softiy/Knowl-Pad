@@ -1,8 +1,28 @@
 // 11.2 安装验证阶段：NSIS（主验）与 MSI（可选）的安装、快捷方式/图标/卸载注册项核验、启动检查与清理。
-import { existsSync } from 'node:fs';
+// 安装版 exe 以“产品 exe + Tauri bundle-type 标记精确替换”的期望载荷判定（见 installer-verify-bundle-type.mjs），不忽略差异。
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { REAL_CONFIG_DIR, PRODUCT_NAME, LOCAL_APP_DATA, START_MENU_USER, MSIEXEC, BINARY_NAME, execStep, extractIcons, snapshot, waitUntil, dirExes, shortcutAt, shortcutReport, samePath, resolveIconSource, launchInstalledApp } from './installer-verify-runtime.mjs';
 import { cleanupPhase, nsisUninstallSpec } from './installer-verify-cleanup.mjs';
+import { inspectInstalledBundlePayload, inspectProductBundleType } from './installer-verify-bundle-type.mjs';
+
+function analyzePhasePayloads(res, inputs, kind, installedExe, shortcut) {
+  const productBuffer = readFileSync(inputs.productExe.path);
+  const productInfo = inspectProductBundleType(productBuffer);
+  res.productExeSha256 = productInfo.productExeSha256; res.productExeBytes = productInfo.productExeBytes;
+  res.productBundleType = { eligible: productInfo.eligible, reason: productInfo.reason, marker: productInfo.marker, markerOccurrences: productInfo.markerOccurrences, markerOffsets: productInfo.markerOffsets, markerOffset: productInfo.markerOffset ?? null, patchOffset: productInfo.patchOffset ?? null, expected: productInfo.expected ?? null };
+  const installedAnalysis = installedExe ? inspectInstalledBundlePayload(productBuffer, readFileSync(installedExe.path), kind) : null;
+  const shortcutTargetAnalysis = shortcut?.targetPath && existsSync(shortcut.targetPath) ? inspectInstalledBundlePayload(productBuffer, readFileSync(shortcut.targetPath), kind) : null;
+  res.installedExeRawSha256 = installedAnalysis?.installedExeRawSha256 ?? installedExe?.sha256 ?? null;
+  res.installedExeExpectedBundleSha256 = installedAnalysis?.expectedSha256 ?? productInfo.expected?.[kind]?.expectedSha256 ?? null;
+  res.bundleTypePatch = installedAnalysis?.bundleTypePatch ?? null;
+  if (res.shortcut?.found) {
+    res.shortcut.targetRawSha256 = res.shortcut.target?.sha256 ?? null;
+    res.shortcut.targetExpectedBundleSha256 = shortcutTargetAnalysis?.expectedSha256 ?? productInfo.expected?.[kind]?.expectedSha256 ?? null;
+    res.shortcut.bundleTypePatch = shortcutTargetAnalysis?.bundleTypePatch ?? null;
+  }
+  return { productInfo, installedAnalysis, shortcutTargetAnalysis };
+}
 
 export async function runNsisPhase(ctx, opts, inputs, staticRes, preflight, blocking) {
   const nsDir = path.join(LOCAL_APP_DATA, PRODUCT_NAME);
@@ -37,16 +57,19 @@ export async function runNsisPhase(ctx, opts, inputs, staticRes, preflight, bloc
     res.icons = nsisIcons;
     res.shortcut = shortcutReport(shortcut, expectedLnk, nsisIcons['nsis-shortcut-icon'] ?? null);
     res.shortcutIconSource = shortcutIconSource;
+    const { productInfo, installedAnalysis, shortcutTargetAnalysis } = analyzePhasePayloads(res, inputs, 'nsis', installedExe, shortcut);
     const productIconHash = staticRes.icons['product-exe']?.pixelSha256 ?? null;
     const uninstallerIconRequired = Boolean(staticRes.config.uninstallerIconConfigured);
     const checks = {
       installExitCodeOk: install.status === 'pass',
-      installedExeSha256MatchesProduct: Boolean(installedExe && installedExe.sha256 === inputs.productExe.sha256),
+      installedExeMatchesExpectedBundlePayload: installedAnalysis?.matchesExpectedBundlePayload === true,
+      installedExeDiffersFromProductOnlyByBundleType: installedAnalysis?.differsOnlyByBundleType === true,
       shortcutExists: Boolean(shortcut),
       shortcutAtExpectedPath: Boolean(shortcut && samePath(shortcut.path, expectedLnk)),
       shortcutTargetMatchesInstalledExe: Boolean(shortcut && installedExe && samePath(shortcut.targetPath, installedExe.path)),
       shortcutTargetExists: Boolean(res.shortcut.target?.exists),
-      shortcutTargetSha256MatchesProduct: Boolean(res.shortcut.target?.sha256 && res.shortcut.target.sha256 === inputs.productExe.sha256),
+      shortcutTargetMatchesExpectedBundlePayload: shortcutTargetAnalysis?.matchesExpectedBundlePayload === true,
+      shortcutTargetDiffersFromProductOnlyByBundleType: shortcutTargetAnalysis?.differsOnlyByBundleType === true,
       shortcutIconMatchesProduct: Boolean(nsisIcons['nsis-shortcut-icon']?.ok && nsisIcons['nsis-shortcut-icon'].pixelSha256 === productIconHash),
       installedExeIconMatchesProduct: Boolean(nsisIcons['nsis-installed-exe']?.ok && nsisIcons['nsis-installed-exe'].pixelSha256 === productIconHash),
       uninstallerExists: Boolean(res.uninstaller.exists),
@@ -55,17 +78,19 @@ export async function runNsisPhase(ctx, opts, inputs, staticRes, preflight, bloc
     if (uninstallerIconRequired) checks.uninstallerIconMatchesProduct = Boolean(nsisIcons['nsis-uninstaller']?.ok && nsisIcons['nsis-uninstaller'].pixelSha256 === productIconHash);
     res.checks = checks;
     state.uninstall = nsisUninstallSpec(nsDir, finalSnap);
+    const installedPayloadOk = checks.installedExeMatchesExpectedBundlePayload && checks.installedExeDiffersFromProductOnlyByBundleType;
     let launch = { status: 'skipped', reason: 'skip-launch' };
     if (!opts.skipLaunch) {
       if (!installedExe) launch = { status: 'skipped', reason: 'installed-exe-not-found' };
-      else if (!checks.installedExeSha256MatchesProduct) launch = { status: 'skipped', reason: 'installed-exe-sha-mismatch' };
+      else if (!productInfo.eligible) launch = { status: 'skipped', reason: 'installed-exe-bundle-type-ineligible' };
+      else if (!installedPayloadOk) launch = { status: 'skipped', reason: 'installed-exe-bundle-payload-mismatch' };
       else if (preflight.processes.length > 0) launch = { status: 'skipped', reason: 'other-related-process-running' };
       else { launch = await launchInstalledApp(ctx, installedExe.path); state.launchedPid = launch.processId ?? null; }
     }
     res.launch = launch;
     res.failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([key]) => key);
     if (launch.status === 'fail') res.failedChecks.push('launch');
-    if (launch.status === 'skipped' && !['skip-launch', 'installed-exe-sha-mismatch', 'installed-exe-not-found', 'other-related-process-running'].includes(launch.reason)) res.failedChecks.push('launch');
+    if (launch.status === 'skipped' && !['skip-launch', 'installed-exe-bundle-type-ineligible', 'installed-exe-bundle-payload-mismatch', 'installed-exe-not-found', 'other-related-process-running'].includes(launch.reason)) res.failedChecks.push('launch');
     res.status = res.failedChecks.length === 0 ? 'pass' : 'fail';
   } catch (err) { res.error = err.message; res.status = 'fail'; }
   finally {
@@ -111,15 +136,18 @@ export async function runMsiPhase(ctx, opts, inputs, staticRes, preflight, block
       res.icons = msiIcons;
       res.shortcut = shortcutReport(shortcut, null, msiIcons['msi-shortcut-icon'] ?? null);
       res.shortcutIconSource = shortcutIconSource;
+      const { installedAnalysis, shortcutTargetAnalysis } = analyzePhasePayloads(res, inputs, 'msi', installedExe, shortcut);
       const productIconHash = staticRes.icons['product-exe']?.pixelSha256 ?? null;
       const checks = {
         installExitCodeOk: install.status === 'pass',
         installedExeFound: Boolean(installedExe),
-        installedExeSha256MatchesProduct: Boolean(installedExe && installedExe.sha256 === inputs.productExe.sha256),
+        installedExeMatchesExpectedBundlePayload: installedAnalysis?.matchesExpectedBundlePayload === true,
+        installedExeDiffersFromProductOnlyByBundleType: installedAnalysis?.differsOnlyByBundleType === true,
         shortcutFound: Boolean(shortcut),
         shortcutTargetMatchesInstalledExe: Boolean(shortcut && installedExe && samePath(shortcut.targetPath, installedExe.path)),
         shortcutTargetExists: Boolean(res.shortcut.target?.exists),
-        shortcutTargetSha256MatchesProduct: Boolean(res.shortcut.target?.sha256 && res.shortcut.target.sha256 === inputs.productExe.sha256),
+        shortcutTargetMatchesExpectedBundlePayload: shortcutTargetAnalysis?.matchesExpectedBundlePayload === true,
+        shortcutTargetDiffersFromProductOnlyByBundleType: shortcutTargetAnalysis?.differsOnlyByBundleType === true,
         shortcutIconMatchesProduct: Boolean(msiIcons['msi-shortcut-icon']?.ok && msiIcons['msi-shortcut-icon'].pixelSha256 === productIconHash),
         installedExeIconMatchesProduct: Boolean(msiIcons['msi-installed-exe']?.ok && msiIcons['msi-installed-exe'].pixelSha256 === productIconHash),
         registryEntryFound: finalSnap.registry.length > 0,

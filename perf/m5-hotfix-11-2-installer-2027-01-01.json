@@ -1,0 +1,1613 @@
+{
+  "schemaVersion": 1,
+  "tool": "scripts/verify-installer-shortcut.mjs",
+  "generatedAt": "2027-01-01T14:19:06.175Z",
+  "args": {
+    "setup": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\nsis\\Knowl Pad_0.1.0_x64-setup.exe",
+    "msi": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+    "productExe": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\knowl-pad-product.exe",
+    "json": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01.json",
+    "iconIco": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\icons\\icon.ico",
+    "config": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\tauri.conf.json",
+    "timeoutMs": 300000,
+    "keepInstalled": false,
+    "skipInstall": false,
+    "skipLaunch": false,
+    "help": false
+  },
+  "host": {
+    "platform": "win32",
+    "node": "v26.15.1",
+    "windowsRelease": "10.0.26300",
+    "powershell51": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "user": "softi_9jht8c5",
+    "computer": "2B12",
+    "localAppData": "C:\\Users\\softi_9jht8c5\\AppData\\Local",
+    "programFiles": "C:\\Program Files",
+    "programData": "C:\\ProgramData",
+    "realConfigDir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+    "realConfigDirExistedBefore": true
+  },
+  "iconsDir": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons",
+  "inputs": {
+    "setup": {
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\nsis\\Knowl Pad_0.1.0_x64-setup.exe",
+      "exists": true,
+      "bytes": 6969891,
+      "sha256": "ad6cafa351050aba67b96f4b3d62c4e92956bc5456e36375d488ca0550602cec",
+      "mtime": "2027-01-01T14:01:17.616Z"
+    },
+    "msi": {
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+      "exists": true,
+      "bytes": 8458240,
+      "sha256": "9161ae87b60b37bc532a3a6c61869a521511a1a0fcc7308366ae0a9bf3a929f4",
+      "mtime": "2027-01-01T14:01:07.015Z"
+    },
+    "productExe": {
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\knowl-pad-product.exe",
+      "exists": true,
+      "bytes": 14866432,
+      "sha256": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+      "mtime": "2027-01-01T14:01:17.658Z"
+    },
+    "iconIco": {
+      "path": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\icons\\icon.ico",
+      "exists": true,
+      "bytes": 57802,
+      "sha256": "f17b4bbba1d00f625442b683127073d50fb775983c154adb66c4b6362ab31151",
+      "mtime": "2026-10-28T03:19:57.816Z"
+    }
+  },
+  "static": {
+    "pass": true,
+    "checks": {
+      "configReadable": true,
+      "installerIconConfigured": true,
+      "installModeNotPerMachine": true,
+      "uninstallerIconConfigOk": true,
+      "productExeHasSingleTauriBundleTypeMarker": true,
+      "setupIconMatchesProductExe": true,
+      "setupIconMatchesIconIco": true,
+      "productExeIconMatchesIconIco": true,
+      "setupIconDiffersFromKnownNsisDefault": true,
+      "setupIconIsProductIcon": true
+    },
+    "failedChecks": [],
+    "config": {
+      "path": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\tauri.conf.json",
+      "readable": true,
+      "installerIcon": "icons/icon.ico",
+      "uninstallerIcon": "icons/icon.ico",
+      "rawInstallMode": null,
+      "installMode": "currentUser (default)",
+      "startMenuFolder": null,
+      "resolvedInstallerIcon": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\icons\\icon.ico",
+      "resolvedUninstallerIcon": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\icons\\icon.ico",
+      "installerIconConfigured": true,
+      "installModeNotPerMachine": true,
+      "uninstallerIconConfigured": true,
+      "uninstallerIconConfigOk": true
+    },
+    "msiIcon": {
+      "id": "msi",
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "00ec1d9e1ac5db77d9ffad516fedf9ea74b0693ecbc7ad535d311f5f515e3150",
+      "pngSha256": "573a6654f8d5cfc6064e3c580d76a470f97c740d22cc9879b344deebefdceafa",
+      "pngBytes": 2138,
+      "matchesProductExe": false,
+      "equalsKnownWindowsInstallerDefault": false,
+      "note": "MSI 文件图标与产品图标及已知的 Windows Installer 默认图标均不一致，请人工复核。"
+    },
+    "icons": {
+      "setup": {
+        "id": "setup",
+        "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\nsis\\Knowl Pad_0.1.0_x64-setup.exe",
+        "ok": true,
+        "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\setup.png",
+        "width": 32,
+        "height": 32,
+        "stride": 128,
+        "pixelFormat": "Format32bppArgb",
+        "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+        "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+        "pngBytes": 2925
+      },
+      "product-exe": {
+        "id": "product-exe",
+        "path": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\knowl-pad-product.exe",
+        "ok": true,
+        "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\product-exe.png",
+        "width": 32,
+        "height": 32,
+        "stride": 128,
+        "pixelFormat": "Format32bppArgb",
+        "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+        "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+        "pngBytes": 2925
+      },
+      "icon-ico": {
+        "id": "icon-ico",
+        "path": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\icons\\icon.ico",
+        "ok": true,
+        "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\icon-ico.png",
+        "width": 32,
+        "height": 32,
+        "stride": 128,
+        "pixelFormat": "Format32bppArgb",
+        "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+        "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+        "pngBytes": 2925
+      },
+      "msi": {
+        "id": "msi",
+        "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+        "ok": true,
+        "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi.png",
+        "width": 32,
+        "height": 32,
+        "stride": 128,
+        "pixelFormat": "Format32bppArgb",
+        "pixelSha256": "00ec1d9e1ac5db77d9ffad516fedf9ea74b0693ecbc7ad535d311f5f515e3150",
+        "pngSha256": "573a6654f8d5cfc6064e3c580d76a470f97c740d22cc9879b344deebefdceafa",
+        "pngBytes": 2138
+      }
+    },
+    "bundleType": {
+      "eligible": true,
+      "reason": null,
+      "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+      "markerOccurrences": 1,
+      "markerOffsets": [
+        14072176
+      ],
+      "productExeSha256": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+      "productExeBytes": 14866432,
+      "markerOffset": 14072176,
+      "patchOffset": 14072200,
+      "expected": {
+        "nsis": {
+          "kind": "nsis",
+          "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+          "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+          "expectedBytes": 14866432
+        },
+        "msi": {
+          "kind": "msi",
+          "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+          "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+          "expectedBytes": 14866432
+        }
+      }
+    }
+  },
+  "icons": {
+    "setup": {
+      "id": "setup",
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\nsis\\Knowl Pad_0.1.0_x64-setup.exe",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\setup.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "product-exe": {
+      "id": "product-exe",
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\knowl-pad-product.exe",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\product-exe.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "icon-ico": {
+      "id": "icon-ico",
+      "path": "C:\\DSHpro\\Knowl_Pad\\src-tauri\\icons\\icon.ico",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\icon-ico.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "msi": {
+      "id": "msi",
+      "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "00ec1d9e1ac5db77d9ffad516fedf9ea74b0693ecbc7ad535d311f5f515e3150",
+      "pngSha256": "573a6654f8d5cfc6064e3c580d76a470f97c740d22cc9879b344deebefdceafa",
+      "pngBytes": 2138
+    },
+    "nsis-installed-exe": {
+      "id": "nsis-installed-exe",
+      "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-installed-exe.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "nsis-shortcut-icon": {
+      "id": "nsis-shortcut-icon",
+      "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-shortcut-icon.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "nsis-uninstaller": {
+      "id": "nsis-uninstaller",
+      "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-uninstaller.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "msi-installed-exe": {
+      "id": "msi-installed-exe",
+      "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi-installed-exe.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    },
+    "msi-shortcut-icon": {
+      "id": "msi-shortcut-icon",
+      "path": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon",
+      "ok": true,
+      "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi-shortcut-icon.png",
+      "width": 32,
+      "height": 32,
+      "stride": 128,
+      "pixelFormat": "Format32bppArgb",
+      "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+      "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+      "pngBytes": 2925
+    }
+  },
+  "preflight": {
+    "snapshot": {
+      "installDirs": [
+        {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "exists": false,
+          "entries": []
+        },
+        {
+          "path": "C:\\Program Files\\Knowl Pad",
+          "exists": true,
+          "entries": []
+        }
+      ],
+      "shortcuts": [],
+      "registry": [],
+      "processes": []
+    },
+    "existingInstallReasons": [],
+    "emptyResidualDirs": [
+      "C:\\Program Files\\Knowl Pad"
+    ],
+    "otherRelatedProcesses": [],
+    "realConfigDirExistedBefore": true
+  },
+  "install": {
+    "nsis": {
+      "status": "pass",
+      "reason": null,
+      "setupPath": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\nsis\\Knowl Pad_0.1.0_x64-setup.exe",
+      "installDir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+      "expectedShortcutPath": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad.lnk",
+      "installedExe": {
+        "name": "knowl-pad.exe",
+        "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+        "bytes": 14866432,
+        "sha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb"
+      },
+      "installedExes": [
+        {
+          "name": "knowl-pad.exe",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "bytes": 14866432,
+          "sha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb"
+        },
+        {
+          "name": "uninstall.exe",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe",
+          "bytes": 122618,
+          "sha256": "84916bddc937a8b85bf9ab3f86702ef0363e110fdd4ee7e0887cb98869d37afc"
+        }
+      ],
+      "shortcut": {
+        "found": true,
+        "path": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad.lnk",
+        "name": "Knowl Pad.lnk",
+        "targetPath": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+        "arguments": "",
+        "workingDirectory": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+        "iconLocation": ",0",
+        "iconSource": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+        "atExpectedPath": true,
+        "target": {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "exists": true,
+          "bytes": 14866432,
+          "sha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+          "mtime": "2027-01-01T14:01:10.000Z"
+        },
+        "icon": {
+          "id": "nsis-shortcut-icon",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-shortcut-icon.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        },
+        "targetRawSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+        "targetExpectedBundleSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+        "bundleTypePatch": {
+          "eligible": true,
+          "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+          "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+          "markerOccurrencesInProduct": 1,
+          "markerOffset": 14072176,
+          "offset": 14072200,
+          "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+          "expectedBytes": 14866432,
+          "actualSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+          "actualBytes": 14866432,
+          "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+          "actualTag": "NSS",
+          "onlyMarkerBytesDiffer": true,
+          "differingByteOffsets": [
+            14072200,
+            14072201,
+            14072202
+          ],
+          "differingByteCount": 3,
+          "differingOffsetsTruncated": false,
+          "sizeEqual": true,
+          "allOtherBytesEqual": true,
+          "actualMatchesExpectedBytes": true
+        }
+      },
+      "discoveredShortcuts": [
+        {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad.lnk",
+          "name": "Knowl Pad.lnk",
+          "targetPath": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "arguments": "",
+          "workingDirectory": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "iconLocation": ",0",
+          "description": ""
+        }
+      ],
+      "uninstaller": {
+        "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe",
+        "exists": true,
+        "sha256": "84916bddc937a8b85bf9ab3f86702ef0363e110fdd4ee7e0887cb98869d37afc"
+      },
+      "registry": [
+        {
+          "hive": "HKCU",
+          "key": "Knowl Pad",
+          "displayName": "Knowl Pad",
+          "displayVersion": "0.1.0",
+          "publisher": "knowlpad",
+          "installLocation": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\"",
+          "uninstallString": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe\"",
+          "quietUninstallString": "",
+          "displayIcon": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe\"",
+          "windowsInstaller": null
+        }
+      ],
+      "launch": {
+        "status": "pass",
+        "reason": null,
+        "exePath": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+        "processId": 16588,
+        "processFound": true,
+        "windowHandle": 8388658,
+        "windowTitle": "Knowl Pad",
+        "windowReady": true,
+        "responding": true,
+        "elapsedMs": 610,
+        "spawnError": null,
+        "killExitCode": 0,
+        "residualProcesses": []
+      },
+      "cleanup": {
+        "status": "pass",
+        "kept": false,
+        "actions": [],
+        "realConfigDir": {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+          "existedBefore": true,
+          "existsAfter": true,
+          "deletedByCleanup": false
+        },
+        "installedByUs": true,
+        "uninstallCommand": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe\" /S",
+        "uninstallExitCode": 0,
+        "uninstallStatus": "pass",
+        "cleanAfterUninstall": true,
+        "uninstallOk": true,
+        "finalResidual": {
+          "targetDir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "targetDirExists": false,
+          "targetDirEntries": [],
+          "exesInTargetDir": [],
+          "shortcuts": [],
+          "registry": [],
+          "processes": [],
+          "otherProcesses": []
+        },
+        "durationMs": 3166
+      },
+      "checks": {
+        "installExitCodeOk": true,
+        "installedExeMatchesExpectedBundlePayload": true,
+        "installedExeDiffersFromProductOnlyByBundleType": true,
+        "shortcutExists": true,
+        "shortcutAtExpectedPath": true,
+        "shortcutTargetMatchesInstalledExe": true,
+        "shortcutTargetExists": true,
+        "shortcutTargetMatchesExpectedBundlePayload": true,
+        "shortcutTargetDiffersFromProductOnlyByBundleType": true,
+        "shortcutIconMatchesProduct": true,
+        "installedExeIconMatchesProduct": true,
+        "uninstallerExists": true,
+        "registryEntryFound": true,
+        "uninstallerIconMatchesProduct": true
+      },
+      "failedChecks": [],
+      "icons": {
+        "nsis-installed-exe": {
+          "id": "nsis-installed-exe",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-installed-exe.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        },
+        "nsis-shortcut-icon": {
+          "id": "nsis-shortcut-icon",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-shortcut-icon.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        },
+        "nsis-uninstaller": {
+          "id": "nsis-uninstaller",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\nsis-uninstaller.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        }
+      },
+      "installExitCode": 0,
+      "shortcutIconSource": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+      "productExeSha256": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+      "productExeBytes": 14866432,
+      "productBundleType": {
+        "eligible": true,
+        "reason": null,
+        "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+        "markerOccurrences": 1,
+        "markerOffsets": [
+          14072176
+        ],
+        "markerOffset": 14072176,
+        "patchOffset": 14072200,
+        "expected": {
+          "nsis": {
+            "kind": "nsis",
+            "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+            "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+            "expectedBytes": 14866432
+          },
+          "msi": {
+            "kind": "msi",
+            "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+            "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+            "expectedBytes": 14866432
+          }
+        }
+      },
+      "installedExeRawSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+      "installedExeExpectedBundleSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+      "bundleTypePatch": {
+        "eligible": true,
+        "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+        "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+        "markerOccurrencesInProduct": 1,
+        "markerOffset": 14072176,
+        "offset": 14072200,
+        "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+        "expectedBytes": 14866432,
+        "actualSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+        "actualBytes": 14866432,
+        "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+        "actualTag": "NSS",
+        "onlyMarkerBytesDiffer": true,
+        "differingByteOffsets": [
+          14072200,
+          14072201,
+          14072202
+        ],
+        "differingByteCount": 3,
+        "differingOffsetsTruncated": false,
+        "sizeEqual": true,
+        "allOtherBytesEqual": true,
+        "actualMatchesExpectedBytes": true
+      }
+    },
+    "msi": {
+      "status": "pass",
+      "reason": null,
+      "msiPath": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+      "installDir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+      "installedExe": {
+        "name": "knowl-pad.exe",
+        "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+        "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+        "bytes": 14866432,
+        "sha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240"
+      },
+      "installedExes": [
+        {
+          "name": "knowl-pad.exe",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "bytes": 14866432,
+          "sha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240"
+        }
+      ],
+      "shortcut": {
+        "found": true,
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad\\Knowl Pad.lnk",
+        "name": "Knowl Pad.lnk",
+        "targetPath": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+        "arguments": "",
+        "workingDirectory": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\",
+        "iconLocation": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon,0",
+        "iconSource": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon",
+        "atExpectedPath": null,
+        "target": {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "exists": true,
+          "bytes": 14866432,
+          "sha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+          "mtime": "2027-01-01T14:01:04.000Z"
+        },
+        "icon": {
+          "id": "msi-shortcut-icon",
+          "path": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi-shortcut-icon.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        },
+        "targetRawSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+        "targetExpectedBundleSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+        "bundleTypePatch": {
+          "eligible": true,
+          "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+          "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+          "markerOccurrencesInProduct": 1,
+          "markerOffset": 14072176,
+          "offset": 14072200,
+          "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+          "expectedBytes": 14866432,
+          "actualSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+          "actualBytes": 14866432,
+          "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+          "actualTag": "MSI",
+          "onlyMarkerBytesDiffer": true,
+          "differingByteOffsets": [
+            14072200,
+            14072201,
+            14072202
+          ],
+          "differingByteCount": 3,
+          "differingOffsetsTruncated": false,
+          "sizeEqual": true,
+          "allOtherBytesEqual": true,
+          "actualMatchesExpectedBytes": true
+        }
+      },
+      "discoveredShortcuts": [
+        {
+          "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad\\Knowl Pad.lnk",
+          "name": "Knowl Pad.lnk",
+          "targetPath": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "arguments": "",
+          "workingDirectory": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\",
+          "iconLocation": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon,0",
+          "description": "Runs Knowl Pad"
+        }
+      ],
+      "registry": [
+        {
+          "hive": "HKLM",
+          "key": "{0D3F4557-0272-48B9-8E31-578BB681721B}",
+          "displayName": "Knowl Pad",
+          "displayVersion": "0.1.0",
+          "publisher": "knowlpad",
+          "installLocation": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\",
+          "uninstallString": "MsiExec.exe /X{0D3F4557-0272-48B9-8E31-578BB681721B}",
+          "quietUninstallString": "",
+          "displayIcon": "",
+          "windowsInstaller": 1
+        }
+      ],
+      "cleanup": {
+        "status": "pass",
+        "kept": false,
+        "actions": [],
+        "realConfigDir": {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+          "existedBefore": true,
+          "existsAfter": true,
+          "deletedByCleanup": false
+        },
+        "installedByUs": true,
+        "uninstallCommand": "C:\\WINDOWS\\System32\\msiexec.exe /x \"C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi\" /qn /norestart",
+        "uninstallExitCode": 0,
+        "uninstallStatus": "pass",
+        "cleanAfterUninstall": true,
+        "uninstallOk": true,
+        "finalResidual": {
+          "targetDir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "targetDirExists": false,
+          "targetDirEntries": [],
+          "exesInTargetDir": [],
+          "shortcuts": [],
+          "registry": [],
+          "processes": [],
+          "otherProcesses": []
+        },
+        "durationMs": 3122
+      },
+      "checks": {
+        "installExitCodeOk": true,
+        "installedExeFound": true,
+        "installedExeMatchesExpectedBundlePayload": true,
+        "installedExeDiffersFromProductOnlyByBundleType": true,
+        "shortcutFound": true,
+        "shortcutTargetMatchesInstalledExe": true,
+        "shortcutTargetExists": true,
+        "shortcutTargetMatchesExpectedBundlePayload": true,
+        "shortcutTargetDiffersFromProductOnlyByBundleType": true,
+        "shortcutIconMatchesProduct": true,
+        "installedExeIconMatchesProduct": true,
+        "registryEntryFound": true
+      },
+      "failedChecks": [],
+      "icons": {
+        "msi-installed-exe": {
+          "id": "msi-installed-exe",
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi-installed-exe.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        },
+        "msi-shortcut-icon": {
+          "id": "msi-shortcut-icon",
+          "path": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi-shortcut-icon.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "a9ea738a111438d2107d630ee65edd834bc4709b5bea54e71e7e06763f06a1b7",
+          "pngSha256": "cf874adbf00621705e025f455d2f8765d877f3f8a5dc19f42965d260d01dfb3a",
+          "pngBytes": 2925
+        }
+      },
+      "installExitCode": 0,
+      "shortcutIconSource": "C:\\WINDOWS\\Installer\\{0D3F4557-0272-48B9-8E31-578BB681721B}\\ProductIcon",
+      "productExeSha256": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+      "productExeBytes": 14866432,
+      "productBundleType": {
+        "eligible": true,
+        "reason": null,
+        "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+        "markerOccurrences": 1,
+        "markerOffsets": [
+          14072176
+        ],
+        "markerOffset": 14072176,
+        "patchOffset": 14072200,
+        "expected": {
+          "nsis": {
+            "kind": "nsis",
+            "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+            "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+            "expectedBytes": 14866432
+          },
+          "msi": {
+            "kind": "msi",
+            "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+            "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+            "expectedBytes": 14866432
+          }
+        }
+      },
+      "installedExeRawSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+      "installedExeExpectedBundleSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+      "bundleTypePatch": {
+        "eligible": true,
+        "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+        "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+        "markerOccurrencesInProduct": 1,
+        "markerOffset": 14072176,
+        "offset": 14072200,
+        "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+        "expectedBytes": 14866432,
+        "actualSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+        "actualBytes": 14866432,
+        "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+        "actualTag": "MSI",
+        "onlyMarkerBytesDiffer": true,
+        "differingByteOffsets": [
+          14072200,
+          14072201,
+          14072202
+        ],
+        "differingByteCount": 3,
+        "differingOffsetsTruncated": false,
+        "sizeEqual": true,
+        "allOtherBytesEqual": true,
+        "actualMatchesExpectedBytes": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "phase": "static",
+      "name": "提取 setup/MSI/产品 exe/icon.ico 图标（Windows PowerShell 5.1 ExtractAssociatedIcon）",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode icons -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-0.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-0.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "icons",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-0.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-0.json"
+      ],
+      "startedAt": "2027-01-01T14:19:06.204Z",
+      "durationMs": 487,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "icons",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "static",
+      "name": "静态检查判定（图标/配置）",
+      "command": "verify-installer-shortcut static verdict",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:06.726Z",
+      "durationMs": 0,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "checks": {
+          "configReadable": true,
+          "installerIconConfigured": true,
+          "installModeNotPerMachine": true,
+          "uninstallerIconConfigOk": true,
+          "productExeHasSingleTauriBundleTypeMarker": true,
+          "setupIconMatchesProductExe": true,
+          "setupIconMatchesIconIco": true,
+          "productExeIconMatchesIconIco": true,
+          "setupIconDiffersFromKnownNsisDefault": true,
+          "setupIconIsProductIcon": true
+        },
+        "msiIcon": {
+          "id": "msi",
+          "path": "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+          "ok": true,
+          "pngPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01-icons\\msi.png",
+          "width": 32,
+          "height": 32,
+          "stride": 128,
+          "pixelFormat": "Format32bppArgb",
+          "pixelSha256": "00ec1d9e1ac5db77d9ffad516fedf9ea74b0693ecbc7ad535d311f5f515e3150",
+          "pngSha256": "573a6654f8d5cfc6064e3c580d76a470f97c740d22cc9879b344deebefdceafa",
+          "pngBytes": 2138,
+          "matchesProductExe": false,
+          "equalsKnownWindowsInstallerDefault": false,
+          "note": "MSI 文件图标与产品图标及已知的 Windows Installer 默认图标均不一致，请人工复核。"
+        }
+      }
+    },
+    {
+      "phase": "preflight",
+      "name": "安装前状态快照（安装目录/开始菜单/卸载注册项/进程）",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-1.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-1.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-1.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-1.json"
+      ],
+      "startedAt": "2027-01-01T14:19:06.728Z",
+      "durationMs": 907,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "NSIS 静默安装（/S）",
+      "command": "\"C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\nsis\\Knowl Pad_0.1.0_x64-setup.exe\" /S",
+      "args": [
+        "/S"
+      ],
+      "startedAt": "2027-01-01T14:19:07.636Z",
+      "durationMs": 959,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "stdout": "",
+        "stderr": "",
+        "error": null,
+        "timedOut": false
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "等待 NSIS 安装完成（安装目录 exe/快捷方式/卸载注册项）",
+      "command": "powershell helper snapshot（轮询，不逐次记录）",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:08.595Z",
+      "durationMs": 960,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "timeoutMs": 60000,
+        "ok": true,
+        "polled": true
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "NSIS 安装后状态快照（exe sha256/快捷方式/卸载注册项）",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-3.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-3.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-3.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-3.json"
+      ],
+      "startedAt": "2027-01-01T14:19:09.555Z",
+      "durationMs": 1005,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "提取安装后 exe/快捷方式/uninstaller 图标",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode icons -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-4.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-4.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "icons",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-4.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-4.json"
+      ],
+      "startedAt": "2027-01-01T14:19:10.574Z",
+      "durationMs": 468,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "icons",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "关闭测试启动的安装版进程（taskkill /PID /T /F）",
+      "command": "taskkill.exe /PID 16588 /T /F",
+      "args": [
+        "/PID",
+        "16588",
+        "/T",
+        "/F"
+      ],
+      "startedAt": "2027-01-01T14:19:11.828Z",
+      "durationMs": 116,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "stdout": "�ɹ�: ����ֹ PID 20104 (���� PID 15652 �ӽ���)�Ľ��̡�\r\n�ɹ�: ����ֹ PID 14520 (���� PID 15652 �ӽ���)�Ľ��̡�\r\n�ɹ�: ����ֹ PID 13420 (���� PID 15652 �ӽ���)�Ľ��̡�\r\n�ɹ�: ����ֹ PID 10644 (���� PID 15652 �ӽ���)�Ľ��̡�\r\n�ɹ�: ����ֹ PID 15652 (���� PID 16588 �ӽ���)�Ľ��̡�\r\n�ɹ�: ����ֹ PID 16588 (���� PID 20184 �ӽ���)�Ľ��̡�",
+        "stderr": "",
+        "error": null,
+        "timedOut": false
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "启动安装后的 exe 并等待主窗口",
+      "command": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe\"",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:11.218Z",
+      "durationMs": 610,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "processFound": true,
+        "processId": 16588,
+        "windowTitle": "Knowl Pad",
+        "windowHandle": 8388658,
+        "windowReady": true,
+        "spawnError": null,
+        "killExitCode": 0,
+        "residualProcesses": [],
+        "reason": null
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "NSIS 静默卸载（uninstall.exe /S）",
+      "command": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe\" /S",
+      "args": [
+        "/S"
+      ],
+      "startedAt": "2027-01-01T14:19:12.372Z",
+      "durationMs": 541,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "stdout": "",
+        "stderr": "",
+        "error": null,
+        "timedOut": false
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "nsis 卸载后等待清理",
+      "command": "powershell helper snapshot（轮询，不逐次记录）",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:12.913Z",
+      "durationMs": 850,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "timeoutMs": 60000,
+        "ok": true,
+        "polled": true
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "nsis 卸载后状态快照",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-8.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-8.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-8.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-8.json"
+      ],
+      "startedAt": "2027-01-01T14:19:13.764Z",
+      "durationMs": 899,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "nsis 清理后最终状态快照",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-9.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-9.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-9.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-9.json"
+      ],
+      "startedAt": "2027-01-01T14:19:14.665Z",
+      "durationMs": 873,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "nsis",
+      "name": "NSIS 卸载与清理验证",
+      "command": "\"C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\uninstall.exe\" /S",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:12.372Z",
+      "durationMs": 3166,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "actions": [],
+        "finalResidual": {
+          "targetDir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "targetDirExists": false,
+          "targetDirEntries": [],
+          "exesInTargetDir": [],
+          "shortcuts": [],
+          "registry": [],
+          "processes": [],
+          "otherProcesses": []
+        },
+        "uninstallExitCode": 0,
+        "uninstallStatus": "pass",
+        "realConfigDir": {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+          "existedBefore": true,
+          "existsAfter": true,
+          "deletedByCleanup": false
+        }
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "MSI 静默安装（/i <msi> /qn /norestart）",
+      "command": "C:\\WINDOWS\\System32\\msiexec.exe /i \"C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi\" /qn /norestart",
+      "args": [
+        "/i",
+        "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+        "/qn",
+        "/norestart"
+      ],
+      "startedAt": "2027-01-01T14:19:15.539Z",
+      "durationMs": 510,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "stdout": "",
+        "stderr": "",
+        "error": null,
+        "timedOut": false
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "等待 MSI 安装完成（安装目录 exe/快捷方式/卸载注册项）",
+      "command": "powershell helper snapshot（轮询，不逐次记录）",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:16.049Z",
+      "durationMs": 987,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "timeoutMs": 60000,
+        "ok": true,
+        "polled": true
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "MSI 安装后状态快照（exe sha256/快捷方式/卸载注册项）",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-11.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-11.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-11.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-11.json"
+      ],
+      "startedAt": "2027-01-01T14:19:17.037Z",
+      "durationMs": 968,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "提取 MSI 安装后 exe/快捷方式图标",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode icons -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-12.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-12.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "icons",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-12.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-12.json"
+      ],
+      "startedAt": "2027-01-01T14:19:18.017Z",
+      "durationMs": 428,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "icons",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "MSI 静默卸载（/x <msi> /qn /norestart）",
+      "command": "C:\\WINDOWS\\System32\\msiexec.exe /x \"C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi\" /qn /norestart",
+      "args": [
+        "/x",
+        "C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi",
+        "/qn",
+        "/norestart"
+      ],
+      "startedAt": "2027-01-01T14:19:18.789Z",
+      "durationMs": 404,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "stdout": "",
+        "stderr": "",
+        "error": null,
+        "timedOut": false
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "msi 卸载后等待清理",
+      "command": "powershell helper snapshot（轮询，不逐次记录）",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:19.193Z",
+      "durationMs": 916,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "timeoutMs": 60000,
+        "ok": true,
+        "polled": true
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "msi 卸载后状态快照",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-14.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-14.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-14.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-14.json"
+      ],
+      "startedAt": "2027-01-01T14:19:20.109Z",
+      "durationMs": 903,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "msi 清理后最终状态快照",
+      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1 -Mode snapshot -RequestPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-15.json -ResultPath C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-15.json",
+      "args": [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\DSHpro\\Knowl_Pad\\scripts\\lib\\installer-verify-windows.ps1",
+        "-Mode",
+        "snapshot",
+        "-RequestPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\req-15.json",
+        "-ResultPath",
+        "C:\\Users\\SOFTI_~1\\AppData\\Local\\Temp\\kp-installer-verify-UyixJn\\res-15.json"
+      ],
+      "startedAt": "2027-01-01T14:19:21.013Z",
+      "durationMs": 897,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "mode": "snapshot",
+        "error": null,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    {
+      "phase": "msi",
+      "name": "MSI 卸载与清理验证",
+      "command": "C:\\WINDOWS\\System32\\msiexec.exe /x \"C:\\DSHpro\\Knowl_Pad\\target\\release\\bundle\\msi\\Knowl Pad_0.1.0_x64_en-US.msi\" /qn /norestart",
+      "args": [],
+      "startedAt": "2027-01-01T14:19:18.789Z",
+      "durationMs": 3122,
+      "exitCode": 0,
+      "status": "pass",
+      "detail": {
+        "actions": [],
+        "finalResidual": {
+          "targetDir": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad",
+          "targetDirExists": false,
+          "targetDirEntries": [],
+          "exesInTargetDir": [],
+          "shortcuts": [],
+          "registry": [],
+          "processes": [],
+          "otherProcesses": []
+        },
+        "uninstallExitCode": 0,
+        "uninstallStatus": "pass",
+        "realConfigDir": {
+          "path": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+          "existedBefore": true,
+          "existsAfter": true,
+          "deletedByCleanup": false
+        }
+      }
+    }
+  ],
+  "summary": {
+    "scope": "full",
+    "pass": true,
+    "acceptance11_2": "pass",
+    "exitCode": 0,
+    "setupIconIsProductIcon": true,
+    "productExeSha256": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+    "productBundleType": {
+      "eligible": true,
+      "reason": null,
+      "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+      "markerOccurrences": 1,
+      "markerOffsets": [
+        14072176
+      ],
+      "productExeSha256": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+      "productExeBytes": 14866432,
+      "markerOffset": 14072176,
+      "patchOffset": 14072200,
+      "expected": {
+        "nsis": {
+          "kind": "nsis",
+          "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+          "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+          "expectedBytes": 14866432
+        },
+        "msi": {
+          "kind": "msi",
+          "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+          "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+          "expectedBytes": 14866432
+        }
+      }
+    },
+    "shortcutPath": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad.lnk",
+    "shortcutTarget": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+    "shortcutTargetSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+    "shortcutTargetExpectedBundleSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+    "shortcutTargetBundleTypePatch": {
+      "eligible": true,
+      "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+      "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+      "markerOccurrencesInProduct": 1,
+      "markerOffset": 14072176,
+      "offset": 14072200,
+      "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+      "expectedBytes": 14866432,
+      "actualSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+      "actualBytes": 14866432,
+      "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+      "actualTag": "NSS",
+      "onlyMarkerBytesDiffer": true,
+      "differingByteOffsets": [
+        14072200,
+        14072201,
+        14072202
+      ],
+      "differingByteCount": 3,
+      "differingOffsetsTruncated": false,
+      "sizeEqual": true,
+      "allOtherBytesEqual": true,
+      "actualMatchesExpectedBytes": true
+    },
+    "installedExeRawSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+    "installedExeExpectedBundleSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+    "bundleTypePatch": {
+      "eligible": true,
+      "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+      "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+      "markerOccurrencesInProduct": 1,
+      "markerOffset": 14072176,
+      "offset": 14072200,
+      "expectedSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+      "expectedBytes": 14866432,
+      "actualSha256": "bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb",
+      "actualBytes": 14866432,
+      "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_NSS__",
+      "actualTag": "NSS",
+      "onlyMarkerBytesDiffer": true,
+      "differingByteOffsets": [
+        14072200,
+        14072201,
+        14072202
+      ],
+      "differingByteCount": 3,
+      "differingOffsetsTruncated": false,
+      "sizeEqual": true,
+      "allOtherBytesEqual": true,
+      "actualMatchesExpectedBytes": true
+    },
+    "msiShortcutPath": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Knowl Pad\\Knowl Pad.lnk",
+    "msiShortcutTarget": "C:\\Users\\softi_9jht8c5\\AppData\\Local\\Knowl Pad\\knowl-pad.exe",
+    "msiShortcutTargetRawSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+    "msiShortcutTargetExpectedBundleSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+    "msiShortcutTargetBundleTypePatch": {
+      "eligible": true,
+      "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+      "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+      "markerOccurrencesInProduct": 1,
+      "markerOffset": 14072176,
+      "offset": 14072200,
+      "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+      "expectedBytes": 14866432,
+      "actualSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+      "actualBytes": 14866432,
+      "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+      "actualTag": "MSI",
+      "onlyMarkerBytesDiffer": true,
+      "differingByteOffsets": [
+        14072200,
+        14072201,
+        14072202
+      ],
+      "differingByteCount": 3,
+      "differingOffsetsTruncated": false,
+      "sizeEqual": true,
+      "allOtherBytesEqual": true,
+      "actualMatchesExpectedBytes": true
+    },
+    "msiInstalledExeRawSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+    "msiInstalledExeExpectedBundleSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+    "msiBundleTypePatch": {
+      "eligible": true,
+      "marker": "__TAURI_BUNDLE_TYPE_VAR_UNK__",
+      "expectedMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+      "markerOccurrencesInProduct": 1,
+      "markerOffset": 14072176,
+      "offset": 14072200,
+      "expectedSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+      "expectedBytes": 14866432,
+      "actualSha256": "007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240",
+      "actualBytes": 14866432,
+      "actualMarker": "__TAURI_BUNDLE_TYPE_VAR_MSI__",
+      "actualTag": "MSI",
+      "onlyMarkerBytesDiffer": true,
+      "differingByteOffsets": [
+        14072200,
+        14072201,
+        14072202
+      ],
+      "differingByteCount": 3,
+      "differingOffsetsTruncated": false,
+      "sizeEqual": true,
+      "allOtherBytesEqual": true,
+      "actualMatchesExpectedBytes": true
+    },
+    "checks": {
+      "static": {
+        "configReadable": true,
+        "installerIconConfigured": true,
+        "installModeNotPerMachine": true,
+        "uninstallerIconConfigOk": true,
+        "productExeHasSingleTauriBundleTypeMarker": true,
+        "setupIconMatchesProductExe": true,
+        "setupIconMatchesIconIco": true,
+        "productExeIconMatchesIconIco": true,
+        "setupIconDiffersFromKnownNsisDefault": true,
+        "setupIconIsProductIcon": true
+      },
+      "nsis": {
+        "installExitCode": 0,
+        "installedExeMatchesExpectedBundlePayload": true,
+        "installedExeDiffersFromProductOnlyByBundleType": true,
+        "shortcutExists": true,
+        "shortcutAtExpectedPath": true,
+        "shortcutTargetMatchesInstalledExe": true,
+        "shortcutTargetMatchesExpectedBundlePayload": true,
+        "shortcutTargetDiffersFromProductOnlyByBundleType": true,
+        "shortcutIconMatchesProduct": true,
+        "installedExeIconMatchesProduct": true,
+        "uninstallerExists": true,
+        "uninstallerIconMatchesProduct": true,
+        "registryEntryFound": true,
+        "launch": "pass",
+        "cleanup": "pass"
+      },
+      "msi": {
+        "installExitCode": 0,
+        "installedExeMatchesExpectedBundlePayload": true,
+        "installedExeDiffersFromProductOnlyByBundleType": true,
+        "shortcutFound": true,
+        "shortcutTargetMatchesInstalledExe": true,
+        "shortcutTargetMatchesExpectedBundlePayload": true,
+        "shortcutTargetDiffersFromProductOnlyByBundleType": true,
+        "shortcutIconMatchesProduct": true,
+        "installedExeIconMatchesProduct": true,
+        "registryEntryFound": true,
+        "cleanup": "pass"
+      }
+    },
+    "failed": [],
+    "blocked": [],
+    "skipped": [],
+    "notes": [
+      "Tauri v2.11.5 bundle-type 判据：产品 exe 唯一标记 __TAURI_BUNDLE_TYPE_VAR_UNK__ 位于字节偏移 14072176（3 字节标记 patchOffset 14072200）；NSIS 期望 __TAURI_BUNDLE_TYPE_VAR_NSS__（sha256 bcd35b3e8f4696a506786b173c9ba3e57a075fa69bbb74407f26b848de278aeb），MSI 期望 __TAURI_BUNDLE_TYPE_VAR_MSI__（sha256 007ca1d6109f5a74f73e71b87b8661cea1df543aeb14ba1e4fd20d467d4b2240）；安装版/快捷方式目标须精确匹配对应期望载荷且与产品 exe 仅差该 3 字节，不忽略差异、不降为只比大小。",
+      "tauri.conf 同时配置了 uninstallerIcon（与 installerIcon 同值 icons/icon.ico）：让卸载器/卸载入口保持产品图标一致；D3 只硬性要求 installerIcon，脚本在配置了 uninstallerIcon 时一并核验 uninstall.exe 图标。"
+    ]
+  },
+  "outputPath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-11-2-installer-2027-01-01.json"
+}
