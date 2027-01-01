@@ -29,12 +29,16 @@ pub const SCHEMA_VERSION: u32 = 3;
 /// 它把解析器源码的指纹与本文件记录的基准比对，**源码变了而版本没变就直接红**。
 ///
 /// **2026-10-17（M5 批次 4）：0 → 1。** 升版的**目的**是让"既有索引"与"当前解析器"对齐：
-/// 版本号是 `IndexSignature` 的一部分，因此任何 `parser_version ≠ 1` 的索引库在**打开时**就会被
+/// 版本号是 `IndexSignature` 的一部分，因此任何 `parser_version` 与当前值不同的索引库在**打开时**就会被
 /// `ensure_index_db` 判为过期（`Inspect::Stale`）并**全量重建**（丢弃重建，技术方案 §4.4）——
 /// 这正是盖住审计 M9 缺口的那一步：在此之前它恒为 0，解析规则变了索引也不会失效。
 /// 判据：`index_tests::index_built_by_older_parser_version_is_rebuilt`（构造 `parser_version = 0` 的
 /// **真实签名**，断言被判为 `Rebuilt` 且原因里点名 `parser_version`）。
-pub const PARSER_VERSION: u32 = 1;
+///
+/// **2027-01-01（M5 收口 hotfix，DEBT-62 / F4，D2=A / PRD D-84）：1 → 2。** `md_parse/tag.rs` 的
+/// `is_start_boundary` 接受中文全角标点（`标签：#移动用例` 现在会入库）—— 属**解析规则语义**变化：
+/// 既有索引的标签数据与当前解析器不一致 ⇒ 递增版本让打开时全量重建，而不是静默停在旧解析结果上。
+pub const PARSER_VERSION: u32 = 2;
 
 /// 解析器源码指纹基准 + 与之配对的版本号（由 `parser_source_guard` 用例校验）。
 ///
@@ -42,7 +46,7 @@ pub const PARSER_VERSION: u32 = 1;
 ///   · 只改了注释/格式，规则语义没变 → 更新下面的 `PARSER_SOURCE_HASH`（保持 `PARSER_VERSION` 不变）；
 ///   · 改了任一解析规则的语义 → **两个都要改**：先 +1 `PARSER_VERSION`，再更新 `PARSER_SOURCE_HASH`。
 ///
-/// 当前基准（`5c5a2634399291db`）对应 `PARSER_VERSION = 1`。
+/// 当前基准（`906883bf10c262ea`）对应 `PARSER_VERSION = 2`。
 ///
 /// 2026-10-17（批次 4）第二次更新指纹的原因是 `Tag` 结构新增 `explicit` / `source` 两个字段
 /// （FR-TAG-03 的 `include_children` 生效 + FR-TAG-10 的来源可区分）：**解析规则（MD-TAG-*）本身没变**，
@@ -57,14 +61,17 @@ pub const PARSER_VERSION: u32 = 1;
 // 未闭合 `[[` 直接收工（DEBT-42）。**解析结果逐字段不变** —— 由 `parse_corpus_fingerprint_matches_pre_refactor_baseline`
 // （修复前采样的指纹 `4ad225ed1dad0570`）与 `wikilink_positions_match_pre_refactor_baseline`（行列号逐字段）钉住，
 // 所以仍按纪律**只更新指纹**，`PARSER_VERSION` 保持 1。
+//
+// 2027-01-01（M5 收口 hotfix，DEBT-62 / F4，D2=A / PRD D-84）：`tag.rs::is_start_boundary` 新增中文全角标点
+// 起始边界，属**解析规则语义**变化 ⇒ 按纪律把 `PARSER_VERSION` 由 1 提到 2，并同步指纹与配对版本号。
 #[allow(dead_code)]
-pub const PARSER_SOURCE_HASH: &str = "5c5a2634399291db";
+pub const PARSER_SOURCE_HASH: &str = "906883bf10c262ea";
 /// 与 `PARSER_SOURCE_HASH` **配对冻结**的版本号。
 ///
 /// 必须是**字面量**、不能写 `= PARSER_VERSION` —— 那样"版本是否变过"的条件会恒假，
 /// 护栏就永远拦住任何改动（我第一版就是这么写的，写完立刻发现）。
 #[allow(dead_code)]
-pub const PARSER_SOURCE_HASH_VERSION: u32 = 1;
+pub const PARSER_SOURCE_HASH_VERSION: u32 = 2;
 
 /// 分词器版本：M3 引入 jieba-rs 后填写其 crate 版本。
 pub const TOKENIZER_VERSION: &str = kp_domain::tokenize::TOKENIZER_VERSION;
@@ -225,6 +232,11 @@ pub(crate) fn create_schema(conn: &Connection) -> Result<(), AppError> {
 }
 
 /// 写入签名与元信息（schema_version / index_signature / vault_root / parser_version / built_at）。
+///
+/// **`built_at` 的语义（DEBT-63，仅文档澄清、不改变运行时）**：每次打开索引库的 `bootstrap` 都会调用
+/// 本函数把 `built_at` 刷新为当前时间 —— 它实为「最近一次开库/元信息写入时间」，**不是**「上次全量构建
+/// 完成时间」。诊断「重启后是否发生重建」不能只看 `built_at`/mtime，应结合启动日志（首次创建/丢弃重建/
+/// 原子切换）、`index_signature` 是否 matched 与实体统计；详见 PRD D-85 与技术方案 §13.2 `DEBT-63`。
 pub(crate) fn write_meta(conn: &Connection, signature: &IndexSignature) -> Result<(), AppError> {
     let built_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

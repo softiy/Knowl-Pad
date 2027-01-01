@@ -48,11 +48,10 @@ const STARTUP_FAILURE = {
   message: '无法访问知识库「已失效的库」，路径「C:/gone」不存在或不可访问',
 };
 
-function mountList() {
-  const pinia = createPinia();
+function mountList(pinia = createPinia()) {
   setActivePinia(pinia);
   const wrapper = mount(VaultList, { global: { plugins: [pinia] } });
-  return { wrapper, store: useVaultStore() };
+  return { wrapper, store: useVaultStore(), pinia };
 }
 
 describe('VaultList / 欢迎页（FR-VAULT-01/02/03/07/08、AC-VAULT-02）', () => {
@@ -82,6 +81,59 @@ describe('VaultList / 欢迎页（FR-VAULT-01/02/03/07/08、AC-VAULT-02）', () 
     expect(banner.text()).toContain('检查应用数据目录');
     await wrapper.find('[data-testid="welcome-global-degraded-dismiss"]').trigger('click');
     expect(wrapper.find('[data-testid="welcome-global-degraded"]').exists()).toBe(false);
+  });
+
+  it('G2/DEBT-60：全局库损坏重建后欢迎页显示重建横幅（含备份文件名、role=status），可关闭', async () => {
+    mList.mockResolvedValue([]); // 重建后注册表为空才落到 /welcome（G2 真机场景）
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0',
+      globalDbRebuilt: true,
+      globalDbBackup: 'global.db.corrupt-1798740347',
+      globalDbReason: '初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。',
+    });
+    const { wrapper, store } = mountList();
+    await flushPromises();
+    const banner = wrapper.find('[data-testid="global-recovered"]');
+    expect(banner.exists()).toBe(true);
+    expect(banner.attributes('role')).toBe('status');
+    expect(banner.text()).toContain('全局库已重建');
+    expect(banner.text()).toContain('原文件已保留为「global.db.corrupt-1798740347」');
+    expect(store.globalRecovery?.reason).toContain('初始化数据库连接失败'); // globalDbReason 同样被消费
+    await wrapper.find('[data-testid="global-recovered-dismiss"]').trigger('click');
+    expect(wrapper.find('[data-testid="global-recovered"]').exists()).toBe(false);
+  });
+
+  it('G2/DEBT-60：重建横幅只提示一次 —— 关闭后再检查/重挂同 Pinia 不重复出现，systemInfo 只取一次', async () => {
+    mList.mockResolvedValue([]);
+    vi.mocked(systemInfo).mockResolvedValueOnce({
+      platform: 'win32', arch: 'x86_64', version: '0.1.0',
+      globalDbRebuilt: true,
+      globalDbBackup: 'global.db.corrupt-1798740347',
+      globalDbReason: 'file is not a database',
+    });
+    const first = mountList();
+    await flushPromises();
+    expect(first.wrapper.find('[data-testid="global-recovered"]').exists()).toBe(true);
+    await first.wrapper.find('[data-testid="global-recovered-dismiss"]').trigger('click');
+    expect(first.wrapper.find('[data-testid="global-recovered"]').exists()).toBe(false);
+
+    // 再次检查（例如进入工作区后的检查）不得把已关闭的横幅重新置位。
+    await first.store.checkGlobalRecovery();
+    await flushPromises();
+    expect(first.wrapper.find('[data-testid="global-recovered"]').exists()).toBe(false);
+    first.wrapper.unmount();
+
+    // 同一 app 会话（同一 Pinia）重新挂载欢迎页：状态仍在缓存里，但横幅已关闭，且不再请求 system_info。
+    const second = mountList(first.pinia);
+    await flushPromises();
+    expect(second.wrapper.find('[data-testid="global-recovered"]').exists()).toBe(false);
+    expect(vi.mocked(systemInfo)).toHaveBeenCalledTimes(1);
+  });
+
+  it('G2/DEBT-60：正常启动不显示重建横幅', async () => {
+    const { wrapper } = mountList();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="global-recovered"]').exists()).toBe(false);
   });
 
   it('渲染列表项：名称、路径、最近打开时间与置顶状态', async () => {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@core/ipc/commands', () => ({
   indexStatus: vi.fn(),
+  indexStats: vi.fn(async () => ({ files: 0, links: 0, tags: 0 })),
   fileTree: vi.fn(async () => []),
   preferenceGet: vi.fn(async () => ({ values: {} })),
   preferenceSet: vi.fn(),
@@ -11,6 +12,7 @@ vi.mock('@core/ipc/commands', () => ({
 vi.mock('@core/ipc/events', () => ({
   onIndexProgress: vi.fn(async () => () => {}),
   onIndexCompleted: vi.fn(async () => () => {}),
+  onIndexCancelled: vi.fn(async () => () => {}),
   onIndexFailed: vi.fn(async () => () => {}),
 }));
 

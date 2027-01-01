@@ -1,4 +1,5 @@
-//! 链接裁决与标签计数重算（勘误 D-20：裁决属 **M3 索引阶段**，不是 M4）。
+//! 链接裁决与标签计数重算（勘误 D-20：裁决属 **M3 索引阶段**，不是 M4）；另含收尾的标签叶子标记重算
+//! （[`recount_tag_is_leaf`]，DEBT-59 / B2）。
 //!
 //! 候选来源（技术方案 §5.3.4 的三步）：`stem` → `rel_path`（含/不含 `.md`）→ `file_alias.alias`，
 //! 均**大小写不敏感**。
@@ -223,6 +224,34 @@ pub fn recount_tags(conn: &Connection) -> Result<usize, AppError> {
         .map_err(|e| AppError::db_with("重算标签引用计数", &e))?;
     Ok(n)
 }
+
+/// **收尾重算 `tag.is_leaf`**：只看 `tag` 表自身层级 —— 存在严格后代（`norm` 以「本 norm 加 `/`」开头）
+/// 则为 0（分支），否则为 1（叶子）。
+///
+/// **为什么需要（DEBT-59 / B2）**：写路径的 `is_leaf` 按 AND / `MIN` **只降不升**（任一出现或子孙表明它是
+/// 祖先就必须保持 0，保 AC-TAG-01），因此「子标签被删除/改写后父标签恢复为叶子」不能靠写入翻转，只能在
+/// **孤儿标签清理之后**按剩余层级重算。两个调用点都在收尾：全量 `index_bulk::finalize_full_index`
+/// （孤儿清理之后）与增量 `index_watch::apply_changes`（孤儿清理之后、事务提交前）。
+///
+/// **为什么用 `substr` / `length` 而不是 `LIKE`**：标签字符集允许 `_`，而 `_` 是 LIKE 的单字符通配符
+/// （`a_b/` 会误配 `axb/`），`%` 也需转义。这里比较 `substr(d.norm, 1, length(tag.norm) + 1) = tag.norm || '/'`；
+/// SQLite 的 `length` / `substr` 对 TEXT 按字符计数，是精确前缀比较。外层的
+/// `d.norm > tag.norm || '/' AND d.norm < tag.norm || '0'` 只是让 UNIQUE(norm) 索引参与范围定位
+/// （`'/'` = 0x2F 与 `'0'` = 0x30 之间没有别的字符）；正确性仍由 `substr` 等式保证。
+pub fn recount_tag_is_leaf(conn: &Connection) -> Result<usize, AppError> {
+    let n = conn
+        .execute(
+            "UPDATE tag SET is_leaf = CASE WHEN EXISTS ( \
+                 SELECT 1 FROM tag d \
+                  WHERE d.norm > tag.norm || '/' AND d.norm < tag.norm || '0' \
+                    AND substr(d.norm, 1, length(tag.norm) + 1) = tag.norm || '/') \
+             THEN 0 ELSE 1 END",
+            [],
+        )
+        .map_err(|e| AppError::db_with("重算标签叶子标记", &e))?;
+    Ok(n)
+}
+
 /// **增量裁决**：只重算受影响的链接，而不是全表。
 ///
 /// 受影响 = ① 这些文件自己的出链（`src_file_id ∈ changed`）；

@@ -10,9 +10,7 @@
  * ③ 命令面板执行体 —— 失败必须抛（7.5：面板保持打开并显示红字）。
  */
 import { computed, ref, watch } from 'vue';
-import { defineStore } from 'pinia';
-import { systemInfo } from '@core/ipc/commands';
-import { asKpError } from '@core/ipc/errors';
+import { defineStore, storeToRefs } from 'pinia';
 import { clearRenderCache } from '@core/markdown/renderer';
 import { useEditorStore } from '@features/editor';
 import { restoreEditorSession, saveEditorSession, snapshotEditorSession } from '@features/editor/stores/editorSession';
@@ -42,12 +40,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const settings = useSettingsStore();
   const vault = useVaultStore();
   const { openTrash, toggleTrash } = createTrashViewControls(graph, trash);
+  // DEBT-60：全局库恢复/降级状态与一次性检查归 vault store（欢迎页与工作区同一份），这里只做转发。
+  const { globalRecovery, globalDegraded } = storeToRefs(vault);
 
   /** 切换失败时的可见提示（R-07：宁可不切，也不静默丢内容）。 */
   const switchError = ref<string | null>(null);
-  /** FR-GLOBAL-01 / DEBT-20：全局库本次启动被重建过时的一次性告知。 */
-  const globalRecovery = ref<{ backup: string | null; reason: string } | null>(null);
-  const globalDegraded = ref<string | null>(null);
   /** 拖拽中的临时宽度（不落盘；pointerup 才写 vault_state）。 */
   const draggingWidth = ref<number | null>(null);
   /** 切 Vault 请求序号：只接受最后一次，快速来回切换时旧响应不得覆盖新库（9.6）。 */
@@ -117,22 +114,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     return watchViewport((width) => layout.applyViewport(width));
   }
 
-  /** 用户关掉「全局库已重建」横幅（只提示一次）。 */
-  function dismissGlobalRecovery(): void { globalRecovery.value = null; globalDegraded.value = null; }
+  /** 用户关掉「全局库已重建」横幅（只提示一次）：状态在 vault store，欢迎页/工作区一起清。 */
+  function dismissGlobalRecovery(): void { vault.dismissGlobalRecovery(); }
 
-  /** DEBT-20：全局库重建/DEBT-41 启动降级的一次性告知（启动早期发生，webview 就绪后主动取一次）。 */
-  async function checkGlobalRecovery(): Promise<void> {
-    try {
-      const info = await systemInfo();
-      if (info.globalDbRebuilt === true) {
-        globalRecovery.value = { backup: info.globalDbBackup ?? null, reason: info.globalDbReason ?? '' };
-      }
-      if (info.globalDbDegraded === true) globalDegraded.value = info.globalDbDegradedReason ?? '原因未提供';
-    } catch (err) {
-      // 诊断信息取不到不影响主流程；但也不静默丢错误（R-15）
-      console.warn('全局库状态读取失败（不影响主流程）', asKpError(err).message);
-    }
-  }
+  /** DEBT-20/41/60：转发到 vault store 的会话级检查；欢迎页已取过时不会再请求 system_info。 */
+  async function checkGlobalRecovery(): Promise<void> { await vault.checkGlobalRecovery(); }
 
   /**
    * 切 Vault 的作用域切换（9.5/9.6 的核心）。
@@ -149,7 +135,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (sessionTimer !== null) { clearTimeout(sessionTimer); sessionTimer = null; }
     layout.reset();
     switchError.value = null;
-    globalRecovery.value = null;
+    vault.clearGlobalRecovery(); // 沿用原清理语义：只清「已重建」横幅，未决降级不得误清
     closePanels();
     editor.closeAll();
     graph.close();

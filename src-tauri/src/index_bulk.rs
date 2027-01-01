@@ -138,7 +138,7 @@ pub(crate) fn run_full_index<F: FnMut(usize, usize), C: Fn() -> bool>(
     Ok(outcome)
 }
 
-/// 全量索引收尾：裁决 → 孤儿标签清理 → 恢复二级索引 → 清重建标记 → 显式 checkpoint。
+/// 全量索引收尾：裁决 → 孤儿标签清理 → 重算 is_leaf → 恢复二级索引 → 清重建标记 → 显式 checkpoint。
 fn finalize_full_index(pool: &DbPool, mode: IndexMode) -> Result<(), AppError> {
     // 收尾裁决（同事务；此时候选行已齐）。
     pool.with_writer(|conn| {
@@ -160,11 +160,18 @@ fn finalize_full_index(pool: &DbPool, mode: IndexMode) -> Result<(), AppError> {
         stop(t_all, Phase::Resolve);
         Ok(())
     })?;
-    // 清孤儿标签（只在未取消的收尾做；见 index_sql::ORPHAN_TAGS_DELETE_SQL 的说明）。
+    // 清孤儿标签 + 按 tag 表自身层级重算 is_leaf（只在未取消的收尾做；见 index_sql::ORPHAN_TAGS_DELETE_SQL 的说明）。
+    // 顺序不可颠倒：先删掉已无引用的标签行（例如被删除/改写的子标签），父标签才能在重算时恢复为叶子（DEBT-59 / B2）。
+    // 两条语句放在同一事务里：孤儿清理与叶子重算要么一起生效、要么都不生效。
     pool.with_writer(|conn| {
-        conn.execute(index_sql::ORPHAN_TAGS_DELETE_SQL, [])
-            .map(|_| ())
-            .map_err(|e| AppError::db_with("清理孤儿标签", &e))
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| AppError::db_with("开启标签收尾事务", &e))?;
+        tx.execute(index_sql::ORPHAN_TAGS_DELETE_SQL, [])
+            .map_err(|e| AppError::db_with("清理孤儿标签", &e))?;
+        index_resolve::recount_tag_is_leaf(&tx)?;
+        tx.commit()
+            .map_err(|e| AppError::db_with("提交标签收尾事务", &e))
     })?;
     // Force 收尾恢复被延后的二级索引（幂等）；放在清标记之前：建索引失败则下次打开仍判重建中。
     if mode == IndexMode::Force {

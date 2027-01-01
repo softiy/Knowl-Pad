@@ -536,18 +536,20 @@ fn md_wl_04_disambiguation_prefers_same_dir_then_shallower_path() {
     assert_eq!(dup, "ambiguous", "等深并列不得猜");
 }
 
-/// **标签写入的语义钉子**（2026-10-15 引入，2026-10-16 按裁定改为"两半"）：
+/// **标签写入的语义钉子**（2026-10-15 引入；2026-10-16 按裁定改为"两半"；2027-01-01 按 DEBT-59 / B2 修正 `is_leaf`）：
 ///
-/// **display 首次写入者胜、结构字段最后一次写入者胜** —— 依据分开写清楚：
+/// **display 首次写入者胜；is_leaf 0 胜（AND / MIN）；depth 最后一次写入者胜** —— 依据分开写清楚：
 /// - `display` 由 **AC-TAG-03 / FR-TAG-09** 定为「**首次**出现的原文形式」⇒ 冲突时不覆盖；
-/// - `depth` / `is_leaf` 由 **AC-TAG-01** 定为反映**最终**层级（"仅最末级为真"）⇒ 照旧最后一次胜。
+/// - `is_leaf` 由 **AC-TAG-01** 定为「仅最末级为真」⇒ 只要**任一**出现/子孙表明它是祖先就**必须为 0**，
+///   冲突时按 AND 取 0（不再"最后一次胜"—— 那会让后写的直接父标签把祖先 0 覆写回 1，B2 / DEBT-59）；
+/// - `depth` 由 norm 的段数唯一决定，冲突时最后一次写入（同一 norm 恒等）。
 ///
 /// 这条同时是**拒绝**「进程内缓存 norm→tag_id」的理由：缓存会让**结构字段**停在首次写入的形态
 /// （例如 `work` 停在 `is_leaf = 1`），与最终层级不符 ⇒ 最终行不再逐字节一致。
 ///
 /// 另覆盖：MD-TAG-03 的祖先展开、同一文件每次出现各留一行 `file_tag`。
 #[test]
-fn tag_write_semantics_display_first_wins_structure_last_wins() {
+fn tag_write_semantics_display_first_wins_and_is_leaf_false_wins() {
     let dir = tempfile::tempdir().expect("临时目录");
     let root = dir.path();
     // 索引顺序按 rel_path 升序：a.md 在前、b.md 在后。
@@ -577,7 +579,8 @@ fn tag_write_semantics_display_first_wins_structure_last_wins() {
     assert_eq!(
         tag_row("work").1,
         0,
-        "is_leaf 由**最后一次**写入决定（b.md 的 #work/子/孙 让 work 有后代）—— AC-TAG-01；缓存方案会停在首次的 1"
+        "is_leaf 0 胜（AND）：a.md 的 #Work/子 与 b.md 的 #work/子/孙 都表明 work 是祖先、有后代 —— \
+         AC-TAG-01；缓存首次的 1 会错，后写的直接父标签也不得把它翻回 1"
     );
     assert_eq!(
         tag_row("work/子").0,
@@ -600,7 +603,7 @@ fn tag_write_semantics_display_first_wins_structure_last_wins() {
 }
 
 /// **chunk 批量写标签的语义补充**：同一批里同一个 norm 以不同大小写出现多次
-/// ⇒ display 必须取**首次**出现的原文（AC-TAG-03 / FR-TAG-09），结构字段仍最后一次胜；
+/// ⇒ display 必须取**首次**出现的原文（AC-TAG-03 / FR-TAG-09），is_leaf 按 AND 合并（0 胜）；
 /// 且 `file_tag` 的行数必须与收尾 `recount_tags` 得到的 `ref_count` 一致。
 #[test]
 fn chunk_tag_batch_keeps_first_display_and_ref_count() {
@@ -632,7 +635,7 @@ fn chunk_tag_batch_keeps_first_display_and_ref_count() {
     assert_eq!(depth, 1, "work 的层级由 norm 决定");
     assert_eq!(
         is_leaf, 0,
-        "结构字段最后一次胜：c.md 的 #WORK/子 让 work 成为祖先"
+        "is_leaf 0 胜（AND）：c.md 的 #WORK/子 表明 work 是祖先，不能被 a.md 的叶子出现翻回 1"
     );
     let file_tag_rows = count(
         &pool,
@@ -654,9 +657,9 @@ fn chunk_tag_batch_keeps_first_display_and_ref_count() {
     assert_eq!(tag("work/子").3, 1, "work/子 的 ref_count 应与行数一致");
 }
 
-/// **跨 chunk 的结构字段仍最后一次胜**：第一批发 `#work`（叶子），第二批发 `#work/子`
+/// **跨 chunk 的 is_leaf 仍按 AND 收紧（0 胜）**：第一批发 `#work`（叶子），第二批发 `#work/子`
 /// 让 work 变成祖先。批量实现若只 upsert "未见过" 的 norm 而不更新已存在行的 is_leaf，
-/// 这里会停在 1 —— 该用例把这条边界钉住。
+/// 这里会停在 1 —— 该用例把这条边界钉住（1→0 由写路径收紧；0→1 只能由收尾重算决定）。
 #[test]
 fn chunk_boundary_still_updates_seen_tag_structure() {
     let dir = tempfile::tempdir().expect("临时目录");
@@ -681,9 +684,161 @@ fn chunk_boundary_still_updates_seen_tag_structure() {
     assert_eq!(display, "work", "display 仍是首次出现的原文");
     assert_eq!(
         is_leaf, 0,
-        "第二批的 #work/子 必须把已存在 work 的 is_leaf 改成 0"
+        "第二批的 #work/子 必须把已存在 work 的 is_leaf 从 1 收紧为 0（0 胜 / AND）"
     );
     assert_eq!(ref_count, 201, "work 有 200 次正文标签 + 1 次祖先行");
+}
+
+// ── B2 / DEBT-59：父标签被直接使用时 is_leaf 不得被覆写为 1 ─────────────────────────
+
+/// 建临时 Vault（按给定文件写入）+ 全量索引。
+fn indexed_vault(files: &[(&str, &str)]) -> (tempfile::TempDir, DbPool) {
+    let dir = tempfile::tempdir().expect("临时目录");
+    for (rel, content) in files {
+        write_note(dir.path(), rel, content);
+    }
+    let pool = open(dir.path()).expect("建索引库");
+    full_index(&pool, dir.path(), |_, _| {}).expect("全量索引");
+    (dir, pool)
+}
+
+/// `tag.is_leaf` 的落库值（0/1）。
+fn tag_is_leaf(pool: &DbPool, norm: &str) -> i64 {
+    pool.with_reader(|conn| {
+        conn.query_row(
+            "SELECT is_leaf FROM tag WHERE norm = ?1",
+            rusqlite::params![norm],
+            |r| r.get(0),
+        )
+        .map_err(|e| kp_domain::error::AppError::db_with("读 tag.is_leaf", &e))
+    })
+    .unwrap_or_else(|e| panic!("读 tag({norm}) 失败：{e}"))
+}
+
+/// 与 `tag_tree` 命令同一条链路建树（`load_tag_rows` + `build_tree`），断言 `parent` 是分支（is_leaf=false）、
+/// `child` 挂在 `parent` 之下，且 `child` 的树节点 is_leaf 与 `child_is_leaf` 一致 —— 即树/查询确实能看见「分支」。
+fn assert_tree_branch(pool: &DbPool, parent: &str, child: &str, child_is_leaf: bool) {
+    fn find<'a>(
+        nodes: &'a [kp_domain::tag_tree::TagNode],
+        norm: &str,
+    ) -> Option<&'a kp_domain::tag_tree::TagNode> {
+        nodes.iter().find_map(|n| {
+            if n.norm == norm {
+                Some(n)
+            } else {
+                find(&n.children, norm)
+            }
+        })
+    }
+    let rows = crate::storage::tag_query::load_tag_rows(pool).expect("读标签行");
+    let tree = kp_domain::tag_tree::build_tree(&rows);
+    let p = find(&tree, parent).unwrap_or_else(|| panic!("树里缺少父标签 {parent}"));
+    let c = find(&tree, child).unwrap_or_else(|| panic!("树里缺少子标签 {child}"));
+    assert!(
+        !p.is_leaf,
+        "树节点 {parent} 必须 is_leaf=false（有子标签 ⇒ 分支）"
+    );
+    assert_eq!(
+        c.is_leaf, child_is_leaf,
+        "树节点 {child} 的 is_leaf 必须为 {child_is_leaf}"
+    );
+    assert!(
+        p.children.iter().any(|n| n.norm == child),
+        "树里 {child} 必须挂在 {parent} 之下"
+    );
+}
+
+/// **B2 / DEBT-59（a）先子后父**：`a_child.md` 的 `#项目/alpha` 先索引，`b_parent.md` 的 `#项目` 后索引。
+///
+/// 旧语义「结构字段最后一次胜」会把 `项目` 覆写回 `is_leaf=1`，树缺「分支」徽标（违 AC-TAG-01）；
+/// 新语义按 AND / `MIN`（0 胜）合并：父标签恒为分支，子标签为叶子。
+#[test]
+fn b2_parent_stays_branch_when_child_file_is_indexed_first() {
+    let (_dir, pool) = indexed_vault(&[
+        ("a_child.md", "#项目/alpha\n"),
+        ("b_parent.md", "#项目 直接使用\n"),
+    ]);
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        0,
+        "先子后父：父标签必须仍是分支"
+    );
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha"), 1, "子标签仍是叶子");
+    assert_tree_branch(&pool, "项目", "项目/alpha", true);
+}
+
+/// **B2 / DEBT-59（b）先父后子**：`a_parent.md` 的 `#项目` 先索引，`b_child.md` 的 `#项目/alpha` 后索引。
+#[test]
+fn b2_parent_stays_branch_when_parent_file_is_indexed_first() {
+    let (_dir, pool) = indexed_vault(&[
+        ("a_parent.md", "#项目 直接使用\n"),
+        ("b_child.md", "#项目/alpha\n"),
+    ]);
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        0,
+        "先父后子：父标签被直接使用后再出现子标签，必须成为分支"
+    );
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha"), 1, "子标签仍是叶子");
+    assert_tree_branch(&pool, "项目", "项目/alpha", true);
+}
+
+/// **B2 / DEBT-59（c）同一文件 / 同一 chunk 内同时出现**：同一篇里「先子后父」与「先父后子」两种写法都覆盖，
+/// 且两棵标签树都落在同一个 chunk（这里只有 1 篇文件）。
+#[test]
+fn b2_parent_stays_branch_when_parent_and_child_share_one_file() {
+    let (_dir, pool) = indexed_vault(&[(
+        "a.md",
+        "#项目/alpha 先子后父 #项目\n#标签父 先父后子 #标签父/子\n",
+    )]);
+    assert_eq!(
+        tag_is_leaf(&pool, "项目"),
+        0,
+        "同一文件先子后父：父标签是分支"
+    );
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha"), 1);
+    assert_tree_branch(&pool, "项目", "项目/alpha", true);
+    assert_eq!(
+        tag_is_leaf(&pool, "标签父"),
+        0,
+        "同一文件先父后子：父标签是分支"
+    );
+    assert_eq!(tag_is_leaf(&pool, "标签父/子"), 1);
+    assert_tree_branch(&pool, "标签父", "标签父/子", true);
+}
+
+/// **B2 / DEBT-59 任一子孙**：直接写 `#项目` + 更深的 `#项目/alpha/前端` ⇒ 祖先链上的 `项目` 与 `项目/alpha`
+/// 都必须保持分支（is_leaf=0），只有最末级 `项目/alpha/前端` 是叶子。
+#[test]
+fn b2_direct_parent_with_deep_descendant_stays_branch() {
+    let (_dir, pool) = indexed_vault(&[
+        ("a_deep.md", "#项目/alpha/前端\n"),
+        ("z_parent.md", "#项目\n"),
+    ]);
+    assert_eq!(tag_is_leaf(&pool, "项目"), 0, "有孙辈的祖先也是分支");
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha"), 0, "中间层是分支");
+    assert_eq!(tag_is_leaf(&pool, "项目/alpha/前端"), 1, "最末级为叶子");
+    assert_tree_branch(&pool, "项目", "项目/alpha", false);
+    assert_tree_branch(&pool, "项目/alpha", "项目/alpha/前端", true);
+}
+
+/// **B2 / DEBT-59 重算的 `LIKE` 陷阱**：标签允许 `_`，而 `_` 在 `LIKE` 里是单字符通配符。
+/// `a_b` 与 `axb/子` 并存时 `a_b` 没有任何后代，必须仍是叶子 —— `LIKE 'a_b/%'` 会误配 `axb/子`。
+/// `recount_tag_is_leaf` 用 `substr` / `length` 做精确前缀比较，本用例把这条边界钉住。
+#[test]
+fn b2_is_leaf_recount_does_not_treat_underscore_as_like_wildcard() {
+    let (_dir, pool) = indexed_vault(&[("a.md", "#axb/子\n#a_b\n")]);
+    assert_eq!(
+        tag_is_leaf(&pool, "a_b"),
+        1,
+        "`_` 不是通配符：a_b 没有 `a_b/...` 后代，必须仍是叶子"
+    );
+    assert_eq!(tag_is_leaf(&pool, "axb"), 0, "axb 有子标签 axb/子");
+    assert_eq!(tag_is_leaf(&pool, "axb/子"), 1, "axb/子 是叶子");
+    // 真正的 `a_b` 后代出现时，`a_b` 才应是分支（证明上面的 1 不是把 a_b 当成了别的标签）。
+    let (_dir2, pool2) = indexed_vault(&[("a.md", "#a_b/子\n")]);
+    assert_eq!(tag_is_leaf(&pool2, "a_b"), 0, "a_b/子 是 a_b 的严格后代");
+    assert_eq!(tag_is_leaf(&pool2, "a_b/子"), 1);
 }
 
 /// **D-41：重建收尾清理孤儿 tag 行**（没有任何 `file_tag` 引用的 `tag` 行）。
