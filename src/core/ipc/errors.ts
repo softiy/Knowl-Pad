@@ -17,6 +17,14 @@ export const E_SEARCH_SYNTAX = 'E_SEARCH_SYNTAX';
  */
 export const E_SEARCH_TOO_BROAD = 'E_SEARCH_TOO_BROAD';
 
+/**
+ * 文件超过大小上限（PRD §5.2 / D-81 / DEBT-54）。
+ *
+ * 附件导入/粘贴超过单文件 20MB 上限时由 `AppError::FileTooLarge` 映射而来；前端据此给出
+ * 「超过上限」的专用提示（消息含文件名与上限），不再与笼统的 `E_IO_FAILURE` 混用。
+ */
+export const E_FILE_TOO_LARGE = 'E_FILE_TOO_LARGE';
+
 /** 是否搜索语法错误（把错误码收敛到一处，调用点不再手写字符串）。 */
 export function isSearchSyntaxError(err: unknown): boolean {
   return asKpError(err).code === E_SEARCH_SYNTAX;

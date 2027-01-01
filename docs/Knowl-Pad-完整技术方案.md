@@ -8,7 +8,7 @@
 | 配套文档 | 《Knowl-Pad-PRD》v2.3（需求真相源）、《Knowl-Pad-架构图》v2.4 |
 | 上游基线 | 《Knowl_Pad_完整技术方案_v5》依赖锁定矩阵与安全审计结论 |
 | 架构形态 | 模块化单体（Modular Monolith），**无插件系统** |
-| 项目状态 | **2027-01-01 M5 收口 hotfix 完成（D1=A / D2=A，PRD D-84；PRD D-85）**：B2（DEBT-59）/G2（DEBT-60）/P2（DEBT-61）/F4（DEBT-62）修复并补回归；`PARSER_VERSION` 1→2；release 重建并刷新 provenance（产品 exe `550B00C3…`/14,866,432B、e2e 测量 `889973F7…`/14,866,944B；NSIS `AD6CAFA3…`/6,969,891B、MSI `9161AE87…`/8,458,240B；caps-audit 32/32）；受影响项真机复测 12/12 必需项 + 18/18 检查通过；11.2 安装包/开始菜单快捷方式验收通过（`acceptance11_2=pass`、23 步全 pass）；测试包 2027-01-01 勘误 + A4 夹具修正 + installers 替换；**M5 由有条件通过改判通过**（NFR-PERF-04 端到端→M9；DEBT-55→M8-A2）；DEBT-59~62/64 关闭、DEBT-63 文档澄清关闭、G3 已知限制；PR #201 已合并（CI/Platform Smoke 5/5；main `b06a0f4`）；本地 20/20 门禁（`perf/m5-hotfix-gates-2027-01-01.json`）；**M8 下一步按 D4 启动 M8-A1**。历史：**M1–M4、M6、M7 通过（M0 历史完成）**（附正式顺延/挂账；M7 复验通过附 D-49 口径，产品旧 exe `506B9BD5…` 仅 M7 历史证据；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭）；M8–M10 未开始。详见 [M5 收口 hotfix 复测](M5收口hotfix复测-2027-01-01.md)、§12.11、§13.2、§13.3 |
+| 项目状态 | **2027-01-01 M5 收口 hotfix 完成（D1=A / D2=A，PRD D-84；PRD D-85）**：B2（DEBT-59）/G2（DEBT-60）/P2（DEBT-61）/F4（DEBT-62）修复并补回归；`PARSER_VERSION` 1→2；release 重建并刷新 provenance（产品 exe `550B00C3…`/14,866,432B、e2e 测量 `889973F7…`/14,866,944B；NSIS `AD6CAFA3…`/6,969,891B、MSI `9161AE87…`/8,458,240B；caps-audit 32/32）；受影响项真机复测 12/12 必需项 + 18/18 检查通过；11.2 安装包/开始菜单快捷方式验收通过（`acceptance11_2=pass`、23 步全 pass）；测试包 2027-01-01 勘误 + A4 夹具修正 + installers 替换；**M5 由有条件通过改判通过**（NFR-PERF-04 端到端→M9；DEBT-55→M8-A2）；DEBT-59~62/64 关闭、DEBT-63 文档澄清关闭、G3 已知限制；PR #201 已合并（CI/Platform Smoke 5/5；main `b06a0f4`）；本地 20/20 门禁（`perf/m5-hotfix-gates-2027-01-01.json`）；**M8-A1 已启动（2027-01-01，D4/D-86）**：T3 capabilities 收窄为 3 项、DEBT-54 `E_FILE_TOO_LARGE` 已完成；其余 A1 基础项进行中。历史：**M1–M4、M6、M7 通过（M0 历史完成）**（附正式顺延/挂账；M7 复验通过附 D-49 口径，产品旧 exe `506B9BD5…` 仅 M7 历史证据；DEBT-21 关闭、DEBT-14/57 分派 M8/M9、DEBT-56 关闭）；M8–M10 未开始。详见 [M5 收口 hotfix 复测](M5收口hotfix复测-2027-01-01.md)、§12.11、§13.2、§13.3 |
 
 > **本文档定位**：PRD 定义「做什么」与「验收标准」，本文档定义「怎么做」。凡与 PRD 冲突之处，以 PRD 为准。
 >
@@ -922,9 +922,9 @@ export default defineConfig({
 | --- | --- | --- | --- |
 | `tauri-plugin-updater` | `2.12.0` | 自动更新（PRD §4.12；实现归 M9） | 当前 capabilities **不授予** `updater:default`；启用时按 SEC-05/AC-SEC-02 复审 |
 | `tauri-plugin-dialog` | `2.8.0` | 原生文件/文件夹选择对话框（Vault 选择） | `dialog:allow-open` |
-| `tauri-plugin-shell` | `2.4.0` | 保留最小 `shell:allow-open` 能力；笔记外链实际由 Rust 侧 `open_external`（白名单 `http`/`https`/`mailto`）交系统浏览器打开 | `shell:allow-open`（**仅限 `https://**` 与 `mailto:**`**，SEC-07；不含 `http://` / `file://`；D-73） |
+| `tauri-plugin-shell` | `2.4.0` | 插件仍注册但**不授予前端权限**（M8-A1/T3，D-81/D-86）；笔记外链实际由 Rust 侧 `open_external`（白名单 `http`/`https`/`mailto`）交系统浏览器打开 | **无**（2027-01-01 已移除 `shell:allow-open`；caps-audit 禁止 `shell:*` 回归） |
 | `tauri-plugin-opener` | `2.7.0` | 「在文件管理器中显示」（`file_reveal`）、附件打开（`attachment_open`）、外部 URL（`open_external`）与远程 URL 占位点击。**仅在 Rust 侧调用**（自定义 Command 内） | 无（Rust 侧调用不经过 Capabilities；**不授予 `opener:*`**，见 §9.1.1 与 AC-01；D-73） |
-| `tauri-plugin-process` | `2.4.0` | 更新后重启应用 | `process:allow-restart`（**仅此项；禁止 `process:allow-exit` 等宽权限**） |
+| `tauri-plugin-process` | `2.4.0` | 更新后重启应用（M9 才接线） | **无**（M8-A1/T3 已移除 `process:allow-restart`；M9 更新链路需要重启时按 SEC-05 复审加回；禁止 `process:allow-exit` 等宽权限） |
 | `tauri-plugin-log` | 不引入 | 前端日志转发 | 改用自研 `log_report` Command，统一落盘路径与轮转策略（§9.5），避免与 `tracing` 形成两套日志体系 |
 
 > **明确不引入**：`tauri-plugin-fs`（违反 PRD AC-01，全部文件操作走自定义 Command 以统一施加路径校验与原子写入）、`tauri-plugin-sql`（违反 AC-02）、`tauri-plugin-store`（偏好存储走自定义 `global.db`，保持单一数据层）。
@@ -2784,7 +2784,7 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
 #### 9.1.1 Capabilities 最小权限白名单
 
 ```json
-// src-tauri/capabilities/default.json（2026-12-30，P0-07 / D-73）
+// src-tauri/capabilities/default.json（2027-01-01，M8-A1/T3；D-81/D-86：收窄为 3 项）
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
@@ -2793,15 +2793,7 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
   "permissions": [
     "core:event:default",
     "core:window:allow-destroy",
-    "dialog:allow-open",
-    "process:allow-restart",
-    {
-      "identifier": "shell:allow-open",
-      "allow": [
-        { "url": "https://**" },
-        { "url": "mailto:**" }
-      ]
-    }
+    "dialog:allow-open"
   ]
 }
 ```
@@ -2811,8 +2803,8 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
 | 权限 | 拒绝理由 |
 | --- | --- |
 | `fs:*`（全部） | 违反 PRD AC-01。全部文件操作走自定义 Command，统一施加 §6.2 路径校验与 §6.3 原子写入。若授予 `fs` 插件权限，一旦前端出现 XSS，攻击者可直接读写任意文件 |
-| `shell:allow-execute` / `shell:allow-spawn` | 无执行外部程序的需求，等同 RCE 面 |
-| `process:allow-exit` | 无强制退出需求；仅保留 `restart`（更新后重启） |
+| `shell:*`（含 `shell:allow-open`、`allow-execute`、`allow-spawn`） | M8-A1/T3 已移除 `shell:allow-open`（前端无直调，外链由 Rust `open_external` 承接）；无执行外部程序需求，等同 RCE 面；caps-audit 禁止 shell:* 回归 |
+| `process:*`（含 `process:allow-restart`、`allow-exit`） | M8-A1/T3 已移除 `process:allow-restart`（更新后重启归 M9，届时按 SEC-05 复审加回）；无强制退出需求；caps-audit 禁止 process:* 回归 |
 | `http:*` / `fetch` | 应用无任意网络请求需求；唯一的对外请求（更新检查）由 updater 插件在其自身权限内完成 |
 | `core:webview:allow-create-webview-window` | 无多窗口需求（分栏在同一 Webview 内实现） |
 | `notification:*` | V1.0 不使用系统通知 |
@@ -2821,13 +2813,13 @@ PRD §5.1 的 `IPC-02` 原写「字段名统一 `snake_case`（serde 默认）�
 | `dialog:allow-message` / `dialog:allow-ask` / `dialog:allow-confirm` | 当前只用 `dialog:allow-open` 选择文件/目录；确认类交互由应用自绘 UI 完成，不授予更多 dialog 能力 |
 | `updater:default` | 自动更新实现归 M9；当前 capabilities 不授予，启用时需按 SEC-05/AC-SEC-02 复审 |
 
-> **`shell:allow-open` 的协议白名单是安全关键**：不限定协议时，`file://`、`smb://`、自定义协议 URL 都可能被用于本地资源探测或协议处理器攻击。当前显式限定为 `https://**` 与 `mailto:**`；笔记中的外部链接实际由 Rust 侧 `open_external`（白名单 `http`/`https`/`mailto`）交系统浏览器打开，前端不直接调用 shell/opener 插件。
+> **外部链接协议白名单在 Rust 侧**：M8-A1/T3 后前端不再拥有 `shell:allow-open`；笔记中的外部链接由 Rust 侧 `open_external`（白名单 `http`/`https`/`mailto`）交系统浏览器打开，不限定协议时 `file://`、`smb://`、自定义协议 URL 可能被用于本地资源探测或协议处理器攻击，故该白名单仍是安全关键。
 >
-> **2026-12-30 P0-07 收窄与审计（D-73 / D-77）**：`capabilities/default.json` 已从旧白名单（含 `core:default`/`core:path:default`/`core:window:default`/`core:webview:default`/`dialog:allow-message|ask|confirm`/`updater:default`/`opener:default` 等）收窄为上述 5 项；`tests/security/caps-audit.mjs` 做**精确白名单**校验 + 30 项反向自检（缺/多权限、`opener` 回归即使被误加白名单也失败、CSP 逐指令、WebView2 四 flags、前端 `@tauri-apps` 导入白名单、生成产物校验）。2026-12-30 本地实测自检 **30/30**、生成产物 **4 份（含 release 1 份）全部无 opener** 已校验。
+> **2026-12-30 P0-07 收窄与审计（D-73 / D-77）**：`capabilities/default.json` 已从旧白名单（含 `core:default`/`core:path:default`/`core:window:default`/`core:webview:default`/`dialog:allow-message|ask|confirm`/`updater:default`/`opener:default` 等）先收窄为 5 项；**2027-01-01 M8-A1/T3 再收窄为 3 项**（见下）；`tests/security/caps-audit.mjs` 做**精确白名单**校验 + 30 项反向自检（缺/多权限、`opener` 回归即使被误加白名单也失败、CSP 逐指令、WebView2 四 flags、前端 `@tauri-apps` 导入白名单、生成产物校验）。2026-12-30 本地实测自检 **30/30**、生成产物 **4 份（含 release 1 份）全部无 opener** 已校验。
 >
-> **措辞边界（2026-12-30 复评 I-4）**：当前实际生效 5 项白名单；其中 `shell:allow-open`（仅 https/mailto）与 `process:allow-restart` 为 **SEC-05 允许的预留能力**（分别对应外链打开与 M9 更新后重启），当前前端**无直接调用**，M8/M9 复评是否移除；不写“严格最小/仅需 3 项”。
+> **措辞边界（2026-12-30 复评 I-4；2027-01-01 更新）**：2026-12-30 当时实际生效 5 项（含 `shell:allow-open` 仅 https/mailto 与 `process:allow-restart` 两项预留能力）；**2027-01-01 M8-A1/T3（D-81/D-86）已按业主裁定移除这两项，当前实际生效 3 项**（`core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`），且不允许对象权限声明；caps-audit 白名单与反向自检已同步（自检 30/30）。
 >
-> **2026-12-31 业主确认（PRD D-81）**：**M8 首批收窄为 3 项**（保留 `core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`；移除 `shell:allow-open`、`process:allow-restart`）；M9 更新链路需要重启时再按 SEC-05 加回并复审。**实施前当前仍为 5 项**；实施时同步 `caps-audit` 白名单/反向自检、AC-SEC-02 证据与 §6.3 权限措辞。
+> **2026-12-31 业主确认（PRD D-81）**：**M8 首批收窄为 3 项**（保留 `core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`；移除 `shell:allow-open`、`process:allow-restart`）；M9 更新链路需要重启时再按 SEC-05 加回并复审。**2027-01-01 已在 M8-A1 实施（D-86）**：当前 3 项；已同步 `caps-audit` 白名单/反向自检、AC-SEC-02 证据与 §6.3 权限措辞。
 
 #### 9.1.2 CSP 配置
 
@@ -4324,6 +4316,17 @@ echo "✅ 路径封装检查通过"
 - **测试包 2027-01-01 勘误 + A4 夹具修正（D5）**：外部测试包 `C:\DSHpro\KP-真机测试包-2026-11-15` 新增 2027-01-01 勘误与 `verify-zero-change.ps1`；`短语不连续.md` 去掉连续「完整短语」并重建四套夹具（主库 git `0912085`，421 文件/411 md，超时库 4、大库 30001、第二库 5；`.obsidian` 与旧基线一致）；勘误回填 B5=13/392、B3/B4、B5b、P2/B2/G2/G1–G5、5.3/F4、5.7=3、A4、A9=371、5.6 前台焦点；未重跑项如实标注；installers 替换为本次构建（NSIS `AD6CAFA3…`、MSI `9161AE87…`、便携 `550B00C3…`）并重算 SHA256SUMS（21 项，bad=0）；G 节记录 G2 预期与 G3 已知限制。
 - **状态**：**M5 由有条件通过改判通过**（2027-01-01）；DEBT-59/60/61/62/64 关闭、DEBT-63 文档澄清关闭、DEBT-55 仍归 M8-A2；G3 已知限制写入 §13.3；NFR-PERF-04 端到端仍→M9。**下一步：按 D4 启动 M8-A1**；不单独起草《M8 任务拆解与验收清单》。
 
+
+### 12.11.2 2027-01-01 M8-A1 启动（D4 之后；D-81 首批基础项）
+
+> 启动记录：[M8-A1 启动记录-2027-01-01](../docs/history/M8-A1启动记录-2027-01-01.md)；PRD **D-86**；**不单独起草《M8 任务拆解与验收清单》**。
+
+- **启动条件**：M5 收口 hotfix 已完成并验证（PR #201/#202 合并；main `e91573f`）；按 D4 顺序启动 M8-A1。
+- **T3 capabilities 收窄为 3 项（已完成）**：`src-tauri/capabilities/default.json` 移除 `process:allow-restart` 与 `shell:allow-open`（对象权限），保留 `core:event:default`、`core:window:allow-destroy`、`dialog:allow-open`；不允许任何对象权限声明。预检确认前端无 `@tauri-apps/plugin-shell` / `@tauri-apps/plugin-process` 直接引用；外链仍由 Rust `open_external` 承接；M9 更新后重启需要时按 SEC-05 复审加回。`tests/security/caps-audit.mjs` 白名单改为 3 项、禁止 `shell:*`/`process:*` 与所有对象权限、自检由 32 项改为 30 项（删除 5 项 shell URL 正/反例，新增 3 项「不得加回」回归）；`node tests/security/caps-audit.mjs` **通过（自检 30/30；生成产物 1 份校验通过）**（本地 debug 构建已按新 capability 重新生成）。
+- **DEBT-54 `E_FILE_TOO_LARGE`（已完成，DEBT-54 关闭）**：`kp_domain::error::AppError` 新增 `FileTooLarge(String)`（`#[error("{0}")]`，`code() = E_FILE_TOO_LARGE`，`kind() = FileTooLarge`）；`attach_support::too_large` 改返回 `AppError::FileTooLarge`（文案保留文件名 + 20MB 上限，超限仍不落盘/不建目录/不覆盖/不消耗编号）；`attach_tests` 4 处超限断言改用 `E_FILE_TOO_LARGE`（其余 `E_IO_FAILURE` 断言不变）；TS `src/core/ipc/errors.ts` 增 `E_FILE_TOO_LARGE` 常量；`src-tauri/src/error.rs`（未编译的旧副本）同步变体以保持一致。PRD §5.3.2 备注更新。
+- **A1 剩余（进行中/待续）**：DEBT-14/57 命令包装层测试床、DEBT-53/58 备份清理与 NFR-REL-05 缺口、9 项设置（files 3 + search 4 + 其余）、FR-FILE-27 进度/取消、FR-LINK-12 片段高亮、AC-EDITOR-02/NFR-PERF-07 输入延迟、图谱 RSS 同进程观察；T1（DEBT-09 spike）/T2（DEBT-25/37）/T4（核心设计）在 M8 对应批（M8-B/C）前完成。
+- **证据边界（如实）**：M8-A1 改动（capabilities / 错误码）属运行时改动；**M5 hotfix 的 release exe `550B00C3…` 与测量 exe `889973F7…` 仅覆盖至 main `e91573f`（不含 M8-A1 改动），不得用于 M8-A1 结论**。M8-A1 收口或下一 release candidate 须重新构建 release 并刷新 provenance/caps-audit（门禁 11 已覆盖新 capability；本地 debug 生成产物已校验）。
+
 ## 13. 实施路线与技术债
 
 ### 13.1 里程碑与本文档章节的对应
@@ -4401,7 +4404,7 @@ echo "✅ 路径封装检查通过"
 | `DEBT-51` | **`NFR-PERF-13` 余量/峰值波动（基线优化后仍待收尾）**：2026-12-17 基线优化（D-54；PR #186 + B1 修正 PR #187：Vault 列表不预热、打开 Vault 预热 + WebView2 `--in-process-gpu --enable-low-end-device-mode`）后：空闲 **360.8–368.9MB**（较 420–427 降 51–66MB；6 进程）、workspace 空闲 438.3/438.9MB（CDP）、**编辑 5 篇 release 稳态 477.2–482.4MB / 峰值 487.9–491.9MB（3 次；稳态余量 17.6–22.8MB、峰值余量 8.1–12.1MB）**、**debug 稳态 484.3–486.2 / 峰值 493.5–496.6MB（3/3 <500，余量 3.4–6.5MB）**；首次索引冷测 +60–116ms（release；打开 Vault 后搜索已预热）；PRD 300 仍红（D-45）。基线/空闲大头已解决；**release 峰值余量仍偏薄（最差 8.1MB，目标稳定 ≥10–15MB）**；PRD 300 需在 M8/M10 前决定优化或改口径（D-45） | 剩余：峰值尖峰/余量（settle12 release 487.9–491.9；debug 493.5–496.6）；PRD 300 差距 | **已关闭（2026-12-23 D-67；2026-12-30 回写）**：M6 以 edit5 release 468.1/478.2MB<500、CPU 0.242%<1% 证据关闭；**图谱后 RSS 继续作为 M8 观察项**；不再阻塞 M5/M6 |
 | `DEBT-52` | **FR-SIG-04 删除 `.knowlpad` 前的警示入口未实现/未排期**（2026-12-27 漏项复核）：FR-SIG-04 属 M3 域 P0，要求 UI 警示含待删除条目数（回收站实体与备份）。当时无「删除 .knowlpad」入口；M7 只提供 `trash_list.total` 准确计数可复用。M7 计划要求 M7-0 登记去向而未落实。 | 不属 M7 承诺、M7 未实现；不伪造去向 | **✅ 已关闭（2026-12-30 整改，D-73）**：新增 `internal_data_preview`（返回 `{ trashItems, backupEntries, totalEntries }`；`trashItems` 与 `trash_list.total` 同口径，`backupEntries` 为 `.knowlpad/backup` 下普通文件递归计数）与 `internal_data_reset`（⚠️写，无参，返回 `VaultInfo`；关闭当前 Vault → 删除 `.knowlpad` → 重建/重新打开 → 后台对账）；设置面板新增「本地数据（危险操作）」区（非 catalog 分类；打开预览计数、警示含回收站/备份、二次确认、取消不删、成功刷新并通知布局层）；命令 72→74。测试：`commands::internal_data` 单元测试、`tests/unit/settings.spec.ts`（FR-SIG-04 段）、`workspace-layout.spec.ts`。保留历史未排期记录，不属 M7 承诺的定性不变 |
 | `DEBT-53` | **冲突覆盖备份（`conflict-*`）未纳入自动淘汰策略**（2026-12-30，P1-06 整改发现）：`note_write(backupExisting=true)` 将当前磁盘原文件备份到 `.knowlpad/backup/conflict-<timestamp>[-N]/<相对路径>`，不覆盖已有备份、失败拒绝覆盖；但创建后不自动淘汰（既有 `prune_backups` 只在 file_ops 的覆盖/重名新建路径调用，且按目录名排序，未定义 `conflict-*` 的保留次数/期限）。`internal_data_preview` 会将全部备份文件计入待删条目。 | 备份数量会持续增长，且与 NFR-REL-05「保留最近 N 次操作（默认 10）」的关系未定义；当前不自动删除以避免误删可恢复副本 | **2026-12-31 业主确认（PRD D-81）：V1.0 不自动淘汰**——`conflict-*` 保持可恢复副本，不自动删除；经「删除本地数据」显式清理（`internal_data_preview` 已计数）；M8 增加本地数据面板的冲突备份计数/手动清理（保留最近一次）；NFR-REL-05 的“可配置 N / 淘汰前 UI 告知”缺口登记 **DEBT-58** 归 M8。**本行关闭**（不再要求自动淘汰；后续增强见 DEBT-58）。 |
-| `DEBT-54` | **附件大小上限错误码仍为 `E_IO_FAILURE`（未改用 `E_FILE_TOO_LARGE`）**（2026-12-30，P1-06 整改）：`attachment_import`/`attachment_paste_image` 超过 20MB 时由 `attach_support::too_large` 返回 `AppError::IoFailure`（文案含文件名与上限、无副作用）；PRD §5.2 已定义 `E_FILE_TOO_LARGE` 但未接入。 | 调用方与 UI 当前按 `E_IO_FAILURE` 显示可读文案；错误码语义与既有错误表不完全一致 | **待统一错误码映射时处理**：不改变现有调用方行为前保持 `E_IO_FAILURE`；如改 `E_FILE_TOO_LARGE` 需同步 PRD/契约/前端处理与测试。**2026-12-31 业主确认（PRD D-81）：改为 `E_FILE_TOO_LARGE`，排入 M8 首批**（`src-tauri/src/error.rs` 与 `crates/kp-domain/src/error.rs` 新增变体与 code 映射、`too_large` 改返回、测试/前端/PRD 备注同步）；**本行保留至 M8 实施后关闭**。 |
+| `DEBT-54` | **附件大小上限错误码仍为 `E_IO_FAILURE`（未改用 `E_FILE_TOO_LARGE`）**（2026-12-30，P1-06 整改）：`attachment_import`/`attachment_paste_image` 超过 20MB 时由 `attach_support::too_large` 返回 `AppError::IoFailure`（文案含文件名与上限、无副作用）；PRD §5.2 已定义 `E_FILE_TOO_LARGE` 但未接入。 | 调用方与 UI 当前按 `E_IO_FAILURE` 显示可读文案；错误码语义与既有错误表不完全一致 | **待统一错误码映射时处理**：不改变现有调用方行为前保持 `E_IO_FAILURE`；如改 `E_FILE_TOO_LARGE` 需同步 PRD/契约/前端处理与测试。**2026-12-31 业主确认（PRD D-81）：改为 `E_FILE_TOO_LARGE`，排入 M8 首批**（`src-tauri/src/error.rs` 与 `crates/kp-domain/src/error.rs` 新增变体与 code 映射、`too_large` 改返回、测试/前端/PRD 备注同步）；**✅ 已关闭（2027-01-01，M8-A1，D-81/D-86）**：`kp_domain::error::AppError::FileTooLarge` 变体 + `E_FILE_TOO_LARGE` 映射；`attach_support::too_large` 改返回新变体（文案含文件名/20MB 与无副作用保证不变）；`attach_tests` 4 处超限断言改用新码、其余 IO 失败断言不变；TS `E_FILE_TOO_LARGE` 常量与 PRD §5.3.2 备注同步；`src-tauri/src/error.rs` 旧副本同步。 |
 | `DEBT-55` | **改名/移动遇到目标已存在时不再提供三选项（可用性回退）**（2026-12-30 复评发现）：经 `RenameRewriteDialog` 的链接改写流程中，`link_rewrite_rename::validate_rename` 对已存在目标返回 `E_FILE_EXISTS`，对话框只显示预览失败，不再提供旧「覆盖/重命名新建/取消」三选项（附件仍保留三选项）。 | 普通改名/移动冲突时只能取消或换名重试，较旧行为少“重命名新建/覆盖”快捷路径（无数据安全回退）。 | **后续恢复 RenameNew 策略**：在保留写护栏（`PathGuard::resolve_write`）与链接改写一致性的前提下，为已存在目标增加“重命名新建/覆盖（备份）”选项，并补冲突矩阵与 E2E；附件三选项不受影响。**2026-12-31 业主确认（PRD D-81）：恢复完整三选项，排入 M8 首个功能批**——`renameNew` 先生成未占用名（`<stem> N.<ext>`）再按新目标生成预览；`overwrite` 需二次确认且先备份现有目标到 `conflict-*`，与改名/移动、链接改写、回滚属同一次可回滚操作；补冲突矩阵/E2E；**本行保留至 M8 实施后关闭**（实施前当前“拒绝并提示 `E_FILE_EXISTS`”行为保留，不预写为已恢复）。 |
 | `DEBT-56` | **整改后 release 真机 E2E 复跑受本机 harness 环境限制 + `m7-closure-review` 原始清单归档缺口**（2026-12-30 复评）：本 harness 下 app 进程无法在 `%APPDATA%\com.knowlpad.desktop` 创建日志/配置（PermissionDenied；PowerShell/Node 同路径可写；debug app 以 `KP_CONFIG_DIR` 指向 workspace target 正常），`m7-debt41-lock-e2e`/`m7-trash-e2e` 的 release 尝试失败（provenanceCheck 均 enforced=true/matched=true）；`m7-closure-review` 原始清单仍未入库。 | release 产物的 7 个 M7 E2E 未在正常桌面环境复跑；第一轮独立审查原始清单无法追溯（仅报告/计划摘要）。 | **✅ 已关闭（2026-12-31）**。① 新会话已恢复 `%APPDATA%` 写权限：release 产品 exe 可正常启动并生成 `logs/`、`global.db`；② 本机实测 wry 0.57.2 在配置 `additionalBrowserArgs` 时经 `CoreWebView2EnvironmentOptions.set_additional_browser_arguments` 显式传参，WebView2 **忽略** `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 环境变量（浏览器命令行有 `--disable-features=…` 但无 `--remote-debugging-port`，端口不监听）——产品 exe 不启用远程调试；③ 按 D-49 release 测量构建先例，从与产品 exe 相同代码提交 `ebf73c3` 构建 2 个 release 测量构建：`A7ADE…`/14863360B（仅追加 `--remote-debugging-port=9222 --remote-allow-origins=*`，6 份 E2E）与 `120898…`/14863360B（再加 `--proxy-server=http://127.0.0.1:9223 --proxy-bypass-list=<-loopback>`，AC-SEC-03），脚本增加 `--cdp-port`/`--proxy-port`；产品 exe `BAA41…`/14863360B 的 ACL/caps-audit 单独验证（5 项权限、无 opener、30/30）；④ 7 份 2026-12-31 E2E 全部 passed:true（provenance 强制校验、`codeDirty=false`）：`perf/m7-trash-e2e-2026-12-31.json`、`perf/m7-trash-expire-e2e-2026-12-31.json`、`perf/m7-trash-kill-e2e-2026-12-31.json`、`perf/m7-perf02-virtual-e2e-2026-12-31.json`、`perf/m7-link-format-e2e-2026-12-31.json`、`perf/m7-debt41-lock-e2e-2026-12-31.json`、`perf/m7-sec03-zero-network-2026-12-31.json`，provenance 见 `perf/m1-m7-e2e-exe-provenance-2026-12-31.json`、`perf/m1-m7-e2e-sec03-exe-provenance-2026-12-31.json`、`perf/m1-m7-product-exe-provenance-2026-12-31.json`；⑤ `m7-closure-review` 两轮原文已从 DSH 会话缓存恢复并原样归档为 [M7收尾独立审查-m7-closure-review-2026-12-27](history/M7收尾独立审查-m7-closure-review-2026-12-27.md)（正文未改写、仅补来源说明）。**口径边界如实保留**：E2E 运行于同代码提交的 release 测量构建而非产品 exe（产品 exe 不启用远程调试），不写成“产品 exe 跑过 CDP E2E”。 |
 | `DEBT-57` | **`internal_data_reset_impl` 全链路（含 `AppHandle`/`reconcile`）无单测**（2026-12-30 复评）：已测 `reset_current_vault` 的删库/重开/计数/回收站空与非空两前提，但命令包装层的 AppHandle 事件与后台 reconcile 未走测试床。 | 完整命令链的异常路径（重置后对账/事件/窗口状态）缺自动化覆盖；与 DEBT-14 命令包装层测试床缺口相关。 | **随命令包装层测试床（DEBT-14）一并补**：在 `tauri::test`/可注入状态下覆盖 `internal_data_reset_impl` 的关库→删 `.knowlpad`→重开→后台对账与事件；不因此关闭 DEBT-14。 **续补（2026-12-31）**：仍**未关闭**——`internal_data_reset_impl` 的 `AppHandle → reconcile_after_open` 全链路（事件/索引同步/监听）与未打开 Vault 负例仍无单测；2026-12-31 禁止改 `internal_data.rs` 运行时文件，无法新增 `reset_current_vault` 之外的测试入口（既有 helper 用例覆盖关库→删 `.knowlpad`→重开→计数/空与非空两前提）。去向 **M8**：启用 `tauri::test` 后以 mock_app 提供 State/AppHandle 调 `internal_data_reset_impl`，或剥离 AppHandle/事件端口；需改 `Cargo.toml`（tauri 2.12.0 `test = []`，可能不改 `Cargo.lock`）并刷新构建 provenance。 |

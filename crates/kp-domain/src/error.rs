@@ -36,6 +36,10 @@ pub enum AppError {
     FileLocked(String),
     #[error("读写失败：{0}")]
     IoFailure(String),
+    /// PRD §5.2 / D-81 / DEBT-54：文件超过大小上限（附件 20MB 等），**与 IO 失败分开**，
+    /// 前端据此给出「超过上限」的专用提示而不是笼统的读写失败。消息由调用方给出中文可操作文案（含文件名与上限）。
+    #[error("{0}")]
+    FileTooLarge(String),
     #[error("操作系统拒绝访问：{0}")]
     PermissionDenied(String),
     #[error("{0}")]
@@ -110,6 +114,7 @@ impl AppError {
             Self::FileLocked(_) => "E_FILE_LOCKED",
             Self::PermissionDenied(_) => "E_PERMISSION_DENIED",
             Self::IoFailure(_) => "E_IO_FAILURE",
+            Self::FileTooLarge(_) => "E_FILE_TOO_LARGE",
             Self::DbError(_) | Self::DbErrorDetail { .. } => "E_DB_ERROR",
             Self::PreviewExpired => "E_PREVIEW_EXPIRED",
             Self::RewriteFailed(_) => "E_REWRITE_FAILED",
@@ -183,6 +188,7 @@ impl AppError {
             Self::FileLocked(_) => "FileLocked",
             Self::PermissionDenied(_) => "PermissionDenied",
             Self::IoFailure(_) => "IoFailure",
+            Self::FileTooLarge(_) => "FileTooLarge",
             Self::DbError(_) | Self::DbErrorDetail { .. } => "DbError",
             Self::PreviewExpired => "PreviewExpired",
             Self::RewriteFailed(_) => "RewriteFailed",

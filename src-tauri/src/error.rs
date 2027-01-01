@@ -23,6 +23,8 @@ pub enum AppError {
     WriteConflict(String),
     #[error("读写失败：{0}")]
     IoFailure(String),
+    #[error("{0}")]
+    FileTooLarge(String),
 }
 
 impl AppError {
@@ -37,6 +39,7 @@ impl AppError {
             Self::FileExists(_) => "E_FILE_EXISTS",
             Self::WriteConflict(_) => "E_WRITE_CONFLICT",
             Self::IoFailure(_) => "E_IO_FAILURE",
+            Self::FileTooLarge(_) => "E_FILE_TOO_LARGE",
         }
     }
 }
@@ -87,6 +90,10 @@ mod tests {
             "E_WRITE_CONFLICT"
         );
         assert_eq!(AppError::IoFailure("x".into()).code(), "E_IO_FAILURE");
+        assert_eq!(
+            AppError::FileTooLarge("x".into()).code(),
+            "E_FILE_TOO_LARGE"
+        );
     }
 
     #[test]
