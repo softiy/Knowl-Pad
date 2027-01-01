@@ -1,0 +1,93 @@
+{
+  "kind": "caps-audit-raw",
+  "date": "2027-01-01T14:01:27.317Z",
+  "runAt": "2027-01-01T14:01:27.317Z",
+  "tool": "tests/security/caps-audit.mjs",
+  "command": "node tests/security/caps-audit.mjs --generated target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json",
+  "cwd": "C:\\DSHpro\\Knowl_Pad",
+  "exitCode": 0,
+  "signal": null,
+  "durationMs": 68,
+  "stdout": "✅ Capabilities/CSP 完整白名单审计通过（最小权限 + 严格 CSP；生成产物已校验 1 份；自检 32/32）\n",
+  "stderr": "",
+  "git": {
+    "branch": "main",
+    "head": "b06a0f42da319f3fdbc8f73954095a384f8badc4"
+  },
+  "generatedArtifact": {
+    "path": "target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json",
+    "absPath": "C:\\DSHpro\\Knowl_Pad\\target\\release\\build\\knowl-pad-bfde757f7e50a32b\\out\\capabilities.json",
+    "bytes": 337,
+    "mtime": "2026-12-30T13:09:33.168Z",
+    "sha256": "c2954f46ef48bad5c9ff0fcd6245375f6eba8b9863c161c7a64c07c5b8fae2f2",
+    "content": {
+      "default": {
+        "identifier": "default",
+        "description": "Knowl Pad 主窗口最小权限集（SEC-05 / AC-SEC-02）",
+        "local": true,
+        "windows": [
+          "main"
+        ],
+        "permissions": [
+          "core:event:default",
+          "core:window:allow-destroy",
+          "dialog:allow-open",
+          "process:allow-restart",
+          {
+            "identifier": "shell:allow-open",
+            "allow": [
+              {
+                "url": "https://**"
+              },
+              {
+                "url": "mailto:**"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "parseError": null
+  },
+  "candidates": [
+    {
+      "path": "target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json",
+      "bytes": 337,
+      "mtimeMs": 1798636173167.725,
+      "mtime": "2026-12-30T13:09:33.168Z",
+      "sha256": "c2954f46ef48bad5c9ff0fcd6245375f6eba8b9863c161c7a64c07c5b8fae2f2"
+    }
+  ],
+  "checks": {
+    "exitCodeZero": true,
+    "generatedChecked": 1,
+    "selfTest": "自检 32/32",
+    "selfTestPassed": true,
+    "permissionsCount": 5,
+    "permissionIdentifiers": [
+      "core:event:default",
+      "core:window:allow-destroy",
+      "dialog:allow-open",
+      "process:allow-restart",
+      "shell:allow-open"
+    ],
+    "hasOpener": false,
+    "hasShellAllowOpen": true,
+    "expectedPermissionsFive": true,
+    "cspAndFlagsImplicitlyPassed": true
+  },
+  "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+  "gitDirtyAtRun": false,
+  "productProvenance": "perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+  "productExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+  "note": "caps-audit 原始输出与生成产物见字段 stdout/stderr/generatedArtifact；Cargo 复用了构建脚本缓存，capabilities.json mtime 为 2026-12-30T13:09:33.168Z（早于本次产品构建）；caps-audit --generated 显式校验其内容与当前源一致；不以 mtime 作为唯一依据。 该审计在产品构建之后、测量构建之前执行；测量构建后复跑结果：exit=0，自检 32/32，产物 sha256 一致=true。",
+  "postMeasurementBuildCheck": {
+    "exitCode": 0,
+    "selfTest": "自检 32/32",
+    "generatedChecked": 1,
+    "artifactSha256": "c2954f46ef48bad5c9ff0fcd6245375f6eba8b9863c161c7a64c07c5b8fae2f2",
+    "sameArtifactSha256": true,
+    "durationMs": 60,
+    "stdout": "✅ Capabilities/CSP 完整白名单审计通过（最小权限 + 严格 CSP；生成产物已校验 1 份；自检 32/32）\n"
+  }
+}

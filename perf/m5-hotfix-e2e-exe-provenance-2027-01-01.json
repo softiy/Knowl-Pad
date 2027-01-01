@@ -1,0 +1,70 @@
+{
+  "date": "2027-01-01T14:05:13.936Z",
+  "branch": "main",
+  "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+  "buildCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+  "codeDirty": false,
+  "gitHeadAtBuild": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+  "gitDirtyAtBuild": false,
+  "gitStatusPorcelainAtBuildStart": [],
+  "gitStatusPorcelainAtBuildEnd": [],
+  "gitStatusPorcelainAtEvidenceGeneration": [],
+  "gitDirtyAtEvidenceGeneration": false,
+  "exe": "target/e2e/knowl-pad-e2e.exe",
+  "exeSha256": "889973F7A49F3E6F85C84966F5C9DC471B80A225C8BFF3F625B813C51206F4E6",
+  "exeSha256Lower": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+  "exeBytes": 14866944,
+  "exeMtime": "2027-01-01T14:04:33.521Z",
+  "kind": "release-e2e-measurement",
+  "buildCommand": "pnpm tauri build --no-bundle --config target/e2e/tauri.e2e.conf.json",
+  "buildStartedAt": "2027-01-01T14:01:35.2324856Z",
+  "buildFinishedAt": "2027-01-01T14:04:33.7504229Z",
+  "buildDurationMs": 178513,
+  "buildExitCode": 0,
+  "buildLog": "target/m5-hotfix-release/e2e-build.log",
+  "config": {
+    "path": "target/e2e/tauri.e2e.conf.json",
+    "sha256": "d4b4776d56b86dfb5d2a9290ce612cee43474056222714e5592ae1fceeb8384f",
+    "bytes": 593,
+    "mtime": "2026-12-31T15:09:28.866Z",
+    "onlyAppWindowArgsOverridden": true,
+    "diffFromProduct": "仅 app.windows[0].additionalBrowserArgs 末尾追加 `--remote-debugging-port=9222 --remote-allow-origins=*`；label/title/width/height/minWidth/minHeight 与产品配置一致；其余配置沿用 src-tauri/tauri.conf.json"
+  },
+  "cdpProbe": {
+    "product": {
+      "remote-debugging-port=9222": "absent",
+      "remote-allow-origins=*": "absent",
+      "--disable-background-networking": "ascii",
+      "--disable-component-update": "ascii"
+    },
+    "measurement": {
+      "remote-debugging-port=9222": "ascii",
+      "remote-allow-origins=*": "ascii",
+      "--disable-background-networking": "ascii",
+      "--disable-component-update": "ascii"
+    }
+  },
+  "productProvenance": "perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+  "productExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+  "productExeBytes": 14866432,
+  "postBuildRestore": {
+    "productExeRestoredToTargetRelease": true,
+    "targetReleaseExe": "target/release/knowl-pad.exe",
+    "targetReleaseExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+    "targetReleaseExeBytes": 14866432
+  },
+  "capsAudit": "node tests/security/caps-audit.mjs --generated target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json → 通过，生成产物已校验 1 份，自检 32/32；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener；CSP 与 WebView2 背景开关通过",
+  "capsAuditEvidence": "perf/m5-hotfix-caps-audit-2027-01-01.json",
+  "allFinalReports": [
+    "perf/m5-hotfix-retest-2027-01-01.json"
+  ],
+  "allFinalReportsNote": "M5 hotfix smoke 复测（测量 exe）报告；12/12 必需项 + 18/18 检查通过；7 张截图见 perf/m5-hotfix-retest-2027-01-01-*.png；报告内含本 e2e exe sha256。",
+  "note": "D-49 release 测量构建：与产品 exe 同代码提交（b06a0f42da319f3fdbc8f73954095a384f8badc4），仅通过 target/e2e/tauri.e2e.conf.json 追加 CDP 参数后执行 pnpm tauri build --no-bundle；其余构建输入/依赖/frontend 相同。构建顺序：先产品构建（含 NSIS/MSI），保留产品 exe 到 target/e2e/knowl-pad-product.exe，再构建测量 exe 到 target/e2e/knowl-pad-e2e.exe；随后已回拷产品 exe 到 target/release/knowl-pad.exe 并校验与副本一致。产品 exe 二进制探测无 CDP 参数；测量 exe 含 ASCII remote-debugging-port=9222 与 remote-allow-origins=*；两者的 WebView2 背景开关均在。caps-audit 结果与产品构建共用同一份生成产物证据。",
+  "smokeSummary": {
+    "required": "12/12",
+    "checks": "18/18",
+    "pass": true,
+    "report": "perf/m5-hotfix-retest-2027-01-01.json"
+  },
+  "allFinalReportsUpdatedAt": "2027-01-01T14:15:05.630Z"
+}

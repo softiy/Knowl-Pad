@@ -1,0 +1,56 @@
+{
+  "date": "2027-01-01T14:05:13.936Z",
+  "branch": "main",
+  "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+  "codeDirty": false,
+  "gitHeadAtBuild": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+  "gitDirtyAtBuild": false,
+  "gitStatusPorcelainAtBuildStart": [],
+  "gitStatusPorcelainAtBuildEnd": [],
+  "gitStatusPorcelainAtEvidenceGeneration": [],
+  "gitDirtyAtEvidenceGeneration": false,
+  "exe": "target/release/knowl-pad.exe",
+  "exeCopy": "target/e2e/knowl-pad-product.exe",
+  "exeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+  "exeSha256Lower": "550b00c3d7f2930b5e799666d6e754f87a3b3971dc14a7422a77e5dbc2138dd0",
+  "exeBytes": 14866432,
+  "exeMtime": "2027-01-01T14:01:17.658Z",
+  "productCopySha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+  "productCopyBytes": 14866432,
+  "productCopyMtime": "2027-01-01T14:01:17.658Z",
+  "buildCommand": "pnpm tauri build",
+  "buildStartedAt": "2027-01-01T13:57:56.5928560Z",
+  "buildFinishedAt": "2027-01-01T14:01:17.6952845Z",
+  "buildDurationMs": 201098,
+  "buildExitCode": 0,
+  "buildLog": "target/m5-hotfix-release/product-build.log",
+  "bundleArtifacts": [
+    {
+      "kind": "nsis",
+      "path": "target/release/bundle/nsis/Knowl Pad_0.1.0_x64-setup.exe",
+      "bytes": 6969891,
+      "sha256": "ad6cafa351050aba67b96f4b3d62c4e92956bc5456e36375d488ca0550602cec",
+      "mtime": "2027-01-01T14:01:17.616Z"
+    },
+    {
+      "kind": "msi",
+      "path": "target/release/bundle/msi/Knowl Pad_0.1.0_x64_en-US.msi",
+      "bytes": 8458240,
+      "sha256": "9161ae87b60b37bc532a3a6c61869a521511a1a0fcc7308366ae0a9bf3a929f4",
+      "mtime": "2027-01-01T14:01:07.015Z"
+    }
+  ],
+  "capabilityArtifact": "target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json",
+  "capabilityArtifactSha256": "c2954f46ef48bad5c9ff0fcd6245375f6eba8b9863c161c7a64c07c5b8fae2f2",
+  "capabilityArtifactBytes": 337,
+  "capabilityArtifactMtime": "2026-12-30T13:09:33.168Z",
+  "capsAudit": "node tests/security/caps-audit.mjs --generated target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json → 通过，生成产物已校验 1 份，自检 32/32；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener；CSP 与 WebView2 背景开关通过",
+  "capsAuditEvidence": "perf/m5-hotfix-caps-audit-2027-01-01.json",
+  "productExeCdpProbe": {
+    "remote-debugging-port=9222": "absent",
+    "remote-allow-origins=*": "absent",
+    "--disable-background-networking": "ascii",
+    "--disable-component-update": "ascii"
+  },
+  "note": "M5 hotfix 最终产品构建：main b06a0f42da319f3fdbc8f73954095a384f8badc4（rebase 后 tree 与已过 20/20 门禁的 65de061 完全一致），pnpm tauri build 生成 release exe 与 NSIS/MSI；构建前后 git status 均为空、gitDirty=false。旧 2026-11-29 setup/MSI 与 2026-12-31 旧 exe 已被本次替换，旧基线见 target/m5-hotfix-release/prebuild.json。产品 exe 不启用 CDP（二进制探测两参数均 absent），保留 WebView2 背景开关。按 D-49，测量构建以同提交 + target/e2e/tauri.e2e.conf.json 仅追加 CDP 参数后 --no-bundle 构建，覆盖 target/release/knowl-pad.exe；随后已从 target/e2e/knowl-pad-product.exe 回拷产品 exe 并校验一致（见 e2e provenance）。Cargo 复用了构建脚本缓存，capabilities.json mtime 为 2026-12-30T13:09:33.168Z（早于本次产品构建）；caps-audit --generated 显式校验其内容与当前源一致；不以 mtime 作为唯一依据。 构建期间未写 perf/；本 provenance 与 caps-audit/11.2 证据为构建后写入的未跟踪交付物。"
+}

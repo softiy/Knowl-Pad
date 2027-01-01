@@ -1,0 +1,4738 @@
+{
+  "schema": "m5-hotfix-retest-evidence/1",
+  "meta": {
+    "date": "2027-01-01",
+    "kind": "M5 收口 hotfix 真机受影响项复测",
+    "label": "final",
+    "draftMode": false,
+    "generatedAt": "2027-01-01T14:11:20.244Z",
+    "testPack": "C:/DSHpro/KP-真机测试包-2026-11-15（2027-01-01 夹具修正重建）",
+    "checklist": "M8启动前任务清单-2027-01-01 §8 第 1 条：复测受影响项（至少 P2/B2/G2/5.3，含 5.7 等；本轮含 B2/B3/B5/B5b、A4、5.6 焦点确认、A9 数值补记与 G1–G5）",
+    "resultsFile": "target/m5-hotfix-retest/results.json",
+    "logFile": "target/m5-hotfix-retest/run-final.log",
+    "scriptDir": "target/m5-hotfix-retest",
+    "runCommand": "node target/m5-hotfix-retest/run-retest.mjs",
+    "conclusion": "所有必需复测项通过（12/12）；补充/观察项见 items。"
+  },
+  "provenance": {
+    "exe": {
+      "path": "target/e2e/knowl-pad-e2e.exe",
+      "sha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+      "bytes": 14866944,
+      "mtimeIso": "2027-01-01T14:04:33.520Z",
+      "classification": "new-exe-expected-match",
+      "isOldExe": false,
+      "buildCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+      "expected": {
+        "sha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+        "bytes": 14866944,
+        "buildCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "builtAt": "2027-01-01T14:05:13.936Z",
+        "note": "release-e2e-measurement",
+        "source": "perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json"
+      },
+      "copyPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\app\\knowl-pad.exe",
+      "copySha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+      "sourceChangedDuringRun": false,
+      "sourceAtEnd": {
+        "sha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+        "bytes": 14866944,
+        "mtimeMs": 1798812273521,
+        "exists": true
+      },
+      "oldBaselineSha256": "F4B220CDF01A70CABB947E9AFC2DBB4F15DCAA73FF5D596F6273BA0E10F43E06",
+      "e2eProvenanceFile": "perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json",
+      "e2eProvenance": {
+        "date": "2027-01-01T14:05:13.936Z",
+        "branch": "main",
+        "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "buildCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "codeDirty": false,
+        "gitHeadAtBuild": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "gitDirtyAtBuild": false,
+        "gitStatusPorcelainAtBuildStart": [],
+        "gitStatusPorcelainAtBuildEnd": [],
+        "gitStatusPorcelainAtEvidenceGeneration": [],
+        "gitDirtyAtEvidenceGeneration": false,
+        "exe": "target/e2e/knowl-pad-e2e.exe",
+        "exeSha256": "889973F7A49F3E6F85C84966F5C9DC471B80A225C8BFF3F625B813C51206F4E6",
+        "exeSha256Lower": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+        "exeBytes": 14866944,
+        "exeMtime": "2027-01-01T14:04:33.521Z",
+        "kind": "release-e2e-measurement",
+        "buildCommand": "pnpm tauri build --no-bundle --config target/e2e/tauri.e2e.conf.json",
+        "buildStartedAt": "2027-01-01T14:01:35.2324856Z",
+        "buildFinishedAt": "2027-01-01T14:04:33.7504229Z",
+        "buildDurationMs": 178513,
+        "buildExitCode": 0,
+        "buildLog": "target/m5-hotfix-release/e2e-build.log",
+        "config": {
+          "path": "target/e2e/tauri.e2e.conf.json",
+          "sha256": "d4b4776d56b86dfb5d2a9290ce612cee43474056222714e5592ae1fceeb8384f",
+          "bytes": 593,
+          "mtime": "2026-12-31T15:09:28.866Z",
+          "onlyAppWindowArgsOverridden": true,
+          "diffFromProduct": "仅 app.windows[0].additionalBrowserArgs 末尾追加 `--remote-debugging-port=9222 --remote-allow-origins=*`；label/title/width/height/minWidth/minHeight 与产品配置一致；其余配置沿用 src-tauri/tauri.conf.json"
+        },
+        "cdpProbe": {
+          "product": {
+            "remote-debugging-port=9222": "absent",
+            "remote-allow-origins=*": "absent",
+            "--disable-background-networking": "ascii",
+            "--disable-component-update": "ascii"
+          },
+          "measurement": {
+            "remote-debugging-port=9222": "ascii",
+            "remote-allow-origins=*": "ascii",
+            "--disable-background-networking": "ascii",
+            "--disable-component-update": "ascii"
+          }
+        },
+        "productProvenance": "perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+        "productExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+        "productExeBytes": 14866432,
+        "postBuildRestore": {
+          "productExeRestoredToTargetRelease": true,
+          "targetReleaseExe": "target/release/knowl-pad.exe",
+          "targetReleaseExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+          "targetReleaseExeBytes": 14866432
+        },
+        "capsAudit": "node tests/security/caps-audit.mjs --generated target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json → 通过，生成产物已校验 1 份，自检 32/32；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener；CSP 与 WebView2 背景开关通过",
+        "capsAuditEvidence": "perf/m5-hotfix-caps-audit-2027-01-01.json",
+        "allFinalReports": [],
+        "allFinalReportsNote": "M5 hotfix smoke 复测使用本测量 exe；报告清单待 smoke 完成后补充。",
+        "note": "D-49 release 测量构建：与产品 exe 同代码提交（b06a0f42da319f3fdbc8f73954095a384f8badc4），仅通过 target/e2e/tauri.e2e.conf.json 追加 CDP 参数后执行 pnpm tauri build --no-bundle；其余构建输入/依赖/frontend 相同。构建顺序：先产品构建（含 NSIS/MSI），保留产品 exe 到 target/e2e/knowl-pad-product.exe，再构建测量 exe 到 target/e2e/knowl-pad-e2e.exe；随后已回拷产品 exe 到 target/release/knowl-pad.exe 并校验与副本一致。产品 exe 二进制探测无 CDP 参数；测量 exe 含 ASCII remote-debugging-port=9222 与 remote-allow-origins=*；两者的 WebView2 背景开关均在。caps-audit 结果与产品构建共用同一份生成产物证据。"
+      },
+      "note": "new measurement exe; requires expected-exe.json match for final evidence"
+    },
+    "repo": {
+      "branch": "main",
+      "head": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+      "dirty": true,
+      "statusPorcelain": "?? perf/m5-hotfix-caps-audit-2027-01-01.json\n?? perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json\n?? perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+      "diffStat": "",
+      "sourceFiles": [
+        {
+          "rel": "src/app/layout/IndexBadge.vue",
+          "exists": true,
+          "sha256": "e9af664641ddf5035cd49a388bde426a6be26f5091b988b077f5e74e86af4b94"
+        },
+        {
+          "rel": "src/features/vault/components/VaultList.vue",
+          "exists": true,
+          "sha256": "608fabb6d8bc7ce28d020bfa2cee60be3f91d1ad9c6555fb9807e7449122848d"
+        },
+        {
+          "rel": "src/app/layout/WorkspaceLayout.vue",
+          "exists": true,
+          "sha256": "8e3caa61061a53b0b13f280e81c4eb482b4b401d7c9f18615a7984f7f6270110"
+        },
+        {
+          "rel": "src/features/layout/stores/workspace.ts",
+          "exists": true,
+          "sha256": "3b2aea0b5fbcfe88343acb2be382375bf99a25a646c2436391b5751bc221cbec"
+        },
+        {
+          "rel": "crates/kp-domain/src/md_parse/tag.rs",
+          "exists": true,
+          "sha256": "601015076186e784d0daf30aedb2c0d917150cbebe7e63d6ebc0bbed01228f2f"
+        },
+        {
+          "rel": "src-tauri/src/index_sql.rs",
+          "exists": true,
+          "sha256": "9ab9c5ca66344096d2dea897b92ddec4e410004b4df56fca9d1f0863569cee71"
+        },
+        {
+          "rel": "src-tauri/src/index_tag_batch.rs",
+          "exists": true,
+          "sha256": "a90a8828cd7bfd055124913bf05e59eea2deefaa0165a8750c34110c273d03f8"
+        }
+      ],
+      "gitAtEnd": {
+        "branch": "main",
+        "head": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "statusPorcelain": "?? perf/m5-hotfix-caps-audit-2027-01-01.json\n?? perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json\n?? perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+        "dirty": true,
+        "diffStat": "",
+        "sourceFiles": [
+          {
+            "rel": "src/app/layout/IndexBadge.vue",
+            "exists": true,
+            "sha256": "e9af664641ddf5035cd49a388bde426a6be26f5091b988b077f5e74e86af4b94"
+          },
+          {
+            "rel": "src/features/vault/components/VaultList.vue",
+            "exists": true,
+            "sha256": "608fabb6d8bc7ce28d020bfa2cee60be3f91d1ad9c6555fb9807e7449122848d"
+          },
+          {
+            "rel": "src/app/layout/WorkspaceLayout.vue",
+            "exists": true,
+            "sha256": "8e3caa61061a53b0b13f280e81c4eb482b4b401d7c9f18615a7984f7f6270110"
+          },
+          {
+            "rel": "src/features/layout/stores/workspace.ts",
+            "exists": true,
+            "sha256": "3b2aea0b5fbcfe88343acb2be382375bf99a25a646c2436391b5751bc221cbec"
+          },
+          {
+            "rel": "crates/kp-domain/src/md_parse/tag.rs",
+            "exists": true,
+            "sha256": "601015076186e784d0daf30aedb2c0d917150cbebe7e63d6ebc0bbed01228f2f"
+          },
+          {
+            "rel": "src-tauri/src/index_sql.rs",
+            "exists": true,
+            "sha256": "9ab9c5ca66344096d2dea897b92ddec4e410004b4df56fca9d1f0863569cee71"
+          },
+          {
+            "rel": "src-tauri/src/index_tag_batch.rs",
+            "exists": true,
+            "sha256": "a90a8828cd7bfd055124913bf05e59eea2deefaa0165a8750c34110c273d03f8"
+          }
+        ],
+        "at": "2027-01-01T14:10:29.667Z"
+      }
+    },
+    "environment": {
+      "node": "v26.15.1",
+      "platform": "win32",
+      "cwd": "C:\\DSHpro\\Knowl_Pad",
+      "testStartedAt": "2027-01-01T14:08:40.569Z",
+      "testEndedAt": "2027-01-01T14:10:29.668Z",
+      "durationMs": 109099
+    },
+    "fixtures": {
+      "mainVault": "C:/DSHpro/KP-冒烟Vault",
+      "timeoutVault": "C:/DSHpro/KP-冒烟Vault-超时",
+      "pack": "C:/DSHpro/KP-真机测试包-2026-11-15 (2027-01-01 fixtures rebuild)",
+      "snapshot": {
+        "createdAt": "2027-01-01T14:08:43.562Z",
+        "srcRel": "笔记/待移动.md",
+        "srcSha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510",
+        "srcBytes": 132,
+        "dstRel": "归档/待移动.md",
+        "dstExisted": false,
+        "sortNoteRel": "排序测试/未命名.md",
+        "sortNoteExisted": false,
+        "watched": [
+          {
+            "rel": "A.md",
+            "sha256": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0"
+          },
+          {
+            "rel": "B.md",
+            "sha256": "709896adec87185005298f0a8548444d37e7b456aa68630764555f82c1fd357d"
+          },
+          {
+            "rel": "C.md",
+            "sha256": "282c1cbf2ff9991955137cca34f976a2f9171c4f696f894c15bcd9e64b7c597d"
+          },
+          {
+            "rel": "tagged.md",
+            "sha256": "0f9b01a4ca1277b4460d85a7da583c7f5d394bdae455ee3cd5eec9d5312ee3d2"
+          },
+          {
+            "rel": "笔记/待移动.md",
+            "sha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510"
+          }
+        ]
+      },
+      "preflightFixture": {
+        "a4Sources": [
+          "搜索用例/短语连续.md"
+        ],
+        "aRefs": {
+          "total": 3,
+          "files": [
+            {
+              "rel": "A.md",
+              "count": 1
+            },
+            {
+              "rel": "B.md",
+              "count": 1
+            },
+            {
+              "rel": "C.md",
+              "count": 1
+            }
+          ]
+        },
+        "checks": [
+          {
+            "id": "vault:KP-冒烟Vault",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault"
+          },
+          {
+            "id": "vault:KP-冒烟Vault-B",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault-B"
+          },
+          {
+            "id": "vault:KP-冒烟Vault-超时",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault-超时"
+          },
+          {
+            "id": "vault:KP-冒烟Vault-大库",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault-大库"
+          },
+          {
+            "id": "main-md-count",
+            "ok": true,
+            "detail": "actual=411 expected=411"
+          },
+          {
+            "id": "main-file-count",
+            "ok": true,
+            "detail": "index-visible actual=417 expected=417 (filesystem incl .obsidian = 421 per fixtures-errata)"
+          },
+          {
+            "id": "a4-fixture-fixed",
+            "ok": true,
+            "detail": "短语不连续 has phrase=false; 短语连续 has phrase=true"
+          },
+          {
+            "id": "a4-sources",
+            "ok": true,
+            "detail": "[\"搜索用例/短语连续.md\"]"
+          },
+          {
+            "id": "5.3-source-present",
+            "ok": true,
+            "detail": "笔记/待移动.md"
+          },
+          {
+            "id": "5.3-target-absent",
+            "ok": true,
+            "detail": "归档/待移动.md"
+          },
+          {
+            "id": "5.3-tag-fixture",
+            "ok": true,
+            "detail": "source contains 标签：#移动用例"
+          },
+          {
+            "id": "5.6-new-note-absent",
+            "ok": true,
+            "detail": "排序测试/未命名.md"
+          },
+          {
+            "id": "f4-work-fixtures",
+            "ok": true,
+            "detail": "Work-1/2/3 present with #Work/#work/#WORK"
+          },
+          {
+            "id": "f4-hidden-fixture",
+            "ok": true,
+            "detail": ".隐藏笔记.md contains 标签：#隐藏"
+          },
+          {
+            "id": "f4-timeout-normal-fixture",
+            "ok": true,
+            "detail": "超时库/正常笔记.md contains 标签：#正常"
+          },
+          {
+            "id": "5.7-a-selflink",
+            "ok": true,
+            "detail": "A.md contains self-link [[A]]"
+          },
+          {
+            "id": "5.7-a-refs-static",
+            "ok": true,
+            "detail": "wikilinks to A total=3 files=[{\"rel\":\"A.md\",\"count\":1},{\"rel\":\"B.md\",\"count\":1},{\"rel\":\"C.md\",\"count\":1}]"
+          },
+          {
+            "id": "tag-fixtures-present",
+            "ok": true,
+            "detail": "all present"
+          }
+        ]
+      }
+    },
+    "realConfig": {
+      "backupMode": "reused-verified",
+      "backupDir": "target/m5-hotfix-retest/real-config-backup",
+      "backupManifest": {
+        "createdAt": "2027-01-01T13:22:29.419Z",
+        "fileCount": 4,
+        "totalBytes": 101644,
+        "files": [
+          "global.db",
+          "global.db-shm",
+          "global.db-wal",
+          "logs/knowl-pad.log.2026-12-31"
+        ]
+      },
+      "mount": {
+        "moved": true,
+        "liveOriginal": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-live-original",
+        "method": "rename"
+      },
+      "restore": {
+        "schema": "m5-hotfix-retest-restore/1",
+        "at": "2027-01-01T14:10:27.080Z",
+        "realCfg": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+        "backupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-backup",
+        "restoredFrom": "live-original (rename)",
+        "archivedCurrent": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\archive\\current-config-before-restore-20270101-221027-4972",
+        "warnings": [],
+        "verification": {
+          "ok": true,
+          "missing": [],
+          "extra": [],
+          "changed": [],
+          "fileCount": 4,
+          "totalBytes": 101644
+        },
+        "backupVerification": {
+          "ok": true,
+          "missing": [],
+          "extra": [],
+          "changed": [],
+          "fileCount": 4,
+          "totalBytes": 101644
+        },
+        "backupIntact": true,
+        "ok": true
+      },
+      "restoreVerificationFile": "target/m5-hotfix-retest/restore-verification.json",
+      "finalState": {
+        "at": "2027-01-01T14:10:29.366Z",
+        "knowlProcesses": [],
+        "knowlProcessError": null,
+        "port9222": {
+          "listeners": [],
+          "error": null
+        },
+        "port9222Listening": false,
+        "configRestored": true,
+        "fixturesRestored": true,
+        "restoreVerification": {
+          "ok": true,
+          "restoredFrom": "live-original (rename)",
+          "fileCount": 4,
+          "totalBytes": 101644,
+          "archivedCurrent": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\archive\\current-config-before-restore-20270101-221027-4972",
+          "at": "2027-01-01T14:10:27.080Z"
+        }
+      },
+      "configSafe": true,
+      "fixturesRestored": true
+    },
+    "artifacts": {
+      "root": "target/m5-hotfix-retest/artifacts/final",
+      "dbCopies": [
+        "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\index-main-after-5.3",
+        "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\index-timeout"
+      ],
+      "g3Corrupt": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\g3-corrupt",
+      "g1Backups": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1"
+    }
+  },
+  "counts": {
+    "requiredTotal": 12,
+    "requiredPass": 12,
+    "requiredFail": 0,
+    "requiredObserved": 0,
+    "requiredKnown": 0,
+    "allChecks": 18,
+    "pass": 18,
+    "fail": 0,
+    "observed": 0,
+    "known": 0,
+    "overall": "pass"
+  },
+  "items": [
+    {
+      "id": "P2",
+      "title": "P2 多次启动状态栏索引就绪（IndexBadge 竞态）",
+      "status": "pass",
+      "detail": "启动 12/12 次通过（冷 8/8，暖 4/4）；STUCK=0；ERR=0；单次后端就绪最大 1642ms，UI「就绪」最大时延 2ms（15s 窗口）",
+      "required": true,
+      "at": "2027-01-01T14:09:34.516Z",
+      "extra": {
+        "p2Summary": {
+          "total": 12,
+          "ok": 12,
+          "stuck": 0,
+          "errors": 0,
+          "coldOk": 8,
+          "coldTotal": 8,
+          "warmOk": 4,
+          "warmTotal": 4,
+          "maxReadyMs": 1642,
+          "maxUiLagMs": 2,
+          "stuckRounds": [],
+          "errorRounds": [],
+          "roundsOutcomes": [
+            {
+              "round": 1,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 2,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 3,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 4,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 5,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 6,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 7,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 8,
+              "mode": "cold",
+              "outcome": "OK"
+            },
+            {
+              "round": 9,
+              "mode": "warm",
+              "outcome": "OK"
+            },
+            {
+              "round": 10,
+              "mode": "warm",
+              "outcome": "OK"
+            },
+            {
+              "round": 11,
+              "mode": "warm",
+              "outcome": "OK"
+            },
+            {
+              "round": 12,
+              "mode": "warm",
+              "outcome": "OK"
+            }
+          ],
+          "endedAt": "2027-01-01T14:09:34.516Z"
+        }
+      }
+    },
+    {
+      "id": "P2-source",
+      "title": "P2 源码核对（先订阅后 refresh + 有界轮询兜底）",
+      "status": "pass",
+      "detail": "IndexBadge.vue（sha256=e9af664641ddf5035cd49a388bde426a6be26f5091b988b077f5e74e86af4b94）核对：先注册 onIndexCompleted/onIndexCancelled/onIndexFailed 再 await refresh；有 POLL_INTERVAL_MS/POLL_MAX_ATTEMPTS/schedulePoll 有界轮询；有 refreshSeq 序号守卫",
+      "required": false,
+      "at": "2027-01-01T14:08:42.074Z"
+    },
+    {
+      "id": "B2",
+      "title": "B2 父标签 项目 为分支（isLeaf=false、分支徽标、alpha/beta 子级）",
+      "status": "pass",
+      "detail": "项目 isLeaf=false（分支徽标=true），子级=[\"项目/alpha\",\"项目/beta\"]；项目/alpha isLeaf=false（分支徽标=true）；项目/beta isLeaf=true；全部分支徽标=[\"项目\",\"项目/alpha\",\"old\",\"fm\"]；SQLite tag.is_leaf 项目/alpha/beta={\"项目\":0,\"项目/alpha\":0,\"项目/beta\":1}",
+      "required": true,
+      "at": "2027-01-01T14:09:57.309Z"
+    },
+    {
+      "id": "B3",
+      "title": "B3 标签计数（DOM / IPC / SQLite / 2027-01-01 期望）",
+      "status": "pass",
+      "detail": "fm=1、fm/a=1、old=5、old/name=5、work=3、项目=9、项目/alpha=5、项目/alpha/后端=1、项目/alpha/前端=2、项目/beta=1、移动用例=1、隐藏=1、随笔=2；UI/IPC/期望 一致；SQLite ref_count 一致（无 B3 新增笔记；基线 项目=9，项目/alpha=5；对比旧轮 项目 8、项目/alpha 4）",
+      "required": true,
+      "at": "2027-01-01T14:09:57.312Z",
+      "extra": {
+        "domCounts": {
+          "项目": 9,
+          "项目/alpha": 5,
+          "项目/alpha/前端": 2,
+          "项目/alpha/后端": 1,
+          "项目/beta": 1,
+          "old": 5,
+          "old/name": 5,
+          "work": 3,
+          "随笔": 2,
+          "移动用例": 1,
+          "隐藏": 1,
+          "fm": 1,
+          "fm/a": 1
+        },
+        "ipcCounts": {
+          "fm": 1,
+          "fm/a": 1,
+          "old": 5,
+          "old/name": 5,
+          "work": 3,
+          "移动用例": 1,
+          "随笔": 2,
+          "隐藏": 1,
+          "项目": 9,
+          "项目/alpha": 5,
+          "项目/alpha/前端": 2,
+          "项目/alpha/后端": 1,
+          "项目/beta": 1
+        },
+        "dbCounts": {
+          "fm": 1,
+          "fm/a": 1,
+          "old": 5,
+          "old/name": 5,
+          "work": 3,
+          "移动用例": 1,
+          "随笔": 2,
+          "隐藏": 1,
+          "项目": 9,
+          "项目/alpha": 5,
+          "项目/alpha/前端": 2,
+          "项目/alpha/后端": 1,
+          "项目/beta": 1
+        }
+      }
+    },
+    {
+      "id": "B5",
+      "title": "B5 标签总数/未分类/新入库标签（Work、移动用例、隐藏）",
+      "status": "pass",
+      "detail": "B5 文本=\"共 13 个标签；未分类 392 篇\" → N=13，M=392（期望 N=13、M=392；旧轮 10/397）；标签列表=[\"fm\",\"fm/a\",\"old\",\"old/name\",\"Work\",\"移动用例\",\"随笔\",\"隐藏\",\"项目\",\"项目/alpha\",\"项目/alpha/前端\",\"项目/alpha/后端\",\"项目/beta\"]；Work norm/display=[\"work\",\"Work\"]；tag_notes: work=[\"Work-1.md\",\"Work-2.md\",\"Work-3.md\"]，移动用例(移动前)=[\"笔记/待移动.md\"]，隐藏=[\".隐藏笔记.md\"]；SQLite unclassified=392",
+      "required": true,
+      "at": "2027-01-01T14:09:57.317Z"
+    },
+    {
+      "id": "B5b",
+      "title": "B5b 超时库 #正常 入库（全角冒号）",
+      "status": "pass",
+      "detail": "超时库 TagPanel=\"共 1 个标签；未分类 2 篇\"，行=[\"正常\",\"\"]；正常标签 display/norm/refCount=[\"正常\",\"正常\",1]；tag_notes=[{\"relPath\":\"正常笔记.md\",\"sources\":[\"body\"]}]；SQLite tag={\"norm\":\"正常\",\"display\":\"正常\",\"is_leaf\":1,\"ref_count\":1}",
+      "required": true,
+      "at": "2027-01-01T14:10:02.321Z"
+    },
+    {
+      "id": "G2",
+      "title": "G2 欢迎页「全局库已重建」横幅一次可见、可 dismiss、进入/切换工作区不再出现",
+      "status": "pass",
+      "detail": "route=\"#/welcome\"；banner 数=1（可见=[true]）；文案=[\"全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 原文件已保留为「global.db.corrupt-1798812607」。\\n\\n知道了\"]；等待=0ms；dismiss 后数量=0；进入工作区（scratch，同进程，等价「打开已有文件夹」选择后分支）后 banner 数=0；切回欢迎页后 banner 数=0；system_info rebuilt/backup=[true,\"global.db.corrupt-1798812607\"]；截图=\"C:\\\\DSHpro\\\\Knowl_Pad\\\\target\\\\m5-hotfix-retest\\\\screenshots\\\\final\\\\g2-welcome-recovered.png\"",
+      "required": true,
+      "at": "2027-01-01T14:10:14.540Z"
+    },
+    {
+      "id": "G3",
+      "title": "G3 保留 corrupt 文件（大小/头）与新 global.db、空 Vault 列表",
+      "status": "pass",
+      "detail": "preserved=global.db.corrupt-1798812607（36864B，头=\"NOT A SQLITE FILE\\r\\n\\u0000\\u0000\\u0000\\u0000\\u0000\"）；写入垃圾=19B（sha256 b699db513694）→ 保留文件被 SQLite 打开尝试/WAL 改写（大小/哈希变化，KNOWN 限制）；新 global.db=4096B 头=\"SQLite format 3\\u0000\"；vault_list=0、vault-empty=true；corrupt 侧车=[]；artifact=\"C:\\\\DSHpro\\\\Knowl_Pad\\\\target\\\\m5-hotfix-retest\\\\artifacts\\\\final\\\\g3-corrupt\"",
+      "required": true,
+      "at": "2027-01-01T14:10:14.544Z",
+      "extra": {
+        "rewrittenByWalAttempt": true,
+        "garbageBytes": 19,
+        "preservedBytes": 36864
+      }
+    },
+    {
+      "id": "G4",
+      "title": "G4 第二次正常启动不出现恢复/降级横幅，corrupt 文件数不变",
+      "status": "pass",
+      "detail": "route=\"#/welcome\"；recovered=0、degraded=0；corrupt=[\"global.db.corrupt-1798812607\"]；vault_list=1（G2 后新建 scratch 登记，正常预期非 0）",
+      "required": true,
+      "at": "2027-01-01T14:10:19.930Z"
+    },
+    {
+      "id": "5.3",
+      "title": "5.3 移动 笔记/待移动.md → 归档/待移动.md + 官方夹具标签路径跟随",
+      "status": "pass",
+      "detail": "moved=true，oldGone=true，active=归档/待移动.md，未保存标记在缓冲区=true、dirty=true、磁盘含标记=false；默认目标=\"笔记/待移动.md\"，初始焦点=fileops-move-target；tag_notes 移动前=[\"笔记/待移动.md\"] → 移动后=[\"归档/待移动.md\"]（轮询 4ms）；SQLite tag_notes(移动用例)=[\"归档/待移动.md\"]；官方夹具「标签：#移动用例」入库并跟随到 归档/待移动.md=true",
+      "required": true,
+      "at": "2027-01-01T14:09:57.323Z",
+      "extra": {
+        "tagNotesBefore": [
+          "笔记/待移动.md"
+        ],
+        "tagNotesAfter": [
+          "归档/待移动.md"
+        ],
+        "dbRels": [
+          "归档/待移动.md"
+        ]
+      }
+    },
+    {
+      "id": "5.7",
+      "title": "5.7 删除 A.md 引用提示（3 处引用/仍然删除/取消保留）",
+      "status": "pass",
+      "detail": "refs=3；红字=\"该笔记被 3 处引用，删除后这些链接将变为悬空链接。\"（color=rgb(176, 0, 32)，class=kp-fileops__warn）；按钮=\"仍然删除\"；取消后 A.md 仍在=true、内容未变=true、对话框关闭=true",
+      "required": true,
+      "at": "2027-01-01T14:09:57.318Z",
+      "extra": {
+        "refs": 3,
+        "refText": "该笔记被 3 处引用，删除后这些链接将变为悬空链接。",
+        "color": "rgb(176, 0, 32)",
+        "submitText": "仍然删除"
+      }
+    },
+    {
+      "id": "A4",
+      "title": "A4 搜索 \"完整短语\" 仅命中连续短语笔记",
+      "status": "pass",
+      "detail": "命中 1 条：[\"搜索用例/短语连续.md\"]；短语不连续.md 未命中；夹具源码扫描=[\"搜索用例/短语连续.md\"]；UI total=\"共 1 条\"",
+      "required": true,
+      "at": "2027-01-01T14:09:57.305Z"
+    },
+    {
+      "id": "5.6",
+      "title": "5.6 排序测试目录新建笔记并打开（3 次）",
+      "status": "pass",
+      "detail": "3 轮均：对话框默认 未命名.md、初始焦点 fileops-name、创建并打开 排序测试/未命名.md、内容为空；#1 focusInEditor=true ever=true active={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"testid\":null,\"id\":\"\"} hasFocus=true；#2 focusInEditor=true ever=true active={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"testid\":null,\"id\":\"\"} hasFocus=true；#3 focusInEditor=true ever=true active={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"testid\":null,\"id\":\"\"} hasFocus=true（焦点确认另记 5.6-focus；历史复测 focusInEditor=false）",
+      "required": true,
+      "at": "2027-01-01T14:09:57.320Z"
+    },
+    {
+      "id": "B4",
+      "title": "B4 项目/alpha 标签笔记列表（补记）",
+      "status": "pass",
+      "detail": "title=\"项目/alpha —— 共 5 篇\"；notes=5 [\"tagged.md\",\"标签点击.md\",\"标签用例/项目alpha前端.md\",\"标签用例/项目alpha后端.md\",\"标签用例/项目alpha本部.md\"]；旧轮 4 篇 → 新入库 tagged.md 后为 5 篇",
+      "required": false,
+      "at": "2027-01-01T14:09:57.314Z"
+    },
+    {
+      "id": "A9-numeric",
+      "title": "A9 数字（too-broad 候选条数，可选补记）",
+      "status": "pass",
+      "detail": "too-broad 文案：结果范围太大：搜索范围过大：line: 的候选笔记过多（当前 371 条、上限 300 条），请先缩小范围（加上关键词，或用 path: / tag: 限定）后再试；候选=371（预期 370–372；静态源码 372 篇含「的」）；上限 300=true",
+      "required": false,
+      "at": "2027-01-01T14:09:57.307Z"
+    },
+    {
+      "id": "5.6-focus",
+      "title": "5.6 焦点确认（observations，非通过门槛）",
+      "status": "pass",
+      "detail": "3/3 轮焦点进入编辑器（focusInEditor=true）：#1 windowHasFocus=true（初始=true，bringToFront 后=true，focusHelper=false）；sampled[ms:focusInEditor]=[\"109:true\",\"312:true\",\"715:true\",\"1417:true\",\"2408:true\"]；activeElement={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"testid\":null,\"id\":\"\"}；cmContentFocused=true；selection={\"anchorOffset\":0,\"focusOffset\":0,\"text\":\"\",\"anchorInEditor\":true} ｜ #2 windowHasFocus=true（初始=true，bringToFront 后=true，focusHelper=false）；sampled[ms:focusInEditor]=[\"103:true\",\"304:true\",\"712:true\",\"1402:true\",\"2405:true\"]；activeElement={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"testid\":null,\"id\":\"\"}；cmContentFocused=true；selection={\"anchorOffset\":0,\"focusOffset\":0,\"text\":\"\",\"anchorInEditor\":true} ｜ #3 windowHasFocus=true（初始=true，bringToFront 后=true，focusHelper=false）；sampled[ms:focusInEditor]=[\"110:true\",\"312:true\",\"702:true\",\"1412:true\",\"2417:true\"]；activeElement={\"tag\":\"DIV\",\"cls\":\"cm-content cm-lineWrapping\",\"testid\":null,\"id\":\"\"}；cmContentFocused=true；selection={\"anchorOffset\":0,\"focusOffset\":0,\"text\":\"\",\"anchorInEditor\":true}",
+      "required": false,
+      "at": "2027-01-01T14:09:57.322Z"
+    },
+    {
+      "id": "G1",
+      "title": "G1 损坏前自动备份 global.db* 并写入 19B 垃圾",
+      "status": "pass",
+      "detail": "backup=C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1 files=[\"global.db\",\"global.db-shm\",\"global.db-wal\",\"manifest.json\"] manifest=[\"global.db\",\"global.db-shm\",\"global.db-wal\"]；global.db 改写为垃圾 19B（\"NOT A SQLITE FILE\"）；残留侧车=[\"global.db-shm\",\"global.db-wal\"]",
+      "required": false,
+      "at": "2027-01-01T14:10:06.370Z"
+    },
+    {
+      "id": "G5",
+      "title": "G5 从 G1 备份恢复含 4 个 vault 的配置并可打开主库",
+      "status": "pass",
+      "detail": "还原备份 C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1；哈希校验=[{\"name\":\"global.db\",\"exists\":true,\"matches\":true},{\"name\":\"global.db-shm\",\"exists\":true,\"matches\":true},{\"name\":\"global.db-wal\",\"exists\":true,\"matches\":true}]；vault 列表=[{\"testid\":\"vault-item-3\",\"text\":\"KP-冒烟Vault-超时 C:\\\\DSHpro\\\\KP-冒烟Vault-超时 2027/1/1 22:10:22 置顶 重命名 移除\"},{\"testid\":\"vault-item-1\",\"text\":\"KP-冒烟Vault C:\\\\DSHpro\\\\KP-冒烟Vault 置顶 重命名 移除\"},{\"testid\":\"vault-item-2\",\"text\":\"KP-冒烟Vault-B C:\\\\DSHpro\\\\KP-冒烟Vault-B 置顶 重命名 移除\"},{\"testid\":\"vault-item-4\",\"text\":\"KP-冒烟Vault-大库 C:\\\\DSHpro\\\\KP-冒烟Vault-大库 置顶 重命名 移除\"}]；主库 A.md 可读=true、索引就绪=true、状态栏=\"索引：就绪 重建索引\"",
+      "required": false,
+      "at": "2027-01-01T14:10:25.751Z"
+    }
+  ],
+  "failures": [],
+  "observations": [],
+  "known": [],
+  "screenshots": [
+    {
+      "name": "p2-round-1-ready.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/p2-round-1-ready.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-p2-round-1-ready.png",
+      "bytes": 153619,
+      "sha256": "57a191ba17ed197821c9ce5d4016344a83b8ad46fbe69bfaa651b88a9d06af12"
+    },
+    {
+      "name": "p2-round-12-ready.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/p2-round-12-ready.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-p2-round-12-ready.png",
+      "bytes": 153459,
+      "sha256": "3e091e72667673020563f257d64ee07b6cc622b53eedd3b469abfddccde0a3d2"
+    },
+    {
+      "name": "5.6-new-note-focus.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/5.6-new-note-focus.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-5.6-new-note-focus.png",
+      "bytes": 147355,
+      "sha256": "2b64e960475ce40115e8f208722302658072cd143af4b7fb99ee00501f764dcc"
+    },
+    {
+      "name": "b5b-timeout-tags.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/b5b-timeout-tags.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-b5b-timeout-tags.png",
+      "bytes": 126005,
+      "sha256": "00ef86e3353760789021da00235323a50a8b6bd84483506d076ac6a7786a43a0"
+    },
+    {
+      "name": "g2-welcome-recovered.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/g2-welcome-recovered.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-g2-welcome-recovered.png",
+      "bytes": 56940,
+      "sha256": "197c90a18e2c3b05352c6afff644eebc0dc4827d823298c71c0e6c589bc6c77f"
+    },
+    {
+      "name": "g2-workspace-after-dismiss.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/g2-workspace-after-dismiss.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-g2-workspace-after-dismiss.png",
+      "bytes": 69792,
+      "sha256": "a0eba015f15174d80569089c4f1d8921289f3b83db041142678214048205d7e4"
+    },
+    {
+      "name": "g2-welcome-after-switch.png",
+      "source": "target/m5-hotfix-retest/screenshots/final/g2-welcome-after-switch.png",
+      "path": "perf/m5-hotfix-retest-2027-01-01-g2-welcome-after-switch.png",
+      "bytes": 49589,
+      "sha256": "abb9b90bbc5669c9a5f9073406acc88f8fd0ba2b799a335c7638fe24223c93fc"
+    }
+  ],
+  "evidence_files": [
+    "perf/m5-hotfix-retest-2027-01-01-p2-round-1-ready.png",
+    "perf/m5-hotfix-retest-2027-01-01-p2-round-12-ready.png",
+    "perf/m5-hotfix-retest-2027-01-01-5.6-new-note-focus.png",
+    "perf/m5-hotfix-retest-2027-01-01-b5b-timeout-tags.png",
+    "perf/m5-hotfix-retest-2027-01-01-g2-welcome-recovered.png",
+    "perf/m5-hotfix-retest-2027-01-01-g2-workspace-after-dismiss.png",
+    "perf/m5-hotfix-retest-2027-01-01-g2-welcome-after-switch.png"
+  ],
+  "notes": [
+    "P2: 12 次隔离启动 = 冷 8 + 暖 4；每次重新 seed 隔离配置（主库 last_opened=1）；冷启动删除主库 .knowlpad；后端 index_status.ready=true 后再等 15s 状态栏「就绪」，超时记 STUCK。",
+    "P2 源码核对（补充，不作为门槛）：IndexBadge.vue（sha256=e9af664641ddf5035cd49a388bde426a6be26f5091b988b077f5e74e86af4b94）核对：先注册 onIndexCompleted/onIndexCancelled/onIndexFailed 再 await refresh；有 POLL_INTERVAL_MS/POLL_MAX_ATTEMPTS/schedulePoll 有界轮询；有 refreshSeq 序号守卫；旧 exe 冒烟不适用（跳过）。",
+    "G2: dismiss 后进入工作区使用 vault store open(target/m5-hotfix-retest/scratch-vault)+router.push(\"/\")，等价于「打开已有文件夹」原生选择器返回后的同一分支；原生文件选择器未用 CDP 操控。",
+    "G3: 保留的 global.db.corrupt-* 是否被 WAL/打开尝试改写见 checks.G3 与 raw.g.g3（已知限制，不新增运行时改动，按 D-83/D-5 口径记录）。",
+    "5.6-focus 为观察项，不作为 5.6 通过门槛；历史复测 focusInEditor=false。窗口焦点经 Page.bringToFront/必要时 focus-app.ps1 处理，并在每轮记录 document.hasFocus()。",
+    "A9 数值为可选补记：应用候选条数对比静态 372 篇含「的」、实测容差 370–372。",
+    "夹具/索引收尾：5.3 后已把 归档/待移动.md 还原为 笔记/待移动.md（原始字节），删除 排序测试/未命名.md；运行结束移除主库/超时库派生 .knowlpad 索引；G5 后再次清理主库 .knowlpad。",
+    "真实配置：测试前快照 target/m5-hotfix-retest/real-config-backup（含 backup-manifest.json 逐文件 SHA256）；测试期间原目录原子移到 real-config-live-original；finally 恢复并逐文件哈希核验（见 provenance.realConfig 与 restore-verification.json）；快照保留不删。",
+    "恢复验证: restoredFrom=live-original (rename) fileCount=4 bytes=101644 at=2027-01-01T14:10:27.080Z"
+  ],
+  "guardProblems": [],
+  "raw": {
+    "preflight": {
+      "at": "2027-01-01T14:08:42.022Z",
+      "ok": true,
+      "checks": [
+        {
+          "id": "git-branch",
+          "ok": true,
+          "detail": "branch=main head=b06a0f42da319f3fdbc8f73954095a384f8badc4 dirty=true"
+        },
+        {
+          "id": "git-dirty-info",
+          "ok": true,
+          "detail": "working tree dirty: ?? perf/m5-hotfix-caps-audit-2027-01-01.json; ?? perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json; ?? perf/m5-hotfix-product-exe-provenance-2027-01-01.json"
+        },
+        {
+          "id": "exe",
+          "ok": true,
+          "detail": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6 / 14866944B / new-exe-expected-match"
+        },
+        {
+          "id": "no-knowl-processes",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "id": "port-9222-free",
+          "ok": true,
+          "detail": "listening=false details={\"listeners\":[],\"error\":null}"
+        },
+        {
+          "id": "real-config",
+          "ok": true,
+          "detail": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop"
+        },
+        {
+          "id": "backup-safety",
+          "ok": true,
+          "detail": "reusable-verified :: manifest={\"createdAt\":\"2027-01-01T13:22:29.419Z\",\"fileCount\":4,\"totalBytes\":101644}"
+        },
+        {
+          "id": "fixture:vault:KP-冒烟Vault",
+          "ok": true,
+          "detail": "C:/DSHpro/KP-冒烟Vault"
+        },
+        {
+          "id": "fixture:vault:KP-冒烟Vault-B",
+          "ok": true,
+          "detail": "C:/DSHpro/KP-冒烟Vault-B"
+        },
+        {
+          "id": "fixture:vault:KP-冒烟Vault-超时",
+          "ok": true,
+          "detail": "C:/DSHpro/KP-冒烟Vault-超时"
+        },
+        {
+          "id": "fixture:vault:KP-冒烟Vault-大库",
+          "ok": true,
+          "detail": "C:/DSHpro/KP-冒烟Vault-大库"
+        },
+        {
+          "id": "fixture:main-md-count",
+          "ok": true,
+          "detail": "actual=411 expected=411"
+        },
+        {
+          "id": "fixture:main-file-count",
+          "ok": true,
+          "detail": "index-visible actual=417 expected=417 (filesystem incl .obsidian = 421 per fixtures-errata)"
+        },
+        {
+          "id": "fixture:a4-fixture-fixed",
+          "ok": true,
+          "detail": "短语不连续 has phrase=false; 短语连续 has phrase=true"
+        },
+        {
+          "id": "fixture:a4-sources",
+          "ok": true,
+          "detail": "[\"搜索用例/短语连续.md\"]"
+        },
+        {
+          "id": "fixture:5.3-source-present",
+          "ok": true,
+          "detail": "笔记/待移动.md"
+        },
+        {
+          "id": "fixture:5.3-target-absent",
+          "ok": true,
+          "detail": "归档/待移动.md"
+        },
+        {
+          "id": "fixture:5.3-tag-fixture",
+          "ok": true,
+          "detail": "source contains 标签：#移动用例"
+        },
+        {
+          "id": "fixture:5.6-new-note-absent",
+          "ok": true,
+          "detail": "排序测试/未命名.md"
+        },
+        {
+          "id": "fixture:f4-work-fixtures",
+          "ok": true,
+          "detail": "Work-1/2/3 present with #Work/#work/#WORK"
+        },
+        {
+          "id": "fixture:f4-hidden-fixture",
+          "ok": true,
+          "detail": ".隐藏笔记.md contains 标签：#隐藏"
+        },
+        {
+          "id": "fixture:f4-timeout-normal-fixture",
+          "ok": true,
+          "detail": "超时库/正常笔记.md contains 标签：#正常"
+        },
+        {
+          "id": "fixture:5.7-a-selflink",
+          "ok": true,
+          "detail": "A.md contains self-link [[A]]"
+        },
+        {
+          "id": "fixture:5.7-a-refs-static",
+          "ok": true,
+          "detail": "wikilinks to A total=3 files=[{\"rel\":\"A.md\",\"count\":1},{\"rel\":\"B.md\",\"count\":1},{\"rel\":\"C.md\",\"count\":1}]"
+        },
+        {
+          "id": "fixture:tag-fixtures-present",
+          "ok": true,
+          "detail": "all present"
+        },
+        {
+          "id": "fixtures-ready",
+          "ok": true,
+          "detail": "all fixture checks passed"
+        },
+        {
+          "id": "fixture-vaults-dirs",
+          "ok": true,
+          "detail": "C:/DSHpro/KP-冒烟Vault; C:/DSHpro/KP-冒烟Vault-B; C:/DSHpro/KP-冒烟Vault-超时; C:/DSHpro/KP-冒烟Vault-大库"
+        },
+        {
+          "id": "test-pack-tool",
+          "ok": true,
+          "detail": "global-db-test.ps1"
+        }
+      ],
+      "git": {
+        "branch": "main",
+        "head": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+        "statusPorcelain": "?? perf/m5-hotfix-caps-audit-2027-01-01.json\n?? perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json\n?? perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+        "dirty": true,
+        "diffStat": "",
+        "sourceFiles": [
+          {
+            "rel": "src/app/layout/IndexBadge.vue",
+            "exists": true,
+            "sha256": "e9af664641ddf5035cd49a388bde426a6be26f5091b988b077f5e74e86af4b94"
+          },
+          {
+            "rel": "src/features/vault/components/VaultList.vue",
+            "exists": true,
+            "sha256": "608fabb6d8bc7ce28d020bfa2cee60be3f91d1ad9c6555fb9807e7449122848d"
+          },
+          {
+            "rel": "src/app/layout/WorkspaceLayout.vue",
+            "exists": true,
+            "sha256": "8e3caa61061a53b0b13f280e81c4eb482b4b401d7c9f18615a7984f7f6270110"
+          },
+          {
+            "rel": "src/features/layout/stores/workspace.ts",
+            "exists": true,
+            "sha256": "3b2aea0b5fbcfe88343acb2be382375bf99a25a646c2436391b5751bc221cbec"
+          },
+          {
+            "rel": "crates/kp-domain/src/md_parse/tag.rs",
+            "exists": true,
+            "sha256": "601015076186e784d0daf30aedb2c0d917150cbebe7e63d6ebc0bbed01228f2f"
+          },
+          {
+            "rel": "src-tauri/src/index_sql.rs",
+            "exists": true,
+            "sha256": "9ab9c5ca66344096d2dea897b92ddec4e410004b4df56fca9d1f0863569cee71"
+          },
+          {
+            "rel": "src-tauri/src/index_tag_batch.rs",
+            "exists": true,
+            "sha256": "a90a8828cd7bfd055124913bf05e59eea2deefaa0165a8750c34110c273d03f8"
+          }
+        ],
+        "at": "2027-01-01T14:08:40.861Z"
+      },
+      "exe": {
+        "path": "target/e2e/knowl-pad-e2e.exe",
+        "absolutePath": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\knowl-pad-e2e.exe",
+        "exists": true,
+        "expectedFile": "target/m5-hotfix-retest/expected-exe.json",
+        "e2eProvenanceFile": "perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json",
+        "expected": {
+          "sha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+          "bytes": 14866944,
+          "buildCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+          "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+          "builtAt": "2027-01-01T14:05:13.936Z",
+          "note": "release-e2e-measurement",
+          "source": "perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json"
+        },
+        "expectedSource": "perf/m5-hotfix-e2e-exe-provenance-2027-01-01.json",
+        "expectedRaw": {
+          "date": "2027-01-01T14:05:13.936Z",
+          "branch": "main",
+          "codeCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+          "buildCommit": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+          "codeDirty": false,
+          "gitHeadAtBuild": "b06a0f42da319f3fdbc8f73954095a384f8badc4",
+          "gitDirtyAtBuild": false,
+          "gitStatusPorcelainAtBuildStart": [],
+          "gitStatusPorcelainAtBuildEnd": [],
+          "gitStatusPorcelainAtEvidenceGeneration": [],
+          "gitDirtyAtEvidenceGeneration": false,
+          "exe": "target/e2e/knowl-pad-e2e.exe",
+          "exeSha256": "889973F7A49F3E6F85C84966F5C9DC471B80A225C8BFF3F625B813C51206F4E6",
+          "exeSha256Lower": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+          "exeBytes": 14866944,
+          "exeMtime": "2027-01-01T14:04:33.521Z",
+          "kind": "release-e2e-measurement",
+          "buildCommand": "pnpm tauri build --no-bundle --config target/e2e/tauri.e2e.conf.json",
+          "buildStartedAt": "2027-01-01T14:01:35.2324856Z",
+          "buildFinishedAt": "2027-01-01T14:04:33.7504229Z",
+          "buildDurationMs": 178513,
+          "buildExitCode": 0,
+          "buildLog": "target/m5-hotfix-release/e2e-build.log",
+          "config": {
+            "path": "target/e2e/tauri.e2e.conf.json",
+            "sha256": "d4b4776d56b86dfb5d2a9290ce612cee43474056222714e5592ae1fceeb8384f",
+            "bytes": 593,
+            "mtime": "2026-12-31T15:09:28.866Z",
+            "onlyAppWindowArgsOverridden": true,
+            "diffFromProduct": "仅 app.windows[0].additionalBrowserArgs 末尾追加 `--remote-debugging-port=9222 --remote-allow-origins=*`；label/title/width/height/minWidth/minHeight 与产品配置一致；其余配置沿用 src-tauri/tauri.conf.json"
+          },
+          "cdpProbe": {
+            "product": {
+              "remote-debugging-port=9222": "absent",
+              "remote-allow-origins=*": "absent",
+              "--disable-background-networking": "ascii",
+              "--disable-component-update": "ascii"
+            },
+            "measurement": {
+              "remote-debugging-port=9222": "ascii",
+              "remote-allow-origins=*": "ascii",
+              "--disable-background-networking": "ascii",
+              "--disable-component-update": "ascii"
+            }
+          },
+          "productProvenance": "perf/m5-hotfix-product-exe-provenance-2027-01-01.json",
+          "productExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+          "productExeBytes": 14866432,
+          "postBuildRestore": {
+            "productExeRestoredToTargetRelease": true,
+            "targetReleaseExe": "target/release/knowl-pad.exe",
+            "targetReleaseExeSha256": "550B00C3D7F2930B5E799666D6E754F87A3B3971DC14A7422A77E5DBC2138DD0",
+            "targetReleaseExeBytes": 14866432
+          },
+          "capsAudit": "node tests/security/caps-audit.mjs --generated target/release/build/knowl-pad-bfde757f7e50a32b/out/capabilities.json → 通过，生成产物已校验 1 份，自检 32/32；产物权限 5 项（core:event:default、core:window:allow-destroy、dialog:allow-open、process:allow-restart、shell:allow-open 仅 https/mailto），无 opener；CSP 与 WebView2 背景开关通过",
+          "capsAuditEvidence": "perf/m5-hotfix-caps-audit-2027-01-01.json",
+          "allFinalReports": [],
+          "allFinalReportsNote": "M5 hotfix smoke 复测使用本测量 exe；报告清单待 smoke 完成后补充。",
+          "note": "D-49 release 测量构建：与产品 exe 同代码提交（b06a0f42da319f3fdbc8f73954095a384f8badc4），仅通过 target/e2e/tauri.e2e.conf.json 追加 CDP 参数后执行 pnpm tauri build --no-bundle；其余构建输入/依赖/frontend 相同。构建顺序：先产品构建（含 NSIS/MSI），保留产品 exe 到 target/e2e/knowl-pad-product.exe，再构建测量 exe 到 target/e2e/knowl-pad-e2e.exe；随后已回拷产品 exe 到 target/release/knowl-pad.exe 并校验与副本一致。产品 exe 二进制探测无 CDP 参数；测量 exe 含 ASCII remote-debugging-port=9222 与 remote-allow-origins=*；两者的 WebView2 背景开关均在。caps-audit 结果与产品构建共用同一份生成产物证据。"
+        },
+        "isOldExe": false,
+        "classification": "new-exe-expected-match",
+        "ok": true,
+        "problems": [],
+        "expectedSourcePath": "C:\\DSHpro\\Knowl_Pad\\perf\\m5-hotfix-e2e-exe-provenance-2027-01-01.json",
+        "sha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+        "bytes": 14866944,
+        "mtimeMs": 1798812273521,
+        "mtimeIso": "2027-01-01T14:04:33.520Z"
+      },
+      "processes": {
+        "knowlProcesses": [],
+        "knowlProcessError": null,
+        "port9222": {
+          "listeners": [],
+          "error": null
+        }
+      },
+      "backup": {
+        "realCfg": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+        "backupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-backup",
+        "liveOriginal": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-live-original",
+        "backupExists": true,
+        "liveOriginalExists": false,
+        "realCfgExists": true,
+        "ok": true,
+        "mode": "reusable-verified",
+        "problems": [],
+        "backupIntegrity": true,
+        "manifest": {
+          "createdAt": "2027-01-01T13:22:29.419Z",
+          "fileCount": 4,
+          "totalBytes": 101644
+        },
+        "currentMatchesBackup": true,
+        "comparison": {
+          "missing": [],
+          "extra": [],
+          "changed": [],
+          "fileCount": 4
+        }
+      },
+      "fixture": {
+        "ok": true,
+        "checks": [
+          {
+            "id": "vault:KP-冒烟Vault",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault"
+          },
+          {
+            "id": "vault:KP-冒烟Vault-B",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault-B"
+          },
+          {
+            "id": "vault:KP-冒烟Vault-超时",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault-超时"
+          },
+          {
+            "id": "vault:KP-冒烟Vault-大库",
+            "ok": true,
+            "detail": "C:/DSHpro/KP-冒烟Vault-大库"
+          },
+          {
+            "id": "main-md-count",
+            "ok": true,
+            "detail": "actual=411 expected=411"
+          },
+          {
+            "id": "main-file-count",
+            "ok": true,
+            "detail": "index-visible actual=417 expected=417 (filesystem incl .obsidian = 421 per fixtures-errata)"
+          },
+          {
+            "id": "a4-fixture-fixed",
+            "ok": true,
+            "detail": "短语不连续 has phrase=false; 短语连续 has phrase=true"
+          },
+          {
+            "id": "a4-sources",
+            "ok": true,
+            "detail": "[\"搜索用例/短语连续.md\"]"
+          },
+          {
+            "id": "5.3-source-present",
+            "ok": true,
+            "detail": "笔记/待移动.md"
+          },
+          {
+            "id": "5.3-target-absent",
+            "ok": true,
+            "detail": "归档/待移动.md"
+          },
+          {
+            "id": "5.3-tag-fixture",
+            "ok": true,
+            "detail": "source contains 标签：#移动用例"
+          },
+          {
+            "id": "5.6-new-note-absent",
+            "ok": true,
+            "detail": "排序测试/未命名.md"
+          },
+          {
+            "id": "f4-work-fixtures",
+            "ok": true,
+            "detail": "Work-1/2/3 present with #Work/#work/#WORK"
+          },
+          {
+            "id": "f4-hidden-fixture",
+            "ok": true,
+            "detail": ".隐藏笔记.md contains 标签：#隐藏"
+          },
+          {
+            "id": "f4-timeout-normal-fixture",
+            "ok": true,
+            "detail": "超时库/正常笔记.md contains 标签：#正常"
+          },
+          {
+            "id": "5.7-a-selflink",
+            "ok": true,
+            "detail": "A.md contains self-link [[A]]"
+          },
+          {
+            "id": "5.7-a-refs-static",
+            "ok": true,
+            "detail": "wikilinks to A total=3 files=[{\"rel\":\"A.md\",\"count\":1},{\"rel\":\"B.md\",\"count\":1},{\"rel\":\"C.md\",\"count\":1}]"
+          },
+          {
+            "id": "tag-fixtures-present",
+            "ok": true,
+            "detail": "all present"
+          }
+        ],
+        "a4Sources": [
+          "搜索用例/短语连续.md"
+        ],
+        "aRefs": {
+          "total": 3,
+          "files": [
+            {
+              "rel": "A.md",
+              "count": 1
+            },
+            {
+              "rel": "B.md",
+              "count": 1
+            },
+            {
+              "rel": "C.md",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "appBinary": {
+      "sourcePath": "target/e2e/knowl-pad-e2e.exe",
+      "sourceAbsolutePath": "C:\\DSHpro\\Knowl_Pad\\target\\e2e\\knowl-pad-e2e.exe",
+      "sourceSha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+      "sourceBytes": 14866944,
+      "sourceMtimeMs": 1798812273521,
+      "sourceMtimeIso": "2027-01-01T14:04:33.520Z",
+      "copyPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\app\\knowl-pad.exe",
+      "copySha256": "889973f7a49f3e6f85c84966f5c9dc471b80a225c8bff3f625b813c51206f4e6",
+      "copyBytes": 14866944
+    },
+    "p2Source": {
+      "ok": true,
+      "rel": "src/app/layout/IndexBadge.vue",
+      "sha256": "e9af664641ddf5035cd49a388bde426a6be26f5091b988b077f5e74e86af4b94",
+      "checks": {
+        "subscribeFirstTerminal": true,
+        "boundedPolling": true,
+        "sequenceGuard": true
+      },
+      "excerpt": {
+        "onMounted": "onMounted(async () => { // P2：先订阅全部索引事件，再发首次 refresh —— 完成事件不会再落在 refresh 与订阅之间丢失。 await Promise.all([ // 终态事件先注册：完成/取消/失败丢失会让状态永久停在未就绪；进度丢失可由轮询与状态读取兜底。 subscribe(() => onIndexCompleted(finishIndexing)), // DEBT-45：取消 ≠ 完成 —— 隐藏进度并刷新（refresh 会读到 ready=false 并显示未就绪） subscribe(() => onIndexCancelled(finishIndexing)), subscribe(() => onIndexFailed((e) => { progress.value = null; failed.value = true; error.value = e.message; refreshSeq += 1; clearPoll(); // 失败事件比在途 refresh 新：旧响应作废 })), subscribe(() => onIndexProgress((p) => { progress.value = { done: p.done, total: p.total }; pollAttempts = 0; // 仍在推进：重置预算 if (pollTimer === null && index.value?.ready === false) schedulePoll(); // 预算刚耗尽时恢复兜底 })), ]); if (disposed) return; await refresh(); }); ",
+        "pollConstants": "const POLL_INTERVAL_MS = 500; const POLL_MAX_ATTEMPTS = 60; // 约 30s；progress/completed/手动重建会重置预算"
+      }
+    },
+    "configBackup": {
+      "mode": "reused-verified",
+      "backupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-backup",
+      "manifestSummary": {
+        "createdAt": "2027-01-01T13:22:29.419Z",
+        "fileCount": 4,
+        "totalBytes": 101644,
+        "files": [
+          "global.db",
+          "global.db-shm",
+          "global.db-wal",
+          "logs/knowl-pad.log.2026-12-31"
+        ]
+      },
+      "verification": {
+        "ok": true,
+        "missing": [],
+        "extra": [],
+        "changed": [],
+        "fileCount": 4,
+        "totalBytes": 101644
+      }
+    },
+    "configMount": {
+      "moved": true,
+      "liveOriginal": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-live-original",
+      "method": "rename"
+    },
+    "fixtureSnapshot": {
+      "createdAt": "2027-01-01T14:08:43.562Z",
+      "srcRel": "笔记/待移动.md",
+      "srcSha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510",
+      "srcBytes": 132,
+      "dstRel": "归档/待移动.md",
+      "dstExisted": false,
+      "sortNoteRel": "排序测试/未命名.md",
+      "sortNoteExisted": false,
+      "watched": [
+        {
+          "rel": "A.md",
+          "sha256": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0"
+        },
+        {
+          "rel": "B.md",
+          "sha256": "709896adec87185005298f0a8548444d37e7b456aa68630764555f82c1fd357d"
+        },
+        {
+          "rel": "C.md",
+          "sha256": "282c1cbf2ff9991955137cca34f976a2f9171c4f696f894c15bcd9e64b7c597d"
+        },
+        {
+          "rel": "tagged.md",
+          "sha256": "0f9b01a4ca1277b4460d85a7da583c7f5d394bdae455ee3cd5eec9d5312ee3d2"
+        },
+        {
+          "rel": "笔记/待移动.md",
+          "sha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510"
+        }
+      ]
+    },
+    "p2": {
+      "startedAt": "2027-01-01T14:08:43.754Z",
+      "plannedRounds": 12,
+      "coldRounds": 8,
+      "warmRounds": 4,
+      "uiTimeoutMs": 15000,
+      "rounds": [
+        {
+          "round": 1,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:08:43.754Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812524895,
+          "cdpReadyMs": 1482,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1484,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：索引中 200/417 重建索引",
+          "readyMs": 1642,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812526084,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 2,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 2,
+          "uiReadyAtMs": 1644,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812526084,
+            "warnings": []
+          },
+          "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\p2-round-1-ready.png",
+          "closed": true,
+          "endedAt": "2027-01-01T14:08:48.777Z",
+          "durationMs": 3882
+        },
+        {
+          "round": 2,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:08:48.777Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812529780,
+          "cdpReadyMs": 1458,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1460,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1463,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812530886,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1464,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812530886,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:08:52.748Z",
+          "durationMs": 2968
+        },
+        {
+          "round": 3,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:08:52.748Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812533772,
+          "cdpReadyMs": 1452,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1454,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1457,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812534881,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1458,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812534881,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:08:56.751Z",
+          "durationMs": 2979
+        },
+        {
+          "round": 4,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:08:56.751Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812537836,
+          "cdpReadyMs": 1614,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1616,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1620,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812538950,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 2,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 2,
+          "uiReadyAtMs": 1622,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812538950,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:00.966Z",
+          "durationMs": 3130
+        },
+        {
+          "round": 5,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:09:00.966Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812541977,
+          "cdpReadyMs": 1588,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1590,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1595,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812543065,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1596,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812543065,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:05.105Z",
+          "durationMs": 3128
+        },
+        {
+          "round": 6,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:09:05.105Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812546138,
+          "cdpReadyMs": 1427,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1429,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1432,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812547231,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1433,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812547231,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:09.117Z",
+          "durationMs": 2979
+        },
+        {
+          "round": 7,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:09:09.117Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812550143,
+          "cdpReadyMs": 1431,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1432,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1435,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812551219,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1436,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812551219,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:13.141Z",
+          "durationMs": 2998
+        },
+        {
+          "round": 8,
+          "mode": "cold",
+          "startedAt": "2027-01-01T14:09:13.141Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "removed .knowlpad (cold rebuild window)",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812554223,
+          "cdpReadyMs": 1596,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1597,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1601,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812555335,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1602,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812555335,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:17.353Z",
+          "durationMs": 3130
+        },
+        {
+          "round": 9,
+          "mode": "warm",
+          "startedAt": "2027-01-01T14:09:17.353Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "reused existing .knowlpad/index.db",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812558373,
+          "cdpReadyMs": 1423,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1425,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1430,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812559415,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1431,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812559415,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:21.381Z",
+          "durationMs": 3008
+        },
+        {
+          "round": 10,
+          "mode": "warm",
+          "startedAt": "2027-01-01T14:09:21.381Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "reused existing .knowlpad/index.db",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812562394,
+          "cdpReadyMs": 1437,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1439,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1442,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812563443,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1443,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812563443,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:25.399Z",
+          "durationMs": 3005
+        },
+        {
+          "round": 11,
+          "mode": "warm",
+          "startedAt": "2027-01-01T14:09:25.399Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "reused existing .knowlpad/index.db",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812566588,
+          "cdpReadyMs": 1635,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1638,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1642,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812567661,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1643,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812567661,
+            "warnings": []
+          },
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:29.732Z",
+          "durationMs": 3144
+        },
+        {
+          "round": 12,
+          "mode": "warm",
+          "startedAt": "2027-01-01T14:09:29.732Z",
+          "outcome": "OK",
+          "backendReady": true,
+          "workspaceVisible": true,
+          "uiReady": true,
+          "stuck": false,
+          "statusTextAtBackendReady": "索引：就绪 重建索引",
+          "indexStateBefore": "reused existing .knowlpad/index.db",
+          "seededConfig": {
+            "dir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+            "files": [
+              "global.db"
+            ]
+          },
+          "t0": 1798812570827,
+          "cdpReadyMs": 1471,
+          "initial": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "workspaceAtMs": 1473,
+          "workspace": {
+            "appMounted": true,
+            "hasWorkspace": true,
+            "hasWelcome": false,
+            "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+            "currentName": "KP-冒烟Vault",
+            "hash": "#/",
+            "url": "http://tauri.localhost/#/"
+          },
+          "statusTextAtWorkspace": "索引：就绪 重建索引",
+          "readyMs": 1477,
+          "indexStatusAtReady": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812571922,
+            "warnings": []
+          },
+          "statusTitleAtBackendReady": "文件 417 · 链接 14 · 标签 13",
+          "statusSamples": [
+            {
+              "ms": 1,
+              "text": "索引：就绪 重建索引"
+            }
+          ],
+          "statusTextFinal": "索引：就绪 重建索引",
+          "uiLagMs": 1,
+          "uiReadyAtMs": 1478,
+          "statusTextAfterSettle": "索引：就绪 重建索引",
+          "finalIndexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812571922,
+            "warnings": []
+          },
+          "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\p2-round-12-ready.png",
+          "closed": true,
+          "endedAt": "2027-01-01T14:09:34.516Z",
+          "durationMs": 3689
+        }
+      ],
+      "summary": {
+        "total": 12,
+        "ok": 12,
+        "stuck": 0,
+        "errors": 0,
+        "coldOk": 8,
+        "coldTotal": 8,
+        "warmOk": 4,
+        "warmTotal": 4,
+        "maxReadyMs": 1642,
+        "maxUiLagMs": 2,
+        "stuckRounds": [],
+        "errorRounds": [],
+        "roundsOutcomes": [
+          {
+            "round": 1,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 2,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 3,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 4,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 5,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 6,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 7,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 8,
+            "mode": "cold",
+            "outcome": "OK"
+          },
+          {
+            "round": 9,
+            "mode": "warm",
+            "outcome": "OK"
+          },
+          {
+            "round": 10,
+            "mode": "warm",
+            "outcome": "OK"
+          },
+          {
+            "round": 11,
+            "mode": "warm",
+            "outcome": "OK"
+          },
+          {
+            "round": 12,
+            "mode": "warm",
+            "outcome": "OK"
+          }
+        ],
+        "endedAt": "2027-01-01T14:09:34.516Z"
+      }
+    },
+    "main": {
+      "startedAt": "2027-01-01T14:09:34.520Z",
+      "startup": {
+        "workspace": {
+          "appMounted": true,
+          "hasWorkspace": true,
+          "hasWelcome": false,
+          "currentRoot": "C:\\DSHpro\\KP-冒烟Vault",
+          "currentName": "KP-冒烟Vault",
+          "hash": "#/",
+          "url": "http://tauri.localhost/#/"
+        },
+        "workspaceAtMs": 2,
+        "readyMs": 5,
+        "readyStatus": {
+          "indexDir": ".knowlpad",
+          "indexDb": ".knowlpad/index.db",
+          "ready": true,
+          "schemaVersion": 3,
+          "signaturePrefix": "b0f80df875c7",
+          "builtAt": 1798812575685,
+          "warnings": []
+        },
+        "statusTextAtBackendReady": "索引：就绪 重建索引",
+        "uiReady": true,
+        "uiLagMs": 1,
+        "statusTextFinal": "索引：就绪 重建索引"
+      },
+      "search": {
+        "focus": "search-input",
+        "a4": {
+          "query": "\"完整短语\"",
+          "results": [
+            "搜索用例/短语连续.md"
+          ],
+          "dom": {
+            "results": 1,
+            "marks": 1,
+            "totalText": "共 1 条",
+            "firstText": "短语连续.md\n搜索用例/短语连续.md\n2027-01-01 21:16\n1 处命中\n1\n# 短语连续\n2\n3\n这里出现连续短语：完整短语。用于 A4 的引号查询。"
+          },
+          "sourceHits": [
+            "搜索用例/短语连续.md"
+          ],
+          "expected": [
+            "搜索用例/短语连续.md"
+          ]
+        },
+        "a9": {
+          "kind": "too-broad",
+          "title": "结果范围太大",
+          "message": "搜索范围过大：line: 的候选笔记过多（当前 371 条、上限 300 条），请先缩小范围（加上关键词，或用 path: / tag: 限定）后再试",
+          "domText": "结果范围太大：搜索范围过大：line: 的候选笔记过多（当前 371 条、上限 300 条），请先缩小范围（加上关键词，或用 path: / tag: 限定）后再试",
+          "dataKind": "too-broad",
+          "color": "rgb(31, 35, 40)",
+          "className": "kp-search__error"
+        }
+      },
+      "tags": {
+        "rows": [
+          {
+            "norm": "项目",
+            "depth": 1,
+            "text": "▼ 项目 分支 9 次",
+            "countText": "9 次",
+            "branch": true,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "项目/alpha",
+            "depth": 2,
+            "text": "▼ 项目/alpha 分支 5 次",
+            "countText": "5 次",
+            "branch": true,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "项目/alpha/前端",
+            "depth": 3,
+            "text": "· 项目/alpha/前端 2 次",
+            "countText": "2 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "项目/alpha/后端",
+            "depth": 3,
+            "text": "· 项目/alpha/后端 1 次",
+            "countText": "1 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "项目/beta",
+            "depth": 2,
+            "text": "· 项目/beta 1 次",
+            "countText": "1 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "old",
+            "depth": 1,
+            "text": "▼ old 分支 5 次",
+            "countText": "5 次",
+            "branch": true,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "old/name",
+            "depth": 2,
+            "text": "· old/name 5 次",
+            "countText": "5 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "work",
+            "depth": 1,
+            "text": "· Work 3 次",
+            "countText": "3 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "随笔",
+            "depth": 1,
+            "text": "· 随笔 2 次",
+            "countText": "2 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "移动用例",
+            "depth": 1,
+            "text": "· 移动用例 1 次",
+            "countText": "1 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "隐藏",
+            "depth": 1,
+            "text": "· 隐藏 1 次",
+            "countText": "1 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "fm",
+            "depth": 1,
+            "text": "▼ fm 分支 1 次",
+            "countText": "1 次",
+            "branch": true,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "fm/a",
+            "depth": 2,
+            "text": "· fm/a 1 次",
+            "countText": "1 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          {
+            "norm": "",
+            "depth": 1,
+            "text": "· 未分类 未分类 392 篇",
+            "countText": "392 篇",
+            "branch": false,
+            "unclassifiedBadge": true
+          }
+        ],
+        "totalText": " 共 13 个标签；未分类 392 篇",
+        "ipcTree": [
+          {
+            "norm": "fm",
+            "display": "fm",
+            "depth": 1,
+            "isLeaf": false,
+            "refCount": 1,
+            "unclassified": false,
+            "children": [
+              {
+                "norm": "fm/a",
+                "display": "fm/a",
+                "depth": 2,
+                "isLeaf": true,
+                "refCount": 1,
+                "unclassified": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "norm": "old",
+            "display": "old",
+            "depth": 1,
+            "isLeaf": false,
+            "refCount": 5,
+            "unclassified": false,
+            "children": [
+              {
+                "norm": "old/name",
+                "display": "old/name",
+                "depth": 2,
+                "isLeaf": true,
+                "refCount": 5,
+                "unclassified": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "norm": "work",
+            "display": "Work",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 3,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "移动用例",
+            "display": "移动用例",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 1,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "随笔",
+            "display": "随笔",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 2,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "隐藏",
+            "display": "隐藏",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 1,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "depth": 1,
+            "isLeaf": false,
+            "refCount": 9,
+            "unclassified": false,
+            "children": [
+              {
+                "norm": "项目/alpha",
+                "display": "项目/alpha",
+                "depth": 2,
+                "isLeaf": false,
+                "refCount": 5,
+                "unclassified": false,
+                "children": [
+                  {
+                    "norm": "项目/alpha/前端",
+                    "display": "项目/alpha/前端",
+                    "depth": 3,
+                    "isLeaf": true,
+                    "refCount": 2,
+                    "unclassified": false,
+                    "children": []
+                  },
+                  {
+                    "norm": "项目/alpha/后端",
+                    "display": "项目/alpha/后端",
+                    "depth": 3,
+                    "isLeaf": true,
+                    "refCount": 1,
+                    "unclassified": false,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "norm": "项目/beta",
+                "display": "项目/beta",
+                "depth": 2,
+                "isLeaf": true,
+                "refCount": 1,
+                "unclassified": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "norm": "",
+            "display": "未分类",
+            "depth": 0,
+            "isLeaf": true,
+            "refCount": 392,
+            "unclassified": true,
+            "children": []
+          }
+        ],
+        "uiTree": [
+          {
+            "norm": "fm",
+            "display": "fm",
+            "depth": 1,
+            "isLeaf": false,
+            "refCount": 1,
+            "unclassified": false,
+            "children": [
+              {
+                "norm": "fm/a",
+                "display": "fm/a",
+                "depth": 2,
+                "isLeaf": true,
+                "refCount": 1,
+                "unclassified": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "norm": "old",
+            "display": "old",
+            "depth": 1,
+            "isLeaf": false,
+            "refCount": 5,
+            "unclassified": false,
+            "children": [
+              {
+                "norm": "old/name",
+                "display": "old/name",
+                "depth": 2,
+                "isLeaf": true,
+                "refCount": 5,
+                "unclassified": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "norm": "work",
+            "display": "Work",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 3,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "移动用例",
+            "display": "移动用例",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 1,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "随笔",
+            "display": "随笔",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 2,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "隐藏",
+            "display": "隐藏",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 1,
+            "unclassified": false,
+            "children": []
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "depth": 1,
+            "isLeaf": false,
+            "refCount": 9,
+            "unclassified": false,
+            "children": [
+              {
+                "norm": "项目/alpha",
+                "display": "项目/alpha",
+                "depth": 2,
+                "isLeaf": false,
+                "refCount": 5,
+                "unclassified": false,
+                "children": [
+                  {
+                    "norm": "项目/alpha/前端",
+                    "display": "项目/alpha/前端",
+                    "depth": 3,
+                    "isLeaf": true,
+                    "refCount": 2,
+                    "unclassified": false,
+                    "children": []
+                  },
+                  {
+                    "norm": "项目/alpha/后端",
+                    "display": "项目/alpha/后端",
+                    "depth": 3,
+                    "isLeaf": true,
+                    "refCount": 1,
+                    "unclassified": false,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "norm": "项目/beta",
+                "display": "项目/beta",
+                "depth": 2,
+                "isLeaf": true,
+                "refCount": 1,
+                "unclassified": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "norm": "",
+            "display": "未分类",
+            "depth": 0,
+            "isLeaf": true,
+            "refCount": 392,
+            "unclassified": true,
+            "children": []
+          }
+        ],
+        "notes": {
+          "work": [
+            {
+              "relPath": "Work-1.md",
+              "sources": [
+                "body"
+              ]
+            },
+            {
+              "relPath": "Work-2.md",
+              "sources": [
+                "body"
+              ]
+            },
+            {
+              "relPath": "Work-3.md",
+              "sources": [
+                "body"
+              ]
+            }
+          ],
+          "移动用例": [
+            {
+              "relPath": "笔记/待移动.md",
+              "sources": [
+                "body"
+              ]
+            }
+          ],
+          "隐藏": [
+            {
+              "relPath": ".隐藏笔记.md",
+              "sources": [
+                "body"
+              ]
+            }
+          ],
+          "项目/alpha": [
+            {
+              "relPath": "tagged.md",
+              "sources": [
+                "body"
+              ]
+            },
+            {
+              "relPath": "标签点击.md",
+              "sources": [
+                "body"
+              ]
+            },
+            {
+              "relPath": "标签用例/项目alpha前端.md",
+              "sources": [
+                "body"
+              ]
+            },
+            {
+              "relPath": "标签用例/项目alpha后端.md",
+              "sources": [
+                "body"
+              ]
+            },
+            {
+              "relPath": "标签用例/项目alpha本部.md",
+              "sources": [
+                "body"
+              ]
+            }
+          ]
+        },
+        "unclassifiedCount": 392,
+        "unclassifiedSample": [
+          "A.md",
+          "B.md",
+          "C.md",
+          "README-夹具说明.md",
+          "XSS.md"
+        ],
+        "b4": {
+          "loading": false,
+          "title": "项目/alpha —— 共 5 篇 ",
+          "notes": [
+            "tagged.md",
+            "标签点击.md",
+            "标签用例/项目alpha前端.md",
+            "标签用例/项目alpha后端.md",
+            "标签用例/项目alpha本部.md"
+          ],
+          "domItemCount": 5,
+          "includeChildren": true
+        },
+        "b4Error": null,
+        "b2": {
+          "projectIsLeaf": false,
+          "alphaIsLeaf": false,
+          "betaIsLeaf": true,
+          "projectChildren": [
+            "项目/alpha",
+            "项目/beta"
+          ],
+          "alphaChildren": [
+            "项目/alpha/前端",
+            "项目/alpha/后端"
+          ],
+          "branchBadges": [
+            "项目",
+            "项目/alpha",
+            "old",
+            "fm"
+          ],
+          "domProject": {
+            "norm": "项目",
+            "depth": 1,
+            "text": "▼ 项目 分支 9 次",
+            "countText": "9 次",
+            "branch": true,
+            "unclassifiedBadge": false
+          },
+          "domAlpha": {
+            "norm": "项目/alpha",
+            "depth": 2,
+            "text": "▼ 项目/alpha 分支 5 次",
+            "countText": "5 次",
+            "branch": true,
+            "unclassifiedBadge": false
+          },
+          "domBeta": {
+            "norm": "项目/beta",
+            "depth": 2,
+            "text": "· 项目/beta 1 次",
+            "countText": "1 次",
+            "branch": false,
+            "unclassifiedBadge": false
+          },
+          "dbIsLeaf": {
+            "项目": 0,
+            "项目/alpha": 0,
+            "项目/beta": 1
+          }
+        },
+        "b5": {
+          "totalText": "共 13 个标签；未分类 392 篇",
+          "parsed": {
+            "tags": 13,
+            "unclassified": 392
+          },
+          "expected": {
+            "tags": 13,
+            "unclassified": 392,
+            "tagNorms": [
+              "fm",
+              "fm/a",
+              "old",
+              "old/name",
+              "work",
+              "项目",
+              "项目/alpha",
+              "项目/alpha/后端",
+              "项目/alpha/前端",
+              "项目/beta",
+              "移动用例",
+              "隐藏",
+              "随笔"
+            ]
+          },
+          "tagNorms": [
+            "fm",
+            "fm/a",
+            "old",
+            "old/name",
+            "work",
+            "移动用例",
+            "随笔",
+            "隐藏",
+            "项目",
+            "项目/alpha",
+            "项目/alpha/前端",
+            "项目/alpha/后端",
+            "项目/beta"
+          ],
+          "tagDisplays": [
+            "fm",
+            "fm/a",
+            "old",
+            "old/name",
+            "Work",
+            "移动用例",
+            "随笔",
+            "隐藏",
+            "项目",
+            "项目/alpha",
+            "项目/alpha/前端",
+            "项目/alpha/后端",
+            "项目/beta"
+          ],
+          "workTag": {
+            "norm": "work",
+            "display": "Work",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 3,
+            "unclassified": false,
+            "children": []
+          },
+          "moveTag": {
+            "norm": "移动用例",
+            "display": "移动用例",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 1,
+            "unclassified": false,
+            "children": []
+          },
+          "hiddenTag": {
+            "norm": "隐藏",
+            "display": "隐藏",
+            "depth": 1,
+            "isLeaf": true,
+            "refCount": 1,
+            "unclassified": false,
+            "children": []
+          },
+          "unclassifiedNode": {
+            "norm": "",
+            "display": "未分类",
+            "depth": 0,
+            "isLeaf": true,
+            "refCount": 392,
+            "unclassified": true,
+            "children": []
+          },
+          "uiRowCount": 14,
+          "unclassifiedNotesCount": 392,
+          "dbUnclassified": 392,
+          "notes": {
+            "work": [
+              "Work-1.md",
+              "Work-2.md",
+              "Work-3.md"
+            ],
+            "移动用例": [
+              "笔记/待移动.md"
+            ],
+            "隐藏": [
+              ".隐藏笔记.md"
+            ]
+          }
+        }
+      },
+      "delete": {
+        "state": {
+          "refText": " 该笔记被 3 处引用，删除后这些链接将变为悬空链接。 ",
+          "refInnerText": "该笔记被 3 处引用，删除后这些链接将变为悬空链接。",
+          "refColor": "rgb(176, 0, 32)",
+          "refClass": "kp-fileops__warn",
+          "submitText": "仍然删除",
+          "hintText": " 确定把「A.md」移入回收站吗？该操作不会删除磁盘内容，可在回收站恢复。 ",
+          "refsError": null,
+          "dialog": true,
+          "dialogTitle": "移入回收站"
+        },
+        "refsLoaded": true,
+        "cancel": {
+          "dialogClosed": true,
+          "fileStillExists": true,
+          "hashUnchanged": true,
+          "hashBefore": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0",
+          "hashAfter": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0"
+        },
+        "hashBefore": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0"
+      },
+      "focus": {
+        "rounds": [
+          {
+            "round": 1,
+            "startedAt": "2027-01-01T14:09:39.000Z",
+            "hasFocusInitial": true,
+            "hasFocusAfterBringToFront": true,
+            "focusHelperUsed": false,
+            "windowHasFocus": true,
+            "dialogValue": "未命名.md",
+            "dialogFocus": "fileops-name",
+            "dialogFocusInfo": {
+              "tag": "INPUT",
+              "cls": "",
+              "testid": "fileops-name",
+              "id": "",
+              "ariaLabel": null,
+              "hasFocus": true,
+              "visibility": "visible",
+              "focusInEditor": false,
+              "cmContentFocused": false,
+              "inDialog": true,
+              "selection": {
+                "anchorOffset": 1,
+                "focusOffset": 1,
+                "text": "未命名",
+                "anchorInEditor": false
+              }
+            },
+            "activeAtMs": 1,
+            "editorMode": "edit",
+            "samples": [
+              {
+                "ms": 109,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 312,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 715,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 1417,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 2408,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              }
+            ],
+            "content": "",
+            "created": true,
+            "opened": "排序测试/未命名.md",
+            "finalFocusInEditor": true,
+            "everFocusInEditor": true,
+            "firstFocusInEditorAtMs": 109,
+            "finalActiveElement": {
+              "tag": "DIV",
+              "cls": "cm-content cm-lineWrapping",
+              "testid": null,
+              "id": ""
+            },
+            "finalSelection": {
+              "anchorOffset": 0,
+              "focusOffset": 0,
+              "text": "",
+              "anchorInEditor": true
+            },
+            "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\5.6-new-note-focus.png"
+          },
+          {
+            "round": 2,
+            "startedAt": "2027-01-01T14:09:43.850Z",
+            "hasFocusInitial": true,
+            "hasFocusAfterBringToFront": true,
+            "focusHelperUsed": false,
+            "windowHasFocus": true,
+            "dialogValue": "未命名.md",
+            "dialogFocus": "fileops-name",
+            "dialogFocusInfo": {
+              "tag": "INPUT",
+              "cls": "",
+              "testid": "fileops-name",
+              "id": "",
+              "ariaLabel": null,
+              "hasFocus": true,
+              "visibility": "visible",
+              "focusInEditor": false,
+              "cmContentFocused": false,
+              "inDialog": true,
+              "selection": {
+                "anchorOffset": 1,
+                "focusOffset": 1,
+                "text": "未命名",
+                "anchorInEditor": false
+              }
+            },
+            "activeAtMs": 0,
+            "editorMode": "edit",
+            "samples": [
+              {
+                "ms": 103,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 304,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 712,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 1402,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 2405,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              }
+            ],
+            "content": "",
+            "created": true,
+            "opened": "排序测试/未命名.md",
+            "finalFocusInEditor": true,
+            "everFocusInEditor": true,
+            "firstFocusInEditorAtMs": 103,
+            "finalActiveElement": {
+              "tag": "DIV",
+              "cls": "cm-content cm-lineWrapping",
+              "testid": null,
+              "id": ""
+            },
+            "finalSelection": {
+              "anchorOffset": 0,
+              "focusOffset": 0,
+              "text": "",
+              "anchorInEditor": true
+            }
+          },
+          {
+            "round": 3,
+            "startedAt": "2027-01-01T14:09:48.489Z",
+            "hasFocusInitial": true,
+            "hasFocusAfterBringToFront": true,
+            "focusHelperUsed": false,
+            "windowHasFocus": true,
+            "dialogValue": "未命名.md",
+            "dialogFocus": "fileops-name",
+            "dialogFocusInfo": {
+              "tag": "INPUT",
+              "cls": "",
+              "testid": "fileops-name",
+              "id": "",
+              "ariaLabel": null,
+              "hasFocus": true,
+              "visibility": "visible",
+              "focusInEditor": false,
+              "cmContentFocused": false,
+              "inDialog": true,
+              "selection": {
+                "anchorOffset": 1,
+                "focusOffset": 1,
+                "text": "未命名",
+                "anchorInEditor": false
+              }
+            },
+            "activeAtMs": 0,
+            "editorMode": "edit",
+            "samples": [
+              {
+                "ms": 110,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 312,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 702,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 1412,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              },
+              {
+                "ms": 2417,
+                "tag": "DIV",
+                "cls": "cm-content cm-lineWrapping",
+                "testid": null,
+                "id": "",
+                "ariaLabel": null,
+                "hasFocus": true,
+                "visibility": "visible",
+                "focusInEditor": true,
+                "cmContentFocused": true,
+                "inDialog": false,
+                "selection": {
+                  "anchorOffset": 0,
+                  "focusOffset": 0,
+                  "text": "",
+                  "anchorInEditor": true
+                }
+              }
+            ],
+            "content": "",
+            "created": true,
+            "opened": "排序测试/未命名.md",
+            "finalFocusInEditor": true,
+            "everFocusInEditor": true,
+            "firstFocusInEditorAtMs": 110,
+            "finalActiveElement": {
+              "tag": "DIV",
+              "cls": "cm-content cm-lineWrapping",
+              "testid": null,
+              "id": ""
+            },
+            "finalSelection": {
+              "anchorOffset": 0,
+              "focusOffset": 0,
+              "text": "",
+              "anchorInEditor": true
+            }
+          }
+        ],
+        "windowHasFocusAny": true
+      },
+      "move": {
+        "src": "笔记/待移动.md",
+        "dst": "归档/待移动.md",
+        "srcExistsBefore": true,
+        "dstExistsBefore": false,
+        "tagNotesBefore": [
+          {
+            "relPath": "笔记/待移动.md",
+            "sources": [
+              "body"
+            ]
+          }
+        ],
+        "contentBefore": "# 待移动（5.3）\n\n移动到 归档/待移动.md（目标不存在，应成功并跟随标签路径）。\n\n标签：#移动用例",
+        "dirtyBefore": true,
+        "defaultTarget": "笔记/待移动.md",
+        "focus": "fileops-move-target",
+        "rewritePreviewText": "移动笔记\n\n笔记/待移动.md → 归档/待移动.md\n\n先只读预览将改写的链接；确认后移动与链接改写为同一次可回滚操作（执行前自动备份）。\n\n将修改 0 个文件中的 0 处链接\n\n没有链接需要改写，仍会完成移动。\n\n确认并执行\n取消",
+        "appliedText": "已移动为「归档/待移动.md」，改写 0 个文件 / 0 处链接。",
+        "errorText": null,
+        "moved": true,
+        "oldGone": true,
+        "active": "归档/待移动.md",
+        "buffers": [
+          "A.md",
+          "归档/待移动.md"
+        ],
+        "markerInBuffer": true,
+        "dirtyAfter": true,
+        "diskContentAfter": "# 待移动（5.3）\n\n移动到 归档/待移动.md（目标不存在，应成功并跟随标签路径）。\n\n标签：#移动用例",
+        "diskHasTagLine": true,
+        "diskHasMarker": false,
+        "tagNotesAfter": [
+          {
+            "relPath": "归档/待移动.md",
+            "sources": [
+              "body"
+            ]
+          }
+        ],
+        "tagPollMs": 4,
+        "srcHashBefore": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510"
+      },
+      "db": {
+        "destDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\index-main-after-5.3",
+        "copied": [
+          "index.db",
+          "index.db-wal",
+          "index.db-shm"
+        ],
+        "dbPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\index-main-after-5.3\\index.db",
+        "error": null,
+        "tagRows": [
+          {
+            "norm": "fm",
+            "display": "fm",
+            "depth": 1,
+            "is_leaf": 0,
+            "ref_count": 1
+          },
+          {
+            "norm": "fm/a",
+            "display": "fm/a",
+            "depth": 2,
+            "is_leaf": 1,
+            "ref_count": 1
+          },
+          {
+            "norm": "old",
+            "display": "old",
+            "depth": 1,
+            "is_leaf": 0,
+            "ref_count": 5
+          },
+          {
+            "norm": "old/name",
+            "display": "old/name",
+            "depth": 2,
+            "is_leaf": 1,
+            "ref_count": 5
+          },
+          {
+            "norm": "work",
+            "display": "Work",
+            "depth": 1,
+            "is_leaf": 1,
+            "ref_count": 3
+          },
+          {
+            "norm": "移动用例",
+            "display": "移动用例",
+            "depth": 1,
+            "is_leaf": 1,
+            "ref_count": 1
+          },
+          {
+            "norm": "随笔",
+            "display": "随笔",
+            "depth": 1,
+            "is_leaf": 1,
+            "ref_count": 2
+          },
+          {
+            "norm": "隐藏",
+            "display": "隐藏",
+            "depth": 1,
+            "is_leaf": 1,
+            "ref_count": 1
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "depth": 1,
+            "is_leaf": 0,
+            "ref_count": 9
+          },
+          {
+            "norm": "项目/alpha",
+            "display": "项目/alpha",
+            "depth": 2,
+            "is_leaf": 0,
+            "ref_count": 5
+          },
+          {
+            "norm": "项目/alpha/前端",
+            "display": "项目/alpha/前端",
+            "depth": 3,
+            "is_leaf": 1,
+            "ref_count": 2
+          },
+          {
+            "norm": "项目/alpha/后端",
+            "display": "项目/alpha/后端",
+            "depth": 3,
+            "is_leaf": 1,
+            "ref_count": 1
+          },
+          {
+            "norm": "项目/beta",
+            "display": "项目/beta",
+            "depth": 2,
+            "is_leaf": 1,
+            "ref_count": 1
+          }
+        ],
+        "fileTagRows": [
+          {
+            "norm": "移动用例",
+            "display": "移动用例",
+            "is_leaf": 1,
+            "rel_path": "归档/待移动.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 5,
+            "deleted": 0
+          },
+          {
+            "norm": "work",
+            "display": "Work",
+            "is_leaf": 1,
+            "rel_path": "Work-1.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "work",
+            "display": "Work",
+            "is_leaf": 1,
+            "rel_path": "Work-2.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "work",
+            "display": "Work",
+            "is_leaf": 1,
+            "rel_path": "Work-3.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "隐藏",
+            "display": "隐藏",
+            "is_leaf": 1,
+            "rel_path": ".隐藏笔记.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 5,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "tagged.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 7,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "搜索用例/A9-限定.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签点击.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 5,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目alpha前端.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目alpha后端.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目alpha本部.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目beta.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目总览.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目",
+            "display": "项目",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目总览.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 5,
+            "deleted": 0
+          },
+          {
+            "norm": "项目/alpha",
+            "display": "项目/alpha",
+            "is_leaf": 0,
+            "rel_path": "tagged.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 7,
+            "deleted": 0
+          },
+          {
+            "norm": "项目/alpha",
+            "display": "项目/alpha",
+            "is_leaf": 0,
+            "rel_path": "标签点击.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 5,
+            "deleted": 0
+          },
+          {
+            "norm": "项目/alpha",
+            "display": "项目/alpha",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目alpha前端.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目/alpha",
+            "display": "项目/alpha",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目alpha后端.md",
+            "source": "body",
+            "explicit": 0,
+            "line": 3,
+            "deleted": 0
+          },
+          {
+            "norm": "项目/alpha",
+            "display": "项目/alpha",
+            "is_leaf": 0,
+            "rel_path": "标签用例/项目alpha本部.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 3,
+            "deleted": 0
+          }
+        ],
+        "fileRows": [
+          {
+            "id": 418,
+            "rel_path": "归档/待移动.md",
+            "kind": "note",
+            "deleted": 0,
+            "size_bytes": 132
+          }
+        ],
+        "movedFiles": [
+          {
+            "id": 418,
+            "rel_path": "归档/待移动.md",
+            "kind": "note",
+            "deleted": 0,
+            "size_bytes": 132
+          }
+        ],
+        "sortNew": [],
+        "unclassified": 392,
+        "unclassifiedSample": [
+          "A.md",
+          "B.md",
+          "C.md",
+          "README-夹具说明.md",
+          "XSS.md",
+          "code.md",
+          "图片空格.md",
+          "嵌入示例.md",
+          "归档/冲突目标.md",
+          "归档/占位.md"
+        ],
+        "meta": {
+          "schema_version": "3",
+          "index_signature": "b0f80df875c74f7e0be4e7088bf3a25bde267528e5f9c4451b61c9c5dc5301d7",
+          "vault_root": "C:\\DSHpro\\KP-冒烟Vault",
+          "parser_version": "2",
+          "built_at": "1798812575685",
+          "quick_open_generation": "6"
+        },
+        "integrity": {
+          "integrity_check": "ok"
+        },
+        "tagNotes": {
+          "移动用例": [
+            {
+              "relPath": "归档/待移动.md",
+              "rel_path": "归档/待移动.md",
+              "source": "body",
+              "explicit": 1
+            }
+          ],
+          "work": [
+            {
+              "relPath": "Work-1.md",
+              "rel_path": "Work-1.md",
+              "source": "body",
+              "explicit": 1
+            },
+            {
+              "relPath": "Work-2.md",
+              "rel_path": "Work-2.md",
+              "source": "body",
+              "explicit": 1
+            },
+            {
+              "relPath": "Work-3.md",
+              "rel_path": "Work-3.md",
+              "source": "body",
+              "explicit": 1
+            }
+          ],
+          "隐藏": [
+            {
+              "relPath": ".隐藏笔记.md",
+              "rel_path": ".隐藏笔记.md",
+              "source": "body",
+              "explicit": 1
+            }
+          ],
+          "项目": [
+            {
+              "relPath": "tagged.md",
+              "rel_path": "tagged.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "搜索用例/A9-限定.md",
+              "rel_path": "搜索用例/A9-限定.md",
+              "source": "body",
+              "explicit": 1
+            },
+            {
+              "relPath": "标签点击.md",
+              "rel_path": "标签点击.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目alpha前端.md",
+              "rel_path": "标签用例/项目alpha前端.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目alpha后端.md",
+              "rel_path": "标签用例/项目alpha后端.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目alpha本部.md",
+              "rel_path": "标签用例/项目alpha本部.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目beta.md",
+              "rel_path": "标签用例/项目beta.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目总览.md",
+              "rel_path": "标签用例/项目总览.md",
+              "source": "body",
+              "explicit": 1
+            },
+            {
+              "relPath": "标签用例/项目总览.md",
+              "rel_path": "标签用例/项目总览.md",
+              "source": "body",
+              "explicit": 1
+            }
+          ],
+          "项目/alpha": [
+            {
+              "relPath": "tagged.md",
+              "rel_path": "tagged.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签点击.md",
+              "rel_path": "标签点击.md",
+              "source": "body",
+              "explicit": 1
+            },
+            {
+              "relPath": "标签用例/项目alpha前端.md",
+              "rel_path": "标签用例/项目alpha前端.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目alpha后端.md",
+              "rel_path": "标签用例/项目alpha后端.md",
+              "source": "body",
+              "explicit": 0
+            },
+            {
+              "relPath": "标签用例/项目alpha本部.md",
+              "rel_path": "标签用例/项目alpha本部.md",
+              "source": "body",
+              "explicit": 1
+            }
+          ],
+          "正常": []
+        }
+      },
+      "captureErrors": {},
+      "endedAt": "2027-01-01T14:09:57.245Z"
+    },
+    "tagsTimeout": {
+      "startedAt": "2027-01-01T14:09:57.326Z",
+      "workspaceAtMs": 2,
+      "readyMs": 163,
+      "readyStatus": {
+        "indexDir": ".knowlpad",
+        "indexDb": ".knowlpad/index.db",
+        "ready": true,
+        "schemaVersion": 3,
+        "signaturePrefix": "8dfa0fcd2466",
+        "builtAt": 1798812598554,
+        "warnings": []
+      },
+      "uiReady": true,
+      "statusText": "索引：就绪 重建索引",
+      "uiLagMs": 1,
+      "rows": [
+        {
+          "norm": "正常",
+          "depth": 1,
+          "text": "· 正常 1 次",
+          "countText": "1 次",
+          "branch": false,
+          "unclassifiedBadge": false
+        },
+        {
+          "norm": "",
+          "depth": 1,
+          "text": "· 未分类 未分类 2 篇",
+          "countText": "2 篇",
+          "branch": false,
+          "unclassifiedBadge": true
+        }
+      ],
+      "totalText": "共 1 个标签；未分类 2 篇",
+      "ipcTree": [
+        {
+          "norm": "正常",
+          "display": "正常",
+          "depth": 1,
+          "isLeaf": true,
+          "refCount": 1,
+          "unclassified": false,
+          "children": []
+        },
+        {
+          "norm": "",
+          "display": "未分类",
+          "depth": 0,
+          "isLeaf": true,
+          "refCount": 2,
+          "unclassified": true,
+          "children": []
+        }
+      ],
+      "normalNotes": [
+        {
+          "relPath": "正常笔记.md",
+          "sources": [
+            "body"
+          ]
+        }
+      ],
+      "unclassifiedNotesCount": 2,
+      "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\b5b-timeout-tags.png",
+      "endedAt": "2027-01-01T14:10:02.240Z",
+      "db": {
+        "destDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\index-timeout",
+        "copied": [
+          "index.db",
+          "index.db-wal",
+          "index.db-shm"
+        ],
+        "dbPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\index-timeout\\index.db",
+        "error": null,
+        "tagRows": [
+          {
+            "norm": "正常",
+            "display": "正常",
+            "depth": 1,
+            "is_leaf": 1,
+            "ref_count": 1
+          }
+        ],
+        "fileTagRows": [
+          {
+            "norm": "正常",
+            "display": "正常",
+            "is_leaf": 1,
+            "rel_path": "正常笔记.md",
+            "source": "body",
+            "explicit": 1,
+            "line": 5,
+            "deleted": 0
+          }
+        ],
+        "fileRows": [
+          {
+            "id": 1,
+            "rel_path": "正常笔记.md",
+            "kind": "note",
+            "deleted": 0,
+            "size_bytes": 91
+          },
+          {
+            "id": 2,
+            "rel_path": "正常笔记2.md",
+            "kind": "note",
+            "deleted": 0,
+            "size_bytes": 75
+          }
+        ],
+        "movedFiles": [],
+        "sortNew": [],
+        "unclassified": 2,
+        "unclassifiedSample": [
+          "正常笔记2.md",
+          "病态大输入.md"
+        ],
+        "meta": {
+          "schema_version": "3",
+          "index_signature": "8dfa0fcd246618724bcf384d9e7955ca457a4d034688a44b007e8e0a0d5b66e3",
+          "vault_root": "C:\\DSHpro\\KP-冒烟Vault-超时",
+          "parser_version": "2",
+          "built_at": "1798812598554",
+          "quick_open_generation": "1"
+        },
+        "integrity": {
+          "integrity_check": "ok"
+        },
+        "tagNotes": {
+          "正常": [
+            {
+              "relPath": "正常笔记.md",
+              "rel_path": "正常笔记.md",
+              "source": "body",
+              "explicit": 1
+            }
+          ],
+          "移动用例": [],
+          "work": [],
+          "隐藏": []
+        }
+      }
+    },
+    "cleanup": {
+      "beforeG": {
+        "fixtures": {
+          "at": "2027-01-01T14:10:03.520Z",
+          "srcRestored": true,
+          "srcSha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510",
+          "dstAbsent": true,
+          "sortNoteAbsent": true,
+          "actions": [
+            "removed 归档/待移动.md",
+            "restored 笔记/待移动.md bytes from snapshot"
+          ],
+          "watchedAfter": [
+            {
+              "rel": "A.md",
+              "sha256": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0",
+              "unchanged": true
+            },
+            {
+              "rel": "B.md",
+              "sha256": "709896adec87185005298f0a8548444d37e7b456aa68630764555f82c1fd357d",
+              "unchanged": true
+            },
+            {
+              "rel": "C.md",
+              "sha256": "282c1cbf2ff9991955137cca34f976a2f9171c4f696f894c15bcd9e64b7c597d",
+              "unchanged": true
+            },
+            {
+              "rel": "tagged.md",
+              "sha256": "0f9b01a4ca1277b4460d85a7da583c7f5d394bdae455ee3cd5eec9d5312ee3d2",
+              "unchanged": true
+            },
+            {
+              "rel": "笔记/待移动.md",
+              "sha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510",
+              "unchanged": true
+            }
+          ],
+          "ok": true
+        },
+        "indexes": {
+          "removed": [
+            "C:\\DSHpro\\KP-冒烟Vault\\.knowlpad",
+            "C:\\DSHpro\\KP-冒烟Vault-超时\\.knowlpad"
+          ]
+        }
+      },
+      "indexesAfterG": {
+        "removed": [
+          "C:\\DSHpro\\KP-冒烟Vault\\.knowlpad",
+          "C:\\DSHpro\\KP-冒烟Vault-超时\\.knowlpad"
+        ]
+      },
+      "finallyFixtures": {
+        "at": "2027-01-01T14:10:28.195Z",
+        "srcRestored": true,
+        "srcSha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510",
+        "dstAbsent": true,
+        "sortNoteAbsent": true,
+        "actions": [],
+        "watchedAfter": [
+          {
+            "rel": "A.md",
+            "sha256": "c00bb414a7a52ec17ad0b2fafbfb6ff7a62fa8a048d1bc410692471364f14fe0",
+            "unchanged": true
+          },
+          {
+            "rel": "B.md",
+            "sha256": "709896adec87185005298f0a8548444d37e7b456aa68630764555f82c1fd357d",
+            "unchanged": true
+          },
+          {
+            "rel": "C.md",
+            "sha256": "282c1cbf2ff9991955137cca34f976a2f9171c4f696f894c15bcd9e64b7c597d",
+            "unchanged": true
+          },
+          {
+            "rel": "tagged.md",
+            "sha256": "0f9b01a4ca1277b4460d85a7da583c7f5d394bdae455ee3cd5eec9d5312ee3d2",
+            "unchanged": true
+          },
+          {
+            "rel": "笔记/待移动.md",
+            "sha256": "cc0e64189d4dca1117a8f16566cd1baa33037d132bfee22415520caa23063510",
+            "unchanged": true
+          }
+        ],
+        "ok": true
+      },
+      "finallyIndexes": {
+        "removed": []
+      },
+      "final": {
+        "fixturesRestored": true,
+        "configRestored": true,
+        "configSafe": true,
+        "configMounted": true,
+        "realConfigBackupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-backup",
+        "restoreVerificationFile": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\restore-verification.json"
+      }
+    },
+    "g": {
+      "startedAt": "2027-01-01T14:10:03.528Z",
+      "g1": {
+        "startedAt": "2027-01-01T14:10:06.369Z",
+        "exit": 0,
+        "stdoutTail": "\n=== G1�����ݲ�Ū��ȫ�ֿ� ===\n  [OK]   Ӧ��δ���У����԰�ȫ���� global.db��\n  [OK]   �ѱ��ݵ���C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1\n     global.db  36864 �ֽ�\n     global.db-shm  32768 �ֽ�\n     global.db-wal  28872 �ֽ�\n  [OK]   global.db �Ѹ�д���������ݣ�19 �ֽڣ�sha256=b699db513694...��ԭ sha256=8871e8b467fb...��\n  [WARN] global.db-wal / global.db-shm ����ԭ�������嵥�еġ�Ū��������һ�£�\n\n=== �������������嵥�� ===\n  G2������Ӧ�� -> Ӧ������������ʾ�����ؽ������ԭ�ļ�����Ϊ global.db.corrupt-<����>��\n  G3����Ŀ¼Ӧ���� .corrupt-<����>��global.db Ϊ�½���Vault �б�Ϊ��\n  G4�������� -> ���ٳ��ֺ��\n  G5���ر�Ӧ�ú�ִ�л�ԭ��\n       powershell -ExecutionPolicy Bypass -File \"C:\\DSHpro\\KP-������԰�-2026-11-15\\tools\\global-db-test.ps1\" -Action Restore -BackupDir \"C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1\"\n",
+        "stderrTail": "",
+        "spawnError": null,
+        "cfgFilesBefore": [
+          "global.db",
+          "global.db-shm",
+          "global.db-wal",
+          "logs"
+        ],
+        "backupsBefore": [],
+        "backupsAfter": [
+          "20270101-221006-g1"
+        ],
+        "backupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1",
+        "backupName": "20270101-221006-g1",
+        "manifest": {
+          "createdAt": "2027-01-01T22:10:06.2822961+08:00",
+          "reason": "g1",
+          "configDir": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+          "files": [
+            {
+              "name": "global.db",
+              "length": 36864,
+              "sha256": "8871e8b467fb1302a1b385903105399a40723f41516d59cb62d4998fac0b3101"
+            },
+            {
+              "name": "global.db-shm",
+              "length": 32768,
+              "sha256": "3c1a9aed9f4457bd4cc9017a7ac5f6b36f3aeb7d8cc9ed9702441f865c638858"
+            },
+            {
+              "name": "global.db-wal",
+              "length": 28872,
+              "sha256": "60b3a9ec463b2e35b48a8cddd3c136bd6b7ee2485e5d811c608a2791e94d35d6"
+            }
+          ]
+        },
+        "backupFiles": [
+          "global.db",
+          "global.db-shm",
+          "global.db-wal",
+          "manifest.json"
+        ],
+        "garbage": {
+          "bytes": 19,
+          "head": "NOT A SQLITE FILE\r\n",
+          "sha256": "b699db513694d35813be241e8540d1eb99a05bd70dac48906d8924a9d28b2b1f",
+          "isGarbage": true
+        },
+        "sidecarsAtCorruption": [
+          "global.db-shm",
+          "global.db-wal"
+        ]
+      },
+      "g2": {
+        "startedAt": "2027-01-01T14:10:13.386Z",
+        "bannerWaitMs": 0,
+        "initial": {
+          "label": "first-launch-initial",
+          "at": "2027-01-01T14:10:08.321Z",
+          "page": {
+            "hash": "#/welcome",
+            "href": "http://tauri.localhost/#/welcome"
+          },
+          "dom": {
+            "recoveredCount": 1,
+            "recoveredTexts": [
+              "全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 原文件已保留为「global.db.corrupt-1798812607」。\n\n知道了"
+            ],
+            "recoveredVisible": [
+              true
+            ],
+            "recoveredHtml": [
+              "<div data-v-82a1deef=\"\" class=\"kp-welcome__recovery\" data-testid=\"global-recovered\" role=\"status\"><p data-v-82a1deef=\"\"> 全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 <span data-v-82a1deef=\"\">原文件已保留为「global.db.corrupt-1798812607」。</span></p><button data-v-82a1deef=\"\" type=\"button\" data-testid=\"global-recovered-dismiss\"> 知道了 </button></div>"
+            ],
+            "degradedCount": 0,
+            "welcome": true,
+            "empty": true,
+            "vaultItems": [],
+            "workspace": false,
+            "bodyText": "Knowl Pad\n\n本地优先的 Markdown 知识库\n\n全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 原文件已保留为「global.db.corrupt-1798812607」。\n\n知道了\n打开已有文件夹\n新建知识库\n还没有知识库：可以「打开已有文件夹」，或「新建知识库」"
+          },
+          "systemInfo": {
+            "platform": "windows",
+            "arch": "x86_64",
+            "version": "0.1.0",
+            "globalDbRebuilt": true,
+            "globalDbBackup": "global.db.corrupt-1798812607",
+            "globalDbReason": "初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。",
+            "globalDbDegraded": false,
+            "globalDbDegradedReason": null,
+            "lastVaultUnavailable": null
+          },
+          "vaultList": [],
+          "vaultCount": 0,
+          "corrupt": [
+            {
+              "name": "global.db.corrupt-1798812607",
+              "bytes": 36864,
+              "head": "NOT A SQLITE FILE\r\n\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+              "sha256": "16265d10ae4c49416b3b355a4bade49e1b7a330d239a3c896505a22bf93a4c34"
+            }
+          ],
+          "corruptSidecars": [],
+          "cfgFiles": [
+            "global.db",
+            "global.db-shm",
+            "global.db-wal",
+            "global.db.corrupt-1798812607",
+            "logs"
+          ],
+          "globalDb": {
+            "exists": true,
+            "bytes": 4096,
+            "head": "SQLite format 3\u0000\u0010\u0000\u0002\u0002\u0000@  ",
+            "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+          },
+          "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\g2-welcome-recovered.png"
+        },
+        "dismiss": {
+          "clicked": true,
+          "countAfter": 0,
+          "textAfter": false
+        },
+        "workspace": {
+          "label": "after-enter-workspace",
+          "at": "2027-01-01T14:10:11.279Z",
+          "page": {
+            "hash": "#/",
+            "href": "http://tauri.localhost/#/"
+          },
+          "dom": {
+            "recoveredCount": 0,
+            "recoveredTexts": [],
+            "recoveredVisible": [],
+            "recoveredHtml": [],
+            "degradedCount": 0,
+            "welcome": false,
+            "empty": false,
+            "vaultItems": [],
+            "workspace": true,
+            "bodyText": "scratch-vault\n切换知识库\n▤\n⌕\n＃\n◈\n♻\n▥\n⚙\n显示隐藏文件\n排序\n名称\n修改时间\n类型\n↑\n未引用\n📝\nscratch-note.md\n编辑分屏阅读\n自动保存 \n0.5 秒\n1 秒\n2 秒\n3 秒\n5 秒\n查找替换\n\n从文件树打开一篇笔记开始编辑\n\n\n\n字数:\n0\nscratch-vault\nC:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\scratch-vault\n索引：就绪\n重建索引"
+          },
+          "systemInfo": {
+            "platform": "windows",
+            "arch": "x86_64",
+            "version": "0.1.0",
+            "globalDbRebuilt": true,
+            "globalDbBackup": "global.db.corrupt-1798812607",
+            "globalDbReason": "初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。",
+            "globalDbDegraded": false,
+            "globalDbDegradedReason": null,
+            "lastVaultUnavailable": null
+          },
+          "vaultList": [
+            {
+              "id": 1,
+              "absPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\scratch-vault",
+              "displayName": "scratch-vault"
+            }
+          ],
+          "vaultCount": 1,
+          "corrupt": [
+            {
+              "name": "global.db.corrupt-1798812607",
+              "bytes": 36864,
+              "head": "NOT A SQLITE FILE\r\n\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+              "sha256": "16265d10ae4c49416b3b355a4bade49e1b7a330d239a3c896505a22bf93a4c34"
+            }
+          ],
+          "corruptSidecars": [],
+          "cfgFiles": [
+            "global.db",
+            "global.db-shm",
+            "global.db-wal",
+            "global.db.corrupt-1798812607",
+            "logs"
+          ],
+          "globalDb": {
+            "exists": true,
+            "bytes": 4096,
+            "head": "SQLite format 3\u0000\u0010\u0000\u0002\u0002\u0000@  ",
+            "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+          },
+          "entered": {
+            "ok": true
+          },
+          "indexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "ce4f13dfd32d",
+            "builtAt": 1798812609808,
+            "warnings": []
+          },
+          "route": "#/",
+          "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\g2-workspace-after-dismiss.png"
+        },
+        "backToWelcome": {
+          "label": "after-switch-back-to-welcome",
+          "at": "2027-01-01T14:10:12.753Z",
+          "page": {
+            "hash": "#/",
+            "href": "http://tauri.localhost/#/"
+          },
+          "dom": {
+            "recoveredCount": 0,
+            "recoveredTexts": [],
+            "recoveredVisible": [],
+            "recoveredHtml": [],
+            "degradedCount": 0,
+            "welcome": true,
+            "empty": false,
+            "vaultItems": [
+              "vault-item-1"
+            ],
+            "workspace": false,
+            "bodyText": "▤\n⌕\n＃\n◈\n♻\n▥\n⚙\nKnowl Pad\n\n本地优先的 Markdown 知识库\n\n打开已有文件夹\n新建知识库\nscratch-vault\nC:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\scratch-vault\n2027/1/1 22:10:09\n置顶\n重命名\n移除\n未打开知识库\n索引：未打开\n重建索引"
+          },
+          "systemInfo": {
+            "platform": "windows",
+            "arch": "x86_64",
+            "version": "0.1.0",
+            "globalDbRebuilt": true,
+            "globalDbBackup": "global.db.corrupt-1798812607",
+            "globalDbReason": "初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。",
+            "globalDbDegraded": false,
+            "globalDbDegradedReason": null,
+            "lastVaultUnavailable": null
+          },
+          "vaultList": [
+            {
+              "id": 1,
+              "absPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\scratch-vault",
+              "displayName": "scratch-vault"
+            }
+          ],
+          "vaultCount": 1,
+          "corrupt": [
+            {
+              "name": "global.db.corrupt-1798812607",
+              "bytes": 36864,
+              "head": "NOT A SQLITE FILE\r\n\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+              "sha256": "16265d10ae4c49416b3b355a4bade49e1b7a330d239a3c896505a22bf93a4c34"
+            }
+          ],
+          "corruptSidecars": [],
+          "cfgFiles": [
+            "global.db",
+            "global.db-shm",
+            "global.db-wal",
+            "global.db.corrupt-1798812607",
+            "logs"
+          ],
+          "globalDb": {
+            "exists": true,
+            "bytes": 4096,
+            "head": "SQLite format 3\u0000\u0010\u0000\u0002\u0002\u0000@  ",
+            "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+          },
+          "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\g2-welcome-after-switch.png"
+        },
+        "appLog": {
+          "name": "knowl-pad.log.2027-01-01",
+          "length": 1708,
+          "tail": "2027-01-01T14:09:58.468786Z  INFO knowl_pad: Knowl Pad 启动 version=\"0.1.0\" platform=\"windows\"\n2027-01-01T14:09:58.491520Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true fts5=true compile_options=51\n2027-01-01T14:09:58.539588Z  INFO knowl_pad::storage::index_rebuild: 索引库已原子切换（§4.4 步骤 5）\n2027-01-01T14:09:58.539645Z  INFO knowl_pad::storage::index: 索引库首次创建\n2027-01-01T14:09:58.560197Z  INFO knowl_pad::commands::vault_lifecycle: 打开 Vault vault_id=Some(3)\n2027-01-01T14:09:58.560496Z  INFO knowl_pad::commands::vault_restore: 已恢复上次打开的 Vault vault_id=3\n2027-01-01T14:09:58.560598Z  INFO knowl_pad: 启动恢复上次 Vault 完成 vault_id=Some(3)\n2027-01-01T14:10:07.360981Z  INFO knowl_pad: Knowl Pad 启动 version=\"0.1.0\" platform=\"windows\"\n2027-01-01T14:10:07.362522Z  WARN knowl_pad::storage::pool: 读连接池建池前的 WAL 准备失败 error=file is not a database detail=\"\"\n2027-01-01T14:10:07.376032Z ERROR knowl_pad::storage::global_recovery: 全局库不可用：将保留原文件并重建（FR-GLOBAL-01） error=初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\n2027-01-01T14:10:07.409768Z  INFO knowl_pad::storage::migrate: 全局库迁移完成 version=1 description=\"初始 schema：meta / vault / preference / vault_state\"\n2027-01-01T14:10:07.409908Z  WARN knowl_pad: 全局库已重建（原文件已保留） preserved=Some(\"global.db.corrupt-1798812607\") reason=初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\n2027-01-01T14:10:07.409982Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true fts5=true compile_options=51\n2027-01-01T14:10:09.803194Z  INFO knowl_pad::storage::index_rebuild: 索引库已原子切换（§4.4 步骤 5）\n2027-01-01T14:10:09.803226Z  INFO knowl_pad::storage::index: 索引库首次创建\n2027-01-01T14:10:09.814310Z  INFO knowl_pad::commands::vault_lifecycle: 打开 Vault vault_id=Some(1)\n"
+        }
+      },
+      "g3": {
+        "initial": {
+          "label": "first-launch-initial",
+          "at": "2027-01-01T14:10:08.321Z",
+          "page": {
+            "hash": "#/welcome",
+            "href": "http://tauri.localhost/#/welcome"
+          },
+          "dom": {
+            "recoveredCount": 1,
+            "recoveredTexts": [
+              "全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 原文件已保留为「global.db.corrupt-1798812607」。\n\n知道了"
+            ],
+            "recoveredVisible": [
+              true
+            ],
+            "recoveredHtml": [
+              "<div data-v-82a1deef=\"\" class=\"kp-welcome__recovery\" data-testid=\"global-recovered\" role=\"status\"><p data-v-82a1deef=\"\"> 全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 <span data-v-82a1deef=\"\">原文件已保留为「global.db.corrupt-1798812607」。</span></p><button data-v-82a1deef=\"\" type=\"button\" data-testid=\"global-recovered-dismiss\"> 知道了 </button></div>"
+            ],
+            "degradedCount": 0,
+            "welcome": true,
+            "empty": true,
+            "vaultItems": [],
+            "workspace": false,
+            "bodyText": "Knowl Pad\n\n本地优先的 Markdown 知识库\n\n全局库已重建，请重新选择知识库。笔记数据在 Vault 内，未受影响。 原文件已保留为「global.db.corrupt-1798812607」。\n\n知道了\n打开已有文件夹\n新建知识库\n还没有知识库：可以「打开已有文件夹」，或「新建知识库」"
+          },
+          "systemInfo": {
+            "platform": "windows",
+            "arch": "x86_64",
+            "version": "0.1.0",
+            "globalDbRebuilt": true,
+            "globalDbBackup": "global.db.corrupt-1798812607",
+            "globalDbReason": "初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。",
+            "globalDbDegraded": false,
+            "globalDbDegradedReason": null,
+            "lastVaultUnavailable": null
+          },
+          "vaultList": [],
+          "vaultCount": 0,
+          "corrupt": [
+            {
+              "name": "global.db.corrupt-1798812607",
+              "bytes": 36864,
+              "head": "NOT A SQLITE FILE\r\n\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+              "sha256": "16265d10ae4c49416b3b355a4bade49e1b7a330d239a3c896505a22bf93a4c34"
+            }
+          ],
+          "corruptSidecars": [],
+          "cfgFiles": [
+            "global.db",
+            "global.db-shm",
+            "global.db-wal",
+            "global.db.corrupt-1798812607",
+            "logs"
+          ],
+          "globalDb": {
+            "exists": true,
+            "bytes": 4096,
+            "head": "SQLite format 3\u0000\u0010\u0000\u0002\u0002\u0000@  ",
+            "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+          },
+          "screenshot": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\screenshots\\final\\g2-welcome-recovered.png"
+        },
+        "garbage": {
+          "bytes": 19,
+          "head": "NOT A SQLITE FILE\r\n",
+          "sha256": "b699db513694d35813be241e8540d1eb99a05bd70dac48906d8924a9d28b2b1f",
+          "isGarbage": true
+        },
+        "corrupt": [
+          {
+            "name": "global.db.corrupt-1798812607",
+            "bytes": 36864,
+            "head": "NOT A SQLITE FILE\r\n\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+            "sha256": "16265d10ae4c49416b3b355a4bade49e1b7a330d239a3c896505a22bf93a4c34"
+          }
+        ],
+        "corruptSidecars": [],
+        "globalDb": {
+          "exists": true,
+          "bytes": 4096,
+          "head": "SQLite format 3\u0000\u0010\u0000\u0002\u0002\u0000@  ",
+          "sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362"
+        },
+        "artifactsDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\artifacts\\final\\g3-corrupt"
+      },
+      "g4": {
+        "label": "second-start",
+        "at": "2027-01-01T14:10:18.787Z",
+        "page": {
+          "hash": "#/welcome",
+          "href": "http://tauri.localhost/#/welcome"
+        },
+        "dom": {
+          "recoveredCount": 0,
+          "recoveredTexts": [],
+          "recoveredVisible": [],
+          "recoveredHtml": [],
+          "degradedCount": 0,
+          "welcome": true,
+          "empty": false,
+          "vaultItems": [
+            "vault-item-1"
+          ],
+          "workspace": false,
+          "bodyText": "Knowl Pad\n\n本地优先的 Markdown 知识库\n\n打开已有文件夹\n新建知识库\nscratch-vault\nC:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\scratch-vault\n2027/1/1 22:10:09\n置顶\n重命名\n移除"
+        },
+        "systemInfo": {
+          "platform": "windows",
+          "arch": "x86_64",
+          "version": "0.1.0",
+          "globalDbRebuilt": false,
+          "globalDbBackup": null,
+          "globalDbReason": null,
+          "globalDbDegraded": false,
+          "globalDbDegradedReason": null,
+          "lastVaultUnavailable": null
+        },
+        "vaultList": [
+          {
+            "id": 1,
+            "absPath": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\scratch-vault",
+            "displayName": "scratch-vault"
+          }
+        ],
+        "vaultCount": 1,
+        "corrupt": [
+          {
+            "name": "global.db.corrupt-1798812607",
+            "bytes": 36864,
+            "head": "NOT A SQLITE FILE\r\n\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+            "sha256": "16265d10ae4c49416b3b355a4bade49e1b7a330d239a3c896505a22bf93a4c34"
+          }
+        ],
+        "corruptSidecars": [],
+        "cfgFiles": [
+          "global.db",
+          "global.db-shm",
+          "global.db-wal",
+          "global.db.corrupt-1798812607",
+          "logs"
+        ],
+        "globalDb": {
+          "exists": true,
+          "bytes": 36864,
+          "head": "SQLite format 3\u0000\u0010\u0000\u0002\u0002\u0000@  ",
+          "sha256": "51256e5596e93e8cc34d3ce6de0493e38fd736151bd2d477caff33ab0d60790e"
+        },
+        "appLog": {
+          "name": "knowl-pad.log.2027-01-01",
+          "length": 1935,
+          "tail": "2027-01-01T14:09:58.468786Z  INFO knowl_pad: Knowl Pad 启动 version=\"0.1.0\" platform=\"windows\"\n2027-01-01T14:09:58.491520Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true fts5=true compile_options=51\n2027-01-01T14:09:58.539588Z  INFO knowl_pad::storage::index_rebuild: 索引库已原子切换（§4.4 步骤 5）\n2027-01-01T14:09:58.539645Z  INFO knowl_pad::storage::index: 索引库首次创建\n2027-01-01T14:09:58.560197Z  INFO knowl_pad::commands::vault_lifecycle: 打开 Vault vault_id=Some(3)\n2027-01-01T14:09:58.560496Z  INFO knowl_pad::commands::vault_restore: 已恢复上次打开的 Vault vault_id=3\n2027-01-01T14:09:58.560598Z  INFO knowl_pad: 启动恢复上次 Vault 完成 vault_id=Some(3)\n2027-01-01T14:10:07.360981Z  INFO knowl_pad: Knowl Pad 启动 version=\"0.1.0\" platform=\"windows\"\n2027-01-01T14:10:07.362522Z  WARN knowl_pad::storage::pool: 读连接池建池前的 WAL 准备失败 error=file is not a database detail=\"\"\n2027-01-01T14:10:07.376032Z ERROR knowl_pad::storage::global_recovery: 全局库不可用：将保留原文件并重建（FR-GLOBAL-01） error=初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\n2027-01-01T14:10:07.409768Z  INFO knowl_pad::storage::migrate: 全局库迁移完成 version=1 description=\"初始 schema：meta / vault / preference / vault_state\"\n2027-01-01T14:10:07.409908Z  WARN knowl_pad: 全局库已重建（原文件已保留） preserved=Some(\"global.db.corrupt-1798812607\") reason=初始化数据库连接失败。请重试；若持续出现，请检查应用数据目录是否可写，或重启应用。\n2027-01-01T14:10:07.409982Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true fts5=true compile_options=51\n2027-01-01T14:10:09.803194Z  INFO knowl_pad::storage::index_rebuild: 索引库已原子切换（§4.4 步骤 5）\n2027-01-01T14:10:09.803226Z  INFO knowl_pad::storage::index: 索引库首次创建\n2027-01-01T14:10:09.814310Z  INFO knowl_pad::commands::vault_lifecycle: 打开 Vault vault_id=Some(1)\n2027-01-01T14:10:16.738109Z  INFO knowl_pad: Knowl Pad 启动 version=\"0.1.0\" platform=\"windows\"\n2027-01-01T14:10:16.776216Z  INFO knowl_pad: 全局库已就绪 db_file=global.db journal_mode=wal foreign_keys=true fts5=true compile_options=51\n"
+        }
+      },
+      "g5": {
+        "exit": 0,
+        "stdoutTail": "\n=== G5���ӱ��ݻ�ԭȫ�ֿ� ===\n  [OK]   Ӧ��δ���У����԰�ȫ���� global.db��\n  [OK]   ����У��ͨ����3 ���ļ���2027-01-01T22:10:06.2822961+08:00��\n  [OK]   ��ԭǰ�ѱ��浱ǰ�ļ�����C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\pre-restore-20270101-221021\n  ɾ����ǰ global.db* ...\n  [OK]   ��ԭ��ɣ��ļ���ϣ�뱸��һ��\n\n=== ������ ===\n  G5������Ӧ�� -> Vault �б�Ӧ�ָ���ԭ Vault �ɴ򿪡������ؽ�����á�\n  ע�⣺Ӧ���������µ� global.db.corrupt-<����> �ļ������������G3 ֤�ݣ������ű���ɾ�����ǡ�\n",
+        "stderrTail": "",
+        "backupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\g1-backups\\final\\20270101-221006-g1",
+        "restoredHashes": [
+          {
+            "name": "global.db",
+            "exists": true,
+            "matches": true
+          },
+          {
+            "name": "global.db-shm",
+            "exists": true,
+            "matches": true
+          },
+          {
+            "name": "global.db-wal",
+            "exists": true,
+            "matches": true
+          }
+        ],
+        "state": {
+          "items": [
+            {
+              "testid": "vault-item-3",
+              "text": "KP-冒烟Vault-超时 C:\\DSHpro\\KP-冒烟Vault-超时 2027/1/1 22:10:22 置顶 重命名 移除"
+            },
+            {
+              "testid": "vault-item-1",
+              "text": "KP-冒烟Vault C:\\DSHpro\\KP-冒烟Vault 置顶 重命名 移除"
+            },
+            {
+              "testid": "vault-item-2",
+              "text": "KP-冒烟Vault-B C:\\DSHpro\\KP-冒烟Vault-B 置顶 重命名 移除"
+            },
+            {
+              "testid": "vault-item-4",
+              "text": "KP-冒烟Vault-大库 C:\\DSHpro\\KP-冒烟Vault-大库 置顶 重命名 移除"
+            }
+          ],
+          "mainWorkspace": true,
+          "indexReady": true,
+          "indexStatus": {
+            "indexDir": ".knowlpad",
+            "indexDb": ".knowlpad/index.db",
+            "ready": true,
+            "schemaVersion": 3,
+            "signaturePrefix": "b0f80df875c7",
+            "builtAt": 1798812623387,
+            "warnings": []
+          },
+          "uiReady": true,
+          "statusText": "索引：就绪 重建索引",
+          "aContentOk": true,
+          "aContentLength": 117
+        }
+      },
+      "endedAt": "2027-01-01T14:10:25.753Z"
+    },
+    "configRestore": {
+      "schema": "m5-hotfix-retest-restore/1",
+      "at": "2027-01-01T14:10:27.080Z",
+      "realCfg": "C:\\Users\\softi_9jht8c5\\AppData\\Roaming\\com.knowlpad.desktop",
+      "backupDir": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\real-config-backup",
+      "restoredFrom": "live-original (rename)",
+      "archivedCurrent": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\archive\\current-config-before-restore-20270101-221027-4972",
+      "warnings": [],
+      "verification": {
+        "ok": true,
+        "missing": [],
+        "extra": [],
+        "changed": [],
+        "fileCount": 4,
+        "totalBytes": 101644
+      },
+      "backupVerification": {
+        "ok": true,
+        "missing": [],
+        "extra": [],
+        "changed": [],
+        "fileCount": 4,
+        "totalBytes": 101644
+      },
+      "backupIntact": true,
+      "ok": true
+    },
+    "finalState": {
+      "at": "2027-01-01T14:10:29.366Z",
+      "knowlProcesses": [],
+      "knowlProcessError": null,
+      "port9222": {
+        "listeners": [],
+        "error": null
+      },
+      "port9222Listening": false,
+      "configRestored": true,
+      "fixturesRestored": true,
+      "restoreVerification": {
+        "ok": true,
+        "restoredFrom": "live-original (rename)",
+        "fileCount": 4,
+        "totalBytes": 101644,
+        "archivedCurrent": "C:\\DSHpro\\Knowl_Pad\\target\\m5-hotfix-retest\\archive\\current-config-before-restore-20270101-221027-4972",
+        "at": "2027-01-01T14:10:27.080Z"
+      }
+    }
+  }
+}
